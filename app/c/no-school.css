@@ -78,3 +78,7 @@
   .cs-ns-row { flex-wrap: wrap; } .cs-ns-row .cs-ns-box { flex: 1 1 100%; } .cs-ns-row .cs-btn { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .cs-ns-band, .cs-ns-tk, .cs-ns-stamp, .cs-ns-grid img { animation: none; } }
+
+/* The assistant's confirm page (app/c/tap/[code]) wears one of these tickets with no band above it: it sits below the
+   bar instead of over a band's edge, and no wider than a phone's reach. */
+.cs-ns-two.cs-tap { margin-top: 0; padding-top: 48px; grid-template-columns: minmax(0, 560px); justify-content: center; }

@@ -50,7 +50,7 @@ export default async function TapPage({ params }: { params: Promise<{ code: stri
   const { bar, foot } = campus ? await siteBar({ campus, viewer, back }) : { bar: null, foot: null };
   return <>
     <div className="cs">{bar}
-      <div className="cs-ns"><div className="cs-ns-two">
+      <div className="cs-ns"><div className="cs-ns-two cs-tap">
         <section className="cs-ns-tk cs-ns-wide">
           <span className="cs-ns-tab">{tab}</span>
           {title && <div className="cs-ns-me"><span><b>{title}</b>{when && <small>{when}</small>}</span></div>}
