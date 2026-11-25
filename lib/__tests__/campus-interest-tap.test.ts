@@ -8,7 +8,7 @@ import {addHandListing} from '@/lib/campus/manage';
 import {checkIn,imIn,outingsOn} from '@/lib/campus/outings';
 import {makeTap,readTap,pressTap} from '@/lib/campus/tap';
 
-// Spec: openspec/changes/campus-assistant-tools/specs/campus-assistant-tools ("Interested is private until it matches",
+// Spec: openspec/specs/campus-assistant-tools ("Interested is private until it matches",
 // "Joining needs the person's tap", "Closing the loop needs the person's tap").
 let t:TestDb;
 beforeAll(async()=>{t=await openTestDb();});afterAll(async()=>{await t?.close();});

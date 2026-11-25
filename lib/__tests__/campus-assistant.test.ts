@@ -12,7 +12,7 @@ import {findCampus} from '@/lib/campus/listings';
 import {addHandListing} from '@/lib/campus/manage';
 import {checkIn,imIn,joinByToken,outingsOn} from '@/lib/campus/outings';
 
-// Spec: openspec/changes/campus-assistant-tools/specs/campus-assistant-tools.
+// Spec: openspec/specs/campus-assistant-tools.
 let t:TestDb;
 beforeAll(async()=>{t=await openTestDb();});afterAll(async()=>{await t?.close();});
 beforeEach(async()=>{await t.reset();await t.db.query('delete from campus_deal');await t.db.query('delete from campus_feed');});

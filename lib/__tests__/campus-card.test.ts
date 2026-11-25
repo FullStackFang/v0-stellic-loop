@@ -13,7 +13,7 @@ import {findCampus} from '@/lib/campus/listings';
 import {addHandListing} from '@/lib/campus/manage';
 import {imIn,outingsOn} from '@/lib/campus/outings';
 
-// Spec: openspec/changes/campus-assistant-tools/specs/campus-assistant-tools ("The card"). As in emba-card.test.ts, the
+// Spec: openspec/specs/campus-assistant-tools ("The card"). As in emba-card.test.ts, the
 // page runs in a DOM with this test standing in for the assistant: it answers the handshake, hands over real tool
 // results and passes the card's tool calls to the real connector.
 let t:TestDb;
