@@ -35,11 +35,11 @@
 ## 6. Connecting
 
 - [x] 6.1 On `/groups/connections`, list the campus address as "Going out" under the existing one, only when the tables exist and the person has a campus.
-- [ ] 6.2 Confirm on the dev Clerk instance that the existing client and scopes reach the new route. If a dashboard change is needed on production, write the steps for the founder.
+- [x] 6.2 Confirm on the dev Clerk instance that the existing client and scopes reach the new route. If a dashboard change is needed on production, write the steps for the founder. Done 2026-11-24: Claude Code signed in through the existing client and scopes and reached /api/mcp/campus on v0-stellic-loop.vercel.app; no dashboard change was needed. Browser and assistant were the same Loopd account.
 
 ## 7. Check and land
 
 - [x] 7.1 Run only the affected tests with `--maxWorkers=3`, then eslint and `tsc --noEmit`.
-- [ ] 7.2 Connect the dev address in Claude: find, who's in, interested, join with a tap, join by the link, close the loop. Note what each looked like.
+- [x] 7.2 Connect the dev address in Claude: find, who's in, interested, join with a tap, join by the link, close the loop. Note what each looked like. Done 2026-11-24 on production through Claude Code (no cards): find tonight and week, whos_in (known first names, a count), interested on and off, join pending with a /c/tap link and no code in what the model saw, close_loop "check in on your phone first" with no button. The link press on localhost (same database) joined Quiz night and a second open said "This was already done". Found and fixed on the way: the page's refusal words came through empty (8c000d2) and the ticket sat under the bar (0cfbbb0). The card's own Join button is covered by tests only.
 - [x] 7.3 One production build at the end, with the dev server stopped.
 - [x] 7.4 Commit on local main (no push). Paste the migration SQL in the reply for the founder to run.
