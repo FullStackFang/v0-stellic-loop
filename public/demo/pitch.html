@@ -17,18 +17,25 @@ body { font-family: Archivo, system-ui, sans-serif; color: var(--ink); backgroun
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 
 /* stage: phone left, words right */
-.stage { position: fixed; inset: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5vw; padding: 4vh 6vw; }
+.stage { position: fixed; inset: 0; display: grid; grid-template-columns: auto minmax(0, 52vw); justify-content: center; align-items: center; gap: 6vw; padding: 4vh 5vw; }
+body.idle, body.idle * { cursor: none; }
 .holder { width: calc(var(--s) * 390px); height: calc(var(--s) * 844px); }
 .phone { width: 410px; height: 864px; transform: scale(var(--s)); transform-origin: 0 0; border-radius: 52px; background: var(--ink); padding: 10px; box-shadow: 9px 9px 0 var(--shade); }
 .phone iframe { display: block; width: 390px; height: 844px; border: 0; border-radius: 42px; background: var(--page); pointer-events: none; }
-.side { display: grid; gap: 2.4vh; align-content: center; max-width: 60vw; }
+.side { display: grid; gap: 2.4vh; align-content: center; }
+/* A new beat: the words come up one after another. A count changing on the live beat does not replay it. */
+.side.enter > * { animation: rise .6s var(--ease) both; } .side.enter > :nth-child(2) { animation-delay: .06s; } .side.enter > :nth-child(3) { animation-delay: .12s; } .side.enter > :nth-child(4) { animation-delay: .2s; }
+@keyframes rise { from { opacity: 0; transform: translateY(1.6vh); } }
+@media (prefers-reduced-motion: reduce) { .side.enter > * { animation: none; } }
 .who { justify-self: start; display: inline-flex; align-items: center; gap: 10px; height: 5vh; padding: 0 2vh 0 .6vh; border-radius: 99px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--ink); font-size: 2.3vh; font-weight: 800; }
 .who i { width: 3.8vh; height: 3.8vh; border-radius: 99px; background: var(--field) center/86% no-repeat; box-shadow: 0 0 0 2px var(--ink); }
 .who em { font-style: normal; font-weight: 650; color: var(--mute); }
 .say { font-size: 6.4vh; font-weight: 820; font-stretch: 112%; line-height: 1.02; letter-spacing: -0.025em; }
-.say u { text-decoration: none; background: var(--field); padding: 0 .12em; border-radius: .14em; box-shadow: inset 0 0 0 2px var(--ink); }
-.sub { font-size: 2.6vh; line-height: 1.4; color: var(--mute); max-width: 46vw; }
+.say u { -webkit-box-decoration-break: clone; box-decoration-break: clone; text-decoration: none; background: var(--field); padding: 0 .12em; border-radius: .14em; box-shadow: inset 0 0 0 2px var(--ink); }
+.sub { font-size: 2.6vh; line-height: 1.4; color: var(--mute); max-width: 44ch; }
 .steps { display: flex; gap: 8px; } .steps span { width: 4.2vh; height: .8vh; border-radius: 99px; background: color-mix(in oklab, var(--ink) 18%, transparent); } .steps span.on { background: var(--act); } .steps span.done { background: var(--ink); }
+.hint { position: fixed; left: 50%; bottom: 2.4vh; transform: translateX(-50%); padding: 1vh 1.8vh; border-radius: 99px; background: var(--ink); color: var(--paper); font-size: 1.8vh; font-weight: 650; animation: hint 5s var(--ease) both; pointer-events: none; }
+@keyframes hint { 0%, 80% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 .notes { position: fixed; left: 2vw; right: 2vw; bottom: 1.6vh; padding: 1.2vh 1.6vh; border-radius: 14px; background: var(--ink); color: var(--paper); font-size: 2.1vh; line-height: 1.4; display: none; }
 .notes.show { display: block; }
 .ctl { position: fixed; top: 1.4vh; right: 1.4vw; display: none; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 14px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); font-size: 13px; font-weight: 700; }
@@ -49,6 +56,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   <div class="holder" id="holder"><div class="phone"><iframe id="scr" src="/pitch/phone" title="Loopd on a phone" tabindex="-1"></iframe></div></div>
   <div class="side" id="side"></div>
 </div>
+<div class="hint">F full screen · arrows or clicker to move · N notes</div>
 <div class="notes" id="notes"></div>
 <div class="ctl" id="ctl"><span>Need</span><input id="need" type="number" min="6" max="200" value="6"><button id="reset">Reset count</button><small id="said">Signed in as the admin on this browser.</small></div>
 
@@ -97,6 +105,7 @@ const BEATS = [
 
 let at = 0;
 const $ = id => document.getElementById(id);
+let shown = -1;
 function draw() {
   const b = BEATS[at];
   tell();
@@ -105,6 +114,7 @@ function draw() {
     <span class="who"><i style="background-image:url(${PNG(f)})"></i>${name}${role ? ` <em>${role}</em>` : ''}</span>
     ${b.side ? b.side() : `<div class="say">${b.say}</div><p class="sub">${b.sub}</p>`}`;
   $('notes').textContent = b.notes;
+  $('side').classList.toggle('enter', shown !== at); shown = at;
 }
 function go(step) { at = Math.max(0, Math.min(BEATS.length - 1, at + step)); draw(); }
 
@@ -123,6 +133,7 @@ addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(1); }
   else if (['ArrowLeft', 'PageUp'].includes(e.key)) go(-1);
+  else if (e.key === 'f' || e.key === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
   else if (e.key === 'n' || e.key === 'N') $('notes').classList.toggle('show');
   else if (e.key === 'r' || e.key === 'R') $('ctl').classList.toggle('show');
   else if ((e.key === 't' || e.key === 'T') && BEATS[at].live) { byHand(); draw(); }
@@ -137,6 +148,10 @@ $('reset').addEventListener('click', async () => {
   $('said').textContent = got.ok ? 'Reset. The count starts at 5 again.' : got.status === 403 ? 'Sign in as the admin on this browser first.' : 'Could not reset: run the pitch_run SQL first.';
   if (got.ok) { live = await got.json(); draw(); }
 });
+
+// The cursor hides when it has not moved for two seconds.
+let still = 0;
+addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(still); still = setTimeout(() => document.body.classList.add('idle'), 2000); });
 
 function fit() { const s = Math.min((innerHeight * 0.9) / 864, (innerWidth * 0.36) / 410); document.documentElement.style.setProperty('--s', s.toFixed(3)); }
 addEventListener('resize', fit); fit();

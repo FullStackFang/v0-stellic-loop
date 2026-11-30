@@ -31,6 +31,7 @@ function typeInto(text: string, at = 0) {
 
 const TYPED = 'running at 6am';
 
+/** Each screen fades in when it comes; Priya's beats 1 to 4 are one screen she keeps using, so they do not. */
 export function PitchPhone() {
   const [beat, setBeat] = useState(1);
   // Presses added by hand on the presenter's screen when the room's wifi fails.
@@ -44,6 +45,10 @@ export function PitchPhone() {
     if (parent !== window) parent.postMessage({ ready: true }, location.origin);
     return () => removeEventListener('message', heard);
   }, []);
+  return <div key={beat <= 4 ? 'priya' : beat} className="pp-scene"><Beat beat={beat} extra={extra} /></div>;
+}
+
+function Beat({ beat, extra }: { beat: number; extra: number }) {
   const read = useLive(beat >= 4);
   const counted: PitchRun | null = beat >= 4 ? (() => {
     const base = read ?? { need: 6, round: 0, faces: [...FACES.ASKED.map(face => face.photo!.slice(9, 11)), '31'], count: 5, on: false, mine: false };
