@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loopd · how it works</title>
+<style>
+@font-face { font-family: Archivo; src: url(/fonts/Archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; }
+:root {
+  --field: oklch(82% 0.12 38); --shade: oklch(67% 0.13 36); --ink: oklch(24% 0.035 30); --act: oklch(48.5% 0.185 27);
+  --paper: oklch(99.3% 0.004 60); --mute: oklch(46% 0.016 40); --room: #F8F5F1; --ease: cubic-bezier(.16, 1, .3, 1);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; scrollbar-width: none; } ::-webkit-scrollbar { display: none; }
+body { font-family: Archivo, system-ui, sans-serif; color: var(--ink); background: var(--room); -webkit-font-smoothing: antialiased; user-select: none; }
+body.idle, body.idle * { cursor: none; }
+
+/* The steps across the top; under them, the two phones side by side, each with whose it is and what it is doing. */
+.stage { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr; justify-items: center; padding: 3.4vh 4vw 2.6vh; gap: 2.6vh; }
+.steps { display: flex; gap: 1vh; }
+.step { display: inline-flex; align-items: center; gap: 1vh; height: 5vh; padding: 0 2vh 0 .7vh; border-radius: 99px; font-size: 2.3vh; font-weight: 720; color: var(--mute);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 22%, transparent); transition: background .4s var(--ease), color .4s var(--ease); }
+.step b { display: grid; place-items: center; width: 3.6vh; height: 3.6vh; border-radius: 99px; font-size: 1.8vh; font-weight: 800; background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.step.done { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); } .step.done b { background: var(--ink); color: var(--field); }
+.step.on { color: var(--paper); background: var(--ink); box-shadow: none; } .step.on b { background: var(--field); color: var(--ink); }
+.pair { display: flex; gap: 10vw; align-items: start; }
+.one { display: grid; justify-items: center; gap: 1.6vh; width: calc(var(--s) * 410px); }
+.who { display: flex; white-space: nowrap; align-items: center; gap: 1.2vh; font-size: 2.5vh; font-weight: 800; }
+.who i { width: 4.6vh; height: 4.6vh; border-radius: 99px; background: var(--field) center/84% no-repeat; box-shadow: 0 0 0 2px var(--ink); }
+.who em { font-style: normal; font-weight: 600; color: var(--mute); }
+.holder { width: calc(var(--s) * 410px); height: calc(var(--s) * 864px); }
+.phone { width: 410px; height: 864px; transform: scale(var(--s)); transform-origin: 0 0; border-radius: 52px; background: var(--ink); padding: 10px; box-shadow: 9px 9px 0 var(--shade); }
+.phone iframe { display: block; width: 390px; height: 844px; border: 0; border-radius: 42px; background: oklch(96.2% 0.006 60); pointer-events: none; }
+/* A caption may reach into the gap between the phones, never past its middle. */
+.say { min-height: 7.4vh; width: calc(var(--s) * 410px + 9vw); text-align: center; font-size: 2.7vh; font-weight: 720; line-height: 1.25; text-wrap: balance; }
+.say u { text-decoration: none; padding: 0 .12em; border-radius: .16em; background: var(--field); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.say.enter { animation: rise .5s var(--ease) both; } .one + .one .say.enter { animation-delay: .08s; }
+@keyframes rise { from { opacity: 0; transform: translateY(.6vh); } }
+body.close .say { font-size: 3.4vh; font-weight: 820; }
+@media (prefers-reduced-motion: reduce) { .say.enter { animation: none; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="steps" id="steps"></div>
+  <div class="pair">
+    <div class="one"><div class="who"><i style="background-image:url(/animals/31.png)"></i>Priya <em>goes to things</em></div>
+      <div class="holder"><div class="phone"><iframe id="a" src="/pitch/two?side=a" title="Priya's phone" tabindex="-1"></iframe></div></div><p class="say" id="sa"></p></div>
+    <div class="one"><div class="who"><i style="background-image:url(/animals/22.png)"></i>Sam <em>runs the Running Club</em></div>
+      <div class="holder"><div class="phone"><iframe id="o" src="/pitch/two?side=o" title="Sam's phone" tabindex="-1"></iframe></div></div><p class="say" id="so"></p></div>
+  </div>
+</div>
+
+<script>
+// The slide's six steps; each beat lights one. ms is how long the beat plays when it runs by itself (?auto).
+const STEPS = ['Express', 'Discover', 'Commit', 'Form', 'Grow', 'Persist'];
+const BEATS = [
+  { step: 0, ms: 4200, a: 'She types what she <u>wants</u>.', o: 'He sees what students near the club <u>ask for</u>.' },
+  { step: 1, ms: 4200, a: 'Loopd finds <u>4 others</u> who asked.', o: 'The 6am run <u>climbs</u> his list.' },
+  { step: 2, ms: 5200, a: 'She’s in, if 6 are. At 6, <u>it’s on</u>.', o: 'It formed near his club, <u>without him</u>.' },
+  { step: 3, ms: 4600, a: 'Everyone in gets <u>one text</u>.', o: 'One tap: it’s the club’s <u>6am Crew</u>.' },
+  { step: 4, ms: 4600, a: 'She joins the club and <u>pays dues</u>.', o: 'Loopd reminds, and <u>collects dues</u>.' },
+  { step: 5, ms: 4000, a: 'She’s a <u>regular</u>: 8 of 9 runs.', o: 'He sees who shows up, and who’s <u>drifting</u>.' },
+  { step: 5, ms: 5200, a: 'Next year, the club is <u>hers</u>.', o: 'He hands it over. <u>Nothing to rebuild.</u>' },
+  { step: 6, ms: 3600, a: 'Students say what they <u>want</u>.', o: 'Clubs <u>build around it</u>.' },
+];
+const $ = id => document.getElementById(id);
+let at = 0, shown = -1, ready = 0, timer = 0;
+const auto = new URLSearchParams(location.search).has('auto');
+
+function draw() {
+  const b = BEATS[at];
+  $('steps').innerHTML = STEPS.map((name, i) => `<span class="step ${i < b.step ? 'done' : i === b.step ? 'on' : ''}"><b>${i + 1}</b>${name}</span>`).join('');
+  $('sa').innerHTML = b.a; $('so').innerHTML = b.o;
+  for (const id of ['sa', 'so']) { $(id).classList.remove('enter'); void $(id).offsetWidth; if (shown !== at) $(id).classList.add('enter'); }
+  document.body.classList.toggle('close', at === BEATS.length - 1);
+  shown = at;
+  for (const id of ['a', 'o']) $(id).contentWindow?.postMessage({ beat: at + 1 }, location.origin);
+  clearTimeout(timer);
+  if (auto && at < BEATS.length - 1) timer = setTimeout(() => go(1), b.ms);
+}
+function go(step) { at = Math.max(0, Math.min(BEATS.length - 1, at + step)); draw(); }
+// Both phones say when they are listening; the first beat starts when both have.
+addEventListener('message', e => { if (e.origin === location.origin && e.data?.ready && ++ready === 2) draw(); });
+addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) go(-1);
+  else if (e.key === 'f' || e.key === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+});
+document.addEventListener('click', () => go(1));
+let still = 0;
+addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(still); still = setTimeout(() => document.body.classList.add('idle'), 2000); });
+function fit() { const s = Math.min((innerHeight * 0.71) / 864, (innerWidth * 0.3) / 410); document.documentElement.style.setProperty('--s', s.toFixed(3)); }
+addEventListener('resize', fit); fit();
+const start = Number(new URLSearchParams(location.search).get('at'));
+if (start >= 1 && start <= BEATS.length) at = start - 1;
+$('steps').innerHTML = STEPS.map((name, i) => `<span class="step"><b>${i + 1}</b>${name}</span>`).join('');
+</script>
+</body>
+</html>
