@@ -86,7 +86,7 @@ function Beat({ side, beat }: { side: Side; beat: number }) {
     if (s === 'o3') later(ON_AT, () => setStep(1));
     if (s === 'o4') later(900, () => tap('.pt-add').then(() => later(250, () => setStep(1))));
     if (s === 'a5') later(1500, () => tap('.pt-pay').then(() => setStep(1)));
-    if (s === 'o5') later(2300, () => setStep(1));
+    if (s === 'o5') { later(1600, () => setStep(1)); later(2600, () => tap('.pt-sheet').then(() => setStep(2))); }
     if (s === 'o7') later(900, () => tap('.pt-hand').then(() => setStep(1)));
     if (s === 'a7') { later(1700, () => setStep(1)); later(3000, () => tap('.pt-take').then(() => setStep(2))); }
     return () => { timers.forEach(clearTimeout); stop(); };
@@ -100,6 +100,10 @@ const priya = () => priyaScreen(null, false);
 function page(screen: Screen, children: ReactNode, on?: 'organizers') {
   return <div className="pp-phone"><div className="cs"><CampusBar screen={screen} on={on} signInHref="/sign-in" /><main className="oc">{children}</main></div><SiteFoot home="/c/cornell" /></div>;
 }
+/** The tools a club already uses, each named in its own colour: Loopd reads from them and writes back to them. */
+const TOOL = { cg: 'CampusGroups', wa: 'WhatsApp', dc: 'Discord', gs: 'Google Sheets', cal: 'Calendar', gm: 'GroupMe' } as const;
+type Tool = keyof typeof TOOL;
+const tool = (t: Tool) => <span key={t} className={`pt-tool ${t}`}>{TOOL[t]}</span>;
 const face = (n: string, name: string) => <img className="cs-face pet" src={`/animals/${n}.png`} alt={name} />; // eslint-disable-line @next/next/no-img-element
 
 function Attendee({ beat, step }: { beat: number; step: number }) {
@@ -108,8 +112,9 @@ function Attendee({ beat, step }: { beat: number; step: number }) {
     return <div className="pp-phone"><CampusScreen screen={priyaScreen(live, beat >= 2 || step > 0)} signInHref="/sign-in" /></div>;
   }
   if (beat === 4) return <div className="cs pp-lock"><time>7:42</time><span>Monday, March 2</span>
-    <div className="pp-note"><b>Loopd</b><strong>It’s on: Tuesday 6:00, Arts Quad</strong><p>6am run. 6 going. Coffee from Gimme! after, for all of you.</p></div>
-    <div className="pp-note" style={{ animationDelay: '1.6s' }}><b>Loopd</b><strong>The Running Club added your run</strong><p>It’s the 6am Crew now: every Tuesday at 6:00.</p></div></div>;
+    <div className="pp-note"><b><span className="pt-tool wa">WhatsApp</span> Loopd</b><strong>It’s on: Tuesday 6:00, Arts Quad</strong><p>6am run. 6 going. Coffee from Gimme! after, for all of you.</p></div>
+    <div className="pp-note" style={{ animationDelay: '1s' }}><b><span className="pt-tool cal">Calendar</span></b><strong>Added: 6am run, Tue 6:00</strong><p>Arts Quad. Invite from Loopd.</p></div>
+    <div className="pp-note" style={{ animationDelay: '2.2s' }}><b>Loopd</b><strong>The Running Club added your run</strong><p>It’s the 6am Crew now: every Tuesday at 6:00.</p></div></div>;
   if (beat === 5) return page(priya(), <>
     <section className="oc-card oc-yes"><span className="oc-tab">You’re in the club</span><h2>Running Club</h2><p>6am Crew · every Tuesday 6:00 · 9 going this week</p></section>
     <section className="oc-card"><span className="oc-tab">Spring dues</span><h2>$20 this semester</h2><p>Race entries, and the coffee after runs.</p>
@@ -130,12 +135,12 @@ function Organizer({ beat, step }: { beat: number; step: number }) {
   const sam = samScreen();
   if (beat <= 2) {
     const climbed = beat === 2 && step > 0;
-    const rows: [string, string, string, string, boolean][] = [
-      ['Sunday trail run', 'Cayuga trail', '3 asked', '', false], ['Track workouts', 'Barton Hall', '3 asked', '', false],
-      ['6am run, Arts Quad', 'Tuesdays · none yet', climbed ? '5 asked' : '4 asked', climbed ? 'hot' : '', climbed], ['Couch to 5K', 'Beginners', '2 asked', '', false]];
+    const rows: [string, Tool | null, string, string, boolean][] = [
+      ['Sunday trail run', 'dc', '3 asked', '', false], ['Track workouts', 'cg', '3 asked', '', false],
+      ['6am run, Arts Quad', null, climbed ? '5 asked' : '4 asked', climbed ? 'hot' : '', climbed], ['Couch to 5K', 'wa', '2 asked', '', false]];
     const order = climbed ? [rows[2], rows[0], rows[1], rows[3]] : rows;
-    return page(sam, <section className="oc-card"><span className="oc-tab">What members want</span><h2>Running Club</h2><p>What students near the club asked for this month, most first.</p>
-      <ul className="oc-list pp-list">{order.map(([what, where, count, tone, fresh]) => <li key={what} className={fresh ? 'pt-fresh' : undefined}><span><b>{what}</b><small>{where}</small></span><span className={`cs-pill ${tone}`}>{count}</span></li>)}</ul></section>, 'organizers');
+    return page(sam, <section className="oc-card"><span className="oc-tab">What members want</span><h2>Running Club</h2><p>Asks from Loopd, CampusGroups and the club’s chats, in one list.</p>
+      <ul className="oc-list pp-list">{order.map(([what, where, count, tone, fresh]) => <li key={what} className={fresh ? 'pt-fresh' : undefined}><span><b>{what}</b><small>{where ? <>from {tool(where)}</> : 'asked on Loopd'}</small></span><span className={`cs-pill ${tone}`}>{count}</span></li>)}</ul></section>, 'organizers');
   }
   if (beat <= 4) {
     const formed = beat === 4 || step > 0, added = beat === 4 && step >= 1;
@@ -145,13 +150,14 @@ function Organizer({ beat, step }: { beat: number; step: number }) {
         : <section className="oc-card"><span className="oc-tab">Forming near your club</span><h2>6am run, Arts Quad</h2><p>5 of 6 are in. It’s on at 6.</p></section>}
       {added ? <section className="oc-card pp-in" style={{ animationDelay: '0s' }}><span className="oc-tab">Running Club</span><ul className="oc-list">
         <li><span><b>6am Crew</b><small>New · Tuesdays 6:00</small></span><span className="cs-pill yes">6 going</span></li>
-        <li><span><b>Sunday Long Run</b><small>Member-run</small></span><span className="cs-pill">14</span></li></ul></section> : null}</>, 'organizers');
+        <li><span><b>Shared with the club</b><small className="pt-tools">{(['wa', 'dc', 'cal'] as Tool[]).map(tool)}</small></span><span className="cs-pill yes">Posted</span></li></ul></section> : null}</>, 'organizers');
   }
   if (beat === 5) return page(sam, <>
     <section className="oc-card"><span className="oc-tab">Next run</span><h2>6am Crew · Tue 6:00</h2><p>9 going. Loopd reminded them last night.</p></section>
     <section className="oc-card"><span className="oc-tab">Spring dues · $20</span><h2>{step ? 19 : 18} of 22 paid</h2>
       <div className="pt-bar"><i style={{ width: `${((step ? 19 : 18) / 22) * 100}%` }} /></div>
-      <ul className="oc-list pp-list"><li><span><b>Not paid yet</b><small>Loopd reminds them on Friday</small></span><span className="cs-pill hot">{step ? 3 : 4}</span></li></ul></section></>, 'organizers');
+      <ul className="oc-list pp-list"><li><span><b>Not paid yet</b><small>Loopd reminds them on <span className="pt-tool wa">WhatsApp</span></small></span><span className="cs-pill hot">{step ? 3 : 4}</span></li>
+        <li><span><b>Club roster</b><small>{step > 1 ? <>Synced to {tool('gs')} just now</> : 'Members, dues, attendance'}</small></span>{step > 1 ? <span className="cs-pill yes">Synced</span> : <button className="cs-btn sm pt-sheet">Sync to Sheets</button>}</li></ul></section></>, 'organizers');
   if (beat === 6) return page(sam, <section className="oc-card"><span className="oc-tab">Members</span><h2>Running Club</h2><p>From who went, not who said maybe.</p>
     <ul className="oc-list pp-list">
       <li><span><b>Regulars</b><small>3 of the last 4 runs</small></span><span className="cs-stack">{face('31', 'Priya')}{FACES.ASKED.slice(0, 3).map(f => <span key={f.first}>{face(f.photo!.slice(9, 11), f.first)}</span>)}</span><span className="cs-pill yes">31</span></li>
@@ -161,5 +167,9 @@ function Organizer({ beat, step }: { beat: number; step: number }) {
   return page(sam, step < 1 ? <section className="oc-card oc-ask"><span className="oc-tab">Hand over the club</span><h2>Next year’s president</h2>
     <ul className="oc-list pp-list"><li><span><b>Priya Shah</b><small>Regular · 8 of 9 runs · started the 6am Crew</small></span>{face('31', 'Priya')}</li></ul>
     <p>Everything carries over: 3 groups, 84 members, dues, every run’s record.</p><div className="oc-row"><button className="cs-btn go pt-hand">Hand over to Priya</button></div></section>
-    : <section className="oc-card oc-yes"><span className="oc-tab">Handed over</span><h2>Priya runs the club now</h2><p>Nothing to rebuild. You stay on as an alum.</p></section>, 'organizers');
+    : <><section className="oc-card oc-yes"><span className="oc-tab">Handed over</span><h2>Priya runs the club now</h2><p>Nothing to rebuild. You stay on as an alum.</p></section>
+      <section className="oc-card pp-in" style={{ animationDelay: '.3s' }}><span className="oc-tab">Updated everywhere</span><ul className="oc-list pp-list">
+        <li><span><b>Officer list</b><small>Priya, President</small></span>{tool('cg')}</li>
+        <li><span><b>Group chat admin</b><small>Priya</small></span>{tool('wa')}</li>
+        <li><span><b>Server owner</b><small>Priya</small></span>{tool('dc')}</li></ul></section></>, 'organizers');
 }

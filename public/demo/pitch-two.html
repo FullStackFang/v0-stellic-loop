@@ -23,31 +23,38 @@ body.idle, body.idle * { cursor: none; }
 .step b { display: grid; place-items: center; width: 3.6vh; height: 3.6vh; border-radius: 99px; font-size: 1.8vh; font-weight: 800; background: color-mix(in oklab, var(--ink) 10%, transparent); }
 .step.done { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); } .step.done b { background: var(--ink); color: var(--field); }
 .step.on { color: var(--paper); background: var(--ink); box-shadow: none; } .step.on b { background: var(--field); color: var(--ink); }
-.pair { display: flex; gap: 10vw; align-items: start; }
-.one { display: grid; justify-items: center; gap: 1.6vh; width: calc(var(--s) * 410px); }
-.who { display: flex; white-space: nowrap; align-items: center; gap: 1.2vh; font-size: 2.5vh; font-weight: 800; }
-.who i { width: 4.6vh; height: 4.6vh; border-radius: 99px; background: var(--field) center/84% no-repeat; box-shadow: 0 0 0 2px var(--ink); }
-.who em { font-style: normal; font-weight: 600; color: var(--mute); }
+/* Phones in the middle, each one's words on its outer side: the bottom stays clear for the slideshow's play bar. */
+.pair { display: grid; grid-template-columns: 22vw auto auto 22vw; gap: 2.6vw; align-items: center; }
+.side { display: grid; gap: 2.4vh; align-content: center; } .side.a { justify-items: end; text-align: right; } .side.o { justify-items: start; text-align: left; }
+.side.a .who { flex-direction: row-reverse; } .who span { display: grid; line-height: 1.15; } .side.a .who span { justify-items: end; }
+.who { display: flex; white-space: nowrap; align-items: center; gap: 1.4vh; font-size: 3vh; font-weight: 800; }
+.who i { width: 6.4vh; height: 6.4vh; border-radius: 99px; background: var(--field) center/84% no-repeat; box-shadow: 0 0 0 2px var(--ink); }
+.who em { font-style: normal; font-size: 2.2vh; font-weight: 600; color: var(--mute); }
 .holder { width: calc(var(--s) * 410px); height: calc(var(--s) * 864px); }
 .phone { width: 410px; height: 864px; transform: scale(var(--s)); transform-origin: 0 0; border-radius: 52px; background: var(--ink); padding: 10px; box-shadow: 9px 9px 0 var(--shade); }
 .phone iframe { display: block; width: 390px; height: 844px; border: 0; border-radius: 42px; background: oklch(96.2% 0.006 60); pointer-events: none; }
-/* A caption may reach into the gap between the phones, never past its middle. */
-.say { min-height: 7.4vh; width: calc(var(--s) * 410px + 9vw); text-align: center; font-size: 2.7vh; font-weight: 720; line-height: 1.25; text-wrap: balance; }
+.say { min-height: 20vh; font-size: 4vh; font-weight: 780; font-stretch: 108%; letter-spacing: -0.015em; line-height: 1.18; text-wrap: balance; }
 .say u { text-decoration: none; padding: 0 .12em; border-radius: .16em; background: var(--field); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.say.enter { animation: rise .5s var(--ease) both; } .one + .one .say.enter { animation-delay: .08s; }
+.say.enter { animation: rise .5s var(--ease) both; } .side.o .say.enter { animation-delay: .08s; }
 @keyframes rise { from { opacity: 0; transform: translateY(.6vh); } }
-body.close .say { font-size: 3.4vh; font-weight: 820; }
+.top { display: grid; justify-items: center; } .top > * { grid-area: 1 / 1; transition: opacity .5s var(--ease); }
+.works { display: flex; align-items: center; gap: 1vh; opacity: 0; }
+.works span { margin-right: .8vh; font-size: 2.3vh; font-weight: 760; }
+.works i { font-style: normal; height: 5vh; display: inline-flex; align-items: center; padding: 0 2vh; border-radius: 99px; font-size: 2.1vh; font-weight: 720; color: #fff; }
+.works .cg { background: #1f4e8c; } .works .wa { background: #1fa855; } .works .dc { background: #5865f2; } .works .gm { background: #00a8e6; } .works .sl { background: #4a154b; } .works .gs { background: #188038; } .works .cal { background: #1a73e8; }
+body.close .steps { opacity: 0; } body.close .works { opacity: 1; }
+body.close .say { font-size: 5vh; font-weight: 820; } body.close .who { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .say.enter { animation: none; } }
 </style>
 </head>
 <body>
 <div class="stage">
-  <div class="steps" id="steps"></div>
+  <div class="top"><div class="steps" id="steps"></div><div class="works"><span>Works with what clubs already use</span><i class="cg">CampusGroups</i><i class="wa">WhatsApp</i><i class="dc">Discord</i><i class="gm">GroupMe</i><i class="sl">Slack</i><i class="gs">Google Sheets</i><i class="cal">Calendar</i></div></div>
   <div class="pair">
-    <div class="one"><div class="who"><i style="background-image:url(/animals/31.png)"></i>Priya <em>goes to things</em></div>
-      <div class="holder"><div class="phone"><iframe id="a" src="/pitch/two?side=a" title="Priya's phone" tabindex="-1"></iframe></div></div><p class="say" id="sa"></p></div>
-    <div class="one"><div class="who"><i style="background-image:url(/animals/22.png)"></i>Sam <em>runs the Running Club</em></div>
-      <div class="holder"><div class="phone"><iframe id="o" src="/pitch/two?side=o" title="Sam's phone" tabindex="-1"></iframe></div></div><p class="say" id="so"></p></div>
+    <div class="side a"><div class="who"><i style="background-image:url(/animals/31.png)"></i><span>Priya<em>goes to things</em></span></div><p class="say" id="sa"></p></div>
+    <div class="holder"><div class="phone"><iframe id="a" src="/pitch/two?side=a" title="Priya's phone" tabindex="-1"></iframe></div></div>
+    <div class="holder"><div class="phone"><iframe id="o" src="/pitch/two?side=o" title="Sam's phone" tabindex="-1"></iframe></div></div>
+    <div class="side o"><div class="who"><i style="background-image:url(/animals/22.png)"></i><span>Sam<em>runs the Running Club</em></span></div><p class="say" id="so"></p></div>
   </div>
 </div>
 
@@ -55,14 +62,14 @@ body.close .say { font-size: 3.4vh; font-weight: 820; }
 // The slide's six steps; each beat lights one. ms is how long the beat plays when it runs by itself (?auto).
 const STEPS = ['Express', 'Discover', 'Commit', 'Form', 'Grow', 'Persist'];
 const BEATS = [
-  { step: 0, ms: 4200, a: 'She types what she <u>wants</u>.', o: 'He sees what students near the club <u>ask for</u>.' },
+  { step: 0, ms: 4200, a: 'She types what she <u>wants</u>.', o: 'Asks from CampusGroups and the club’s chats, <u>in one list</u>.' },
   { step: 1, ms: 4200, a: 'Loopd finds <u>4 others</u> who asked.', o: 'The 6am run <u>climbs</u> his list.' },
   { step: 2, ms: 5200, a: 'She’s in, if 6 are. At 6, <u>it’s on</u>.', o: 'It formed near his club, <u>without him</u>.' },
-  { step: 3, ms: 4600, a: 'Everyone in gets <u>one text</u>.', o: 'One tap: it’s the club’s <u>6am Crew</u>.' },
-  { step: 4, ms: 4600, a: 'She joins the club and <u>pays dues</u>.', o: 'Loopd reminds, and <u>collects dues</u>.' },
+  { step: 3, ms: 5200, a: 'One text, on <u>WhatsApp</u>, and it’s in her calendar.', o: 'One tap: the <u>6am Crew</u>, posted to the club’s chats.' },
+  { step: 4, ms: 5200, a: 'She joins the club and <u>pays dues</u>.', o: 'Loopd collects dues, <u>straight into Sheets</u>.' },
   { step: 5, ms: 4000, a: 'She’s a <u>regular</u>: 8 of 9 runs.', o: 'He sees who shows up, and who’s <u>drifting</u>.' },
-  { step: 5, ms: 5200, a: 'Next year, the club is <u>hers</u>.', o: 'He hands it over. <u>Nothing to rebuild.</u>' },
-  { step: 6, ms: 3600, a: 'Students say what they <u>want</u>.', o: 'Clubs <u>build around it</u>.' },
+  { step: 5, ms: 5800, a: 'Next year, the club is <u>hers</u>.', o: 'He hands it over. CampusGroups and the chats <u>follow</u>.' },
+  { step: 6, ms: 4200, a: 'Students say what they <u>want</u>.', o: 'Clubs <u>build around it</u>.' },
 ];
 const $ = id => document.getElementById(id);
 let at = 0, shown = -1, ready = 0, timer = 0;
@@ -90,7 +97,7 @@ addEventListener('keydown', e => {
 document.addEventListener('click', () => go(1));
 let still = 0;
 addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(still); still = setTimeout(() => document.body.classList.add('idle'), 2000); });
-function fit() { const s = Math.min((innerHeight * 0.71) / 864, (innerWidth * 0.3) / 410); document.documentElement.style.setProperty('--s', s.toFixed(3)); }
+function fit() { const s = Math.min((innerHeight * 0.8) / 864, (innerWidth * 0.21) / 410); document.documentElement.style.setProperty('--s', s.toFixed(3)); }
 addEventListener('resize', fit); fit();
 const start = Number(new URLSearchParams(location.search).get('at'));
 if (start >= 1 && start <= BEATS.length) at = start - 1;
