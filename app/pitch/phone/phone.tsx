@@ -19,13 +19,16 @@ function useLive(reading: boolean) {
   return live;
 }
 
-/** Types into the campus screen's own search box, a letter at a time, as a person would. */
+/**
+ * Types into the campus screen's own search box, a letter at a time, as a person would. The letters are only drawn; the
+ * search is told once, at the end, so the list does not flash through what each part of a word would find.
+ */
 function typeInto(text: string, at = 0) {
   const box = document.querySelector<HTMLInputElement>('.cs input[type=search]');
   if (!box || box.value === text) return () => {};
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   if (at >= text.length) { set.call(box, text); box.dispatchEvent(new Event('input', { bubbles: true })); return () => {}; }
-  const timer = setInterval(() => { at++; set.call(box, text.slice(0, at)); box.dispatchEvent(new Event('input', { bubbles: true })); if (at >= text.length) clearInterval(timer); }, 90);
+  const timer = setInterval(() => { at++; set.call(box, text.slice(0, at)); if (at >= text.length) { clearInterval(timer); box.dispatchEvent(new Event('input', { bubbles: true })); } }, 90);
   return () => clearInterval(timer);
 }
 
@@ -74,7 +77,7 @@ function Beat({ beat, extra }: { beat: number; extra: number }) {
   }, [beat]);
 
   if (beat <= 4) return <div ref={shell} className="pp-phone" data-beat={beat}>
-    <CampusScreen key={beat === 1 ? 'week' : 'run'} screen={priyaScreen(live, beat >= 2)} signInHref="/sign-in" />
+    <CampusScreen screen={priyaScreen(live, beat >= 2)} signInHref="/sign-in" />
   </div>;
 
   if (beat === 5) return <div className="cs pp-lock"><time>7:42</time><span>Monday, March 2</span>

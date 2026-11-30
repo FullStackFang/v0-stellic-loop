@@ -27,6 +27,9 @@ body:has(.pp-phone, .pp-lock, .pp-close)::-webkit-scrollbar { display: none; }
 .pp-close em { color: var(--cs-action); }
 .pp-close b { justify-self: start; margin-top: 18px; padding: 8px 16px; border-radius: 99px; background: var(--cs-ink); color: var(--cs-on-ink); font-size: 16px; font-weight: 620; }
 @media (prefers-reduced-motion: reduce) { .pp-in, .pp-press, .pp-note { animation: none; } }
-.pp-scene { animation: pp-scene .5s cubic-bezier(.16, 1, .3, 1) both; }
-@keyframes pp-scene { from { opacity: 0; transform: translateY(10px); } }
+.pp-scene { animation: pp-scene .3s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes pp-scene { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pp-scene { animation: none; } }
+/* The page scrolls when a panel opens, with no bar drawn; and the app's first-load cover does not show inside the phone. */
+html:has(.pp-scene) { scrollbar-width: none; } html:has(.pp-scene)::-webkit-scrollbar { display: none; }
+body:has(.pp-scene) .seats-fresh { display: none; }
