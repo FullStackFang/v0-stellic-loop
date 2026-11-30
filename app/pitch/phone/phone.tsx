@@ -111,5 +111,5 @@ function Beat({ beat, extra }: { beat: number; extra: number }) {
       <li><span><b>Drifting</b><small>Missed the last 3</small></span><span className="cs-pill hot">9</span></li>
       <li><span><b>New this month</b><small>First run with the club</small></span><span className="cs-pill">14</span></li></ul></section>);
 
-  return <div className="cs pp-close"><Rings /><strong>Loopd</strong><b>getloopdin.social</b></div>;
+  return <div className="cs pp-close"><span className="cs-wm"><Rings />Loopd</span><b>getloopdin.social</b></div>;
 }
