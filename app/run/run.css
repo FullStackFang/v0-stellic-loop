@@ -1,44 +1,11 @@
-/* The pitch demo's /run page, in the Cornell app look the deck's Product slide uses. */
-.pr {
-  --field: oklch(82% 0.12 38); --shade: oklch(67% 0.13 36); --ink: oklch(24% 0.035 30); --act: oklch(48.5% 0.185 27);
-  --paper: oklch(99.3% 0.004 60); --page: oklch(96.2% 0.006 60); --mute: oklch(46% 0.016 40); --stub: color-mix(in oklab, var(--field) 34%, var(--paper));
-  min-height: 100dvh; background: var(--page); color: var(--ink); font-family: var(--font-archivo), system-ui, sans-serif;
-}
-/* The site's older pages style body, h1 and h2 for themselves (app/globals.css); this page is not one of them. */
-body:has(.pr) { display: block; place-items: normal; padding: 0; min-height: 0; background: oklch(96.2% 0.006 60); }
-.pr h1, .pr h2 { margin: 0; text-transform: none; font-variation-settings: normal; }
-.pr-bar { display: flex; align-items: center; gap: 9px; padding: 14px 16px 12px; background: var(--field); border-bottom: 1.5px solid var(--ink); font-size: 19px; }
-.pr-bar b { font-weight: 800; letter-spacing: -0.01em; }
-.pr-tile { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px 9px 9px 4px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink), 2px 2px 0 var(--ink); }
-.pr-tile img { width: 24px; height: 24px; }
-.pr-pill { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 16px; border-radius: 99px; font: 700 15px var(--font-archivo), sans-serif; color: var(--ink); background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); border: 0; cursor: pointer; }
-.pr-pill.on { margin-left: auto; height: 32px; color: var(--paper); background: var(--ink); cursor: default; }
-.pr-pill.done { color: var(--paper); background: var(--ink); cursor: default; }
-.pr-body { display: grid; gap: 16px; max-width: 520px; margin: 0 auto; padding: 22px 16px 40px; }
-.pr-body h1 { font-size: 30px; font-weight: 800; font-stretch: 112%; letter-spacing: -0.02em; line-height: 1; }
-.pr-tk { overflow: hidden; border-radius: 22px 22px 22px 6px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink), 5px 5px 0 var(--shade); }
-.pr-tk.on { animation: pr-flip .55s cubic-bezier(.16, 1, .3, 1); box-shadow: 0 0 0 1.5px var(--ink), 6px 6px 0 var(--act); }
-@keyframes pr-flip { from { transform: rotateX(70deg) scale(.96); opacity: .3; } }
-.pr-top { display: flex; align-items: center; gap: 13px; padding: 14px 14px 10px; }
-.pr-date { display: grid; place-items: center; min-width: 64px; height: 64px; border-radius: 15px 15px 15px 4px; background: var(--field); box-shadow: 0 0 0 1.5px var(--ink); font: 650 12px/1.1 var(--font-archivo), sans-serif; text-align: center; }
-.pr-date b { display: block; font-size: 19px; font-weight: 800; }
-.pr-date.on { color: var(--paper); background: var(--act); }
-.pr-what h2 { font-size: 21px; font-weight: 760; line-height: 1.12; letter-spacing: -0.01em; }
-.pr-tag { font-size: 13.5px; font-weight: 650; color: var(--act); }
-.pr-faces { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; padding: 0 14px 14px 18px; }
-.pr-faces i { width: 36px; height: 36px; margin-left: -7px; border-radius: 99px; background: var(--paper) center/86% no-repeat; box-shadow: 0 0 0 1.5px var(--ink); animation: pr-pop .35s cubic-bezier(.16, 1, .3, 1); }
-.pr-faces em { margin-left: 8px; font-style: normal; font-weight: 750; font-size: 14px; }
-@keyframes pr-pop { from { transform: scale(.3); opacity: 0; } }
-.pr-stub { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 11px 14px; background: var(--stub); border-top: 1.5px dashed var(--ink); }
-.pr-tk.on .pr-stub { background: var(--field); }
-.pr-seats { display: flex; flex-wrap: wrap; gap: 4px; }
-.pr-seats u { width: 13px; height: 13px; border-radius: 99px; background: var(--act); box-shadow: 0 0 0 1.2px var(--ink); }
-.pr-seats u.e { background: var(--paper); }
-.pr-count { font-size: 14.5px; color: var(--mute); } .pr-count b { color: var(--ink); }
-.pr-go { height: 60px; border: 0; border-radius: 99px; font: 800 21px var(--font-archivo), sans-serif; color: var(--paper); background: var(--act); box-shadow: inset 0 0 0 1.5px var(--ink), 4px 4px 0 var(--ink); cursor: pointer; }
-.pr-go:active { transform: translate(2px, 2px); box-shadow: inset 0 0 0 1.5px var(--ink), 2px 2px 0 var(--ink); }
-.pr-go:disabled, .pr-pill:disabled { opacity: .6; }
-.pr-act { display: flex; gap: 10px; }
-.pr-act .pr-pill { flex: 1; height: 50px; }
-.pr-note { font-size: 14px; line-height: 1.4; color: var(--mute); }
-@media (prefers-reduced-motion: reduce) { .pr-tk.on, .pr-faces i { animation: none; } }
+/* The pitch demo's /run page (./run.tsx). The bar and the ticket are the campus screen's own (app/c/campus.css); this file only lays them out. */
+/* The site's older pages style body for themselves (app/globals.css); this page is not one of them. */
+body:has(.pr) { display: block; place-items: normal; padding: 0; min-height: 0; background: var(--cs-page); }
+.pr { min-height: 100dvh; }
+.pr-body { display: grid; gap: 16px; max-width: 520px; margin: 0 auto; padding: 26px 16px 40px; }
+.pr-body .cs-ev { flex: none; }
+.pr-body .cs-mech.met { animation: pr-on .6s cubic-bezier(.16, 1, .3, 1); }
+@keyframes pr-on { from { transform: rotateX(60deg); opacity: .4; } }
+.pr-body .cs-act { display: flex; gap: 8px; } .pr-body .cs-act > * { flex: 1; }
+.pr-note { margin: 0; font-size: 14px; line-height: 1.4; color: var(--cs-mute); }
+@media (prefers-reduced-motion: reduce) { .pr-body .cs-mech.met { animation: none; } }

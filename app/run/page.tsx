@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Kit } from '@/components/campus/kit';
 import { RunCount } from './run';
 import './run.css';
 
@@ -6,5 +7,5 @@ import './run.css';
 export const metadata: Metadata = { title: '6am run, Arts Quad · Loopd', robots: { index: false } };
 
 export default function RunPage() {
-  return <RunCount />;
+  return <><Kit own="cornell" yours={['cornell']} any={false} /><RunCount /></>;
 }

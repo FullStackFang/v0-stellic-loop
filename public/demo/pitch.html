@@ -18,9 +18,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 
 /* stage: phone left, words right */
 .stage { position: fixed; inset: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5vw; padding: 4vh 6vw; }
-.holder { width: calc(var(--s) * 300px); height: calc(var(--s) * 620px); }
-.phone { width: 300px; height: 620px; transform: scale(var(--s)); transform-origin: 0 0; border-radius: 38px; background: var(--ink); padding: 10px; box-shadow: 7px 7px 0 var(--shade); }
-.scr { position: relative; height: 100%; border-radius: 29px; overflow: hidden; background: var(--page); display: flex; flex-direction: column; }
+.holder { width: calc(var(--s) * 390px); height: calc(var(--s) * 844px); }
+.phone { width: 410px; height: 864px; transform: scale(var(--s)); transform-origin: 0 0; border-radius: 52px; background: var(--ink); padding: 10px; box-shadow: 9px 9px 0 var(--shade); }
+.phone iframe { display: block; width: 390px; height: 844px; border: 0; border-radius: 42px; background: var(--page); pointer-events: none; }
 .side { display: grid; gap: 2.4vh; align-content: center; max-width: 60vw; }
 .who { justify-self: start; display: inline-flex; align-items: center; gap: 10px; height: 5vh; padding: 0 2vh 0 .6vh; border-radius: 99px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--ink); font-size: 2.3vh; font-weight: 800; }
 .who i { width: 3.8vh; height: 3.8vh; border-radius: 99px; background: var(--field) center/86% no-repeat; box-shadow: 0 0 0 2px var(--ink); }
@@ -42,70 +42,11 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .qr div { display: grid; gap: 1vh; } .qr b { font-size: 3.4vh; font-weight: 820; line-height: 1.05; } .qr span { font-size: 2.4vh; font-weight: 700; color: var(--act); }
 .tally { font-size: 9vh; font-weight: 850; font-stretch: 112%; letter-spacing: -0.03em; line-height: 1; } .tally small { font-size: 3vh; font-weight: 700; color: var(--mute); letter-spacing: 0; }
 
-/* the app, as on the deck's Product slide */
-.bar { background: var(--field); padding: 13px 13px 11px; border-bottom: 1.5px solid var(--ink); display: flex; align-items: center; gap: 8px; }
-.tile { width: 28px; height: 28px; border-radius: 8px 8px 8px 3px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink), 2px 2px 0 var(--ink); display: grid; place-items: center; } .tile img { width: 20px; }
-.word { font: 800 16px Archivo; letter-spacing: -.01em; }
-.pill { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 26px; padding: 0 11px; border-radius: 99px; font: 680 11.5px Archivo; background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); white-space: nowrap; }
-.pill.on { background: var(--ink); color: var(--paper); }
-.pill.go { background: var(--act); color: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink), 2px 2px 0 var(--ink); }
-.pill.sm { height: 22px; padding: 0 9px; font-size: 10.5px; }
-.pill.press { animation: press .5s var(--ease); } @keyframes press { 40% { transform: translate(2px, 2px); box-shadow: inset 0 0 0 1.5px var(--ink); } }
-.right { margin-left: auto; }
-.body { flex: 1; padding: 11px 12px 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
-h3 { font: 800 19px/1.05 Archivo; font-stretch: 112%; letter-spacing: -.015em; }
-.mute { color: var(--mute); font-size: 11px; }
-.box { min-height: 34px; border-radius: 12px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); display: flex; align-items: center; padding: 0 12px; font-size: 13px; font-weight: 650; gap: 6px; }
-.box.empty { color: var(--mute); font-weight: 500; box-shadow: inset 0 0 0 1.5px var(--line); }
-.caret { width: 1.5px; height: 16px; background: var(--act); animation: blink 1s steps(1) infinite; } @keyframes blink { 50% { opacity: 0; } }
-.tk { background: var(--paper); border-radius: 16px 16px 16px 5px; box-shadow: 0 0 0 1.5px var(--ink), 4px 4px 0 var(--shade); overflow: hidden; animation: in .45s var(--ease) both; }
-@keyframes in { from { opacity: 0; transform: translateY(8px); } }
-.tk .top { padding: 9px 10px 8px; display: flex; gap: 9px; align-items: center; }
-.tk .stub { background: var(--stub); border-top: 1.5px dashed var(--ink); padding: 7px 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.tk h4 { font: 750 13px/1.15 Archivo; letter-spacing: -.005em; }
-.tk.lit { box-shadow: 0 0 0 1.5px var(--ink), 5px 5px 0 var(--act); } .tk.lit .stub { background: var(--field); }
-.tk.flip { animation: flip .6s var(--ease); } @keyframes flip { from { transform: rotateX(75deg) scale(.95); opacity: .3; } }
-.tag { font: 650 10px Archivo; color: var(--act); }
-.faces { display: flex; flex-wrap: wrap; } .faces i { width: 23px; height: 23px; border-radius: 99px; background: var(--paper) center/86% no-repeat; box-shadow: 0 0 0 1.5px var(--ink); margin-right: -6px; animation: pop .35s var(--ease) both; }
-@keyframes pop { from { transform: scale(.3); opacity: 0; } }
-.faces.big i { width: 30px; height: 30px; margin-right: -7px; margin-bottom: 4px; }
-.seats { display: flex; gap: 3px; flex-wrap: wrap; } .seats u { width: 10px; height: 10px; border-radius: 99px; background: var(--act); box-shadow: 0 0 0 1px var(--ink); } .seats u.e { background: var(--paper); }
-.date { width: 48px; min-width: 48px; height: 48px; border-radius: 12px 12px 12px 3px; background: var(--field); box-shadow: 0 0 0 1.5px var(--ink); display: grid; place-items: center; text-align: center; font: 650 10px/1.1 Archivo; }
-.date b { display: block; font: 800 14px/1 Archivo; } .date.on { background: var(--act); color: var(--paper); }
-.mine { font: 700 10px Archivo; padding: 2px 7px; border-radius: 99px; background: var(--field); box-shadow: inset 0 0 0 1.2px var(--ink); }
-.tabs { margin-top: auto; padding: 9px 10px 12px; display: flex; justify-content: space-between; background: var(--paper); border-top: 1.5px solid var(--line); }
-.label { align-self: flex-start; font: 800 11px Archivo; padding: 3px 9px; border-radius: 99px; background: var(--field); box-shadow: inset 0 0 0 1.3px var(--ink); }
-.card { background: var(--paper); border-radius: 16px 16px 16px 5px; box-shadow: 0 0 0 1.5px var(--ink), 4px 4px 0 var(--shade); animation: in .45s var(--ease) both; }
-.rows > div { display: flex; align-items: center; gap: 8px; padding: 9px 10px; font: 650 12.5px Archivo; white-space: nowrap; }
-.rows > div + div { border-top: 1.5px dashed color-mix(in oklab, var(--ink) 26%, transparent); }
-.rows small { color: var(--mute); font: 500 10.5px Archivo; }
-.rank { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; font: 800 11px Archivo; background: var(--field); box-shadow: inset 0 0 0 1.3px var(--ink); }
-.band { background: var(--field); border-bottom: 1.5px solid var(--ink); padding: 11px 13px 13px; display: grid; gap: 8px; }
-.big { font: 800 25px/1 Archivo; font-stretch: 112%; letter-spacing: -.02em; }
-.cg { display: grid; place-items: center; width: 26px; height: 26px; min-width: 26px; border-radius: 7px 7px 7px 3px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); font: 800 13px Archivo; }
-.ok { display: flex; align-items: center; gap: 9px; padding: 10px 11px; border-radius: 14px; background: var(--ink); color: var(--paper); font: 650 12px/1.35 Archivo; animation: in .45s var(--ease) both; }
-.ok b { color: var(--field); }
-.tree { display: grid; gap: 7px; }
-.node { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 14px 14px 14px 4px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink); font: 750 13px Archivo; animation: in .45s var(--ease) both; }
-.node.kid { margin-left: 22px; position: relative; } .node.kid::before { content: ''; position: absolute; left: -14px; top: -8px; width: 12px; height: 26px; border-left: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); border-radius: 0 0 0 8px; }
-.node.new { background: var(--field); box-shadow: 0 0 0 1.5px var(--ink), 4px 4px 0 var(--act); }
-.node small { font: 600 10.5px Archivo; color: var(--mute); }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.stat { border-radius: 14px 14px 14px 4px; background: var(--field); box-shadow: 0 0 0 1.5px var(--ink); padding: 8px 9px; } .stat b { display: block; font: 800 22px/1 Archivo; font-stretch: 112%; } .stat span { font: 650 10px Archivo; }
-.stat.warm { background: var(--paper); }
-/* lock screen notification */
-.lock { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 30px 14px 14px; background: linear-gradient(170deg, oklch(42% 0.09 32), oklch(26% 0.05 30)); color: var(--paper); }
-.clock { text-align: center; font: 300 58px/1 Archivo; letter-spacing: -.02em; } .day { text-align: center; font: 600 13px Archivo; opacity: .8; margin-top: -6px; }
-.note { display: flex; gap: 10px; padding: 11px 12px; border-radius: 18px; background: color-mix(in oklab, var(--paper) 92%, transparent); color: var(--ink); animation: drop .6s var(--ease) both; }
-@keyframes drop { from { opacity: 0; transform: translateY(-24px) scale(.96); } }
-.note .tile { width: 32px; height: 32px; min-width: 32px; } .note b { display: block; font: 800 13.5px Archivo; } .note p { font: 500 12px/1.35 Archivo; }
-.close { flex: 1; display: grid; place-items: center; align-content: center; gap: 16px; padding: 24px; background: var(--field); text-align: center; }
-.close img { width: 74px; } .close b { font: 850 26px/1.05 Archivo; font-stretch: 112%; letter-spacing: -.02em; }
 </style>
 </head>
 <body>
 <div class="stage">
-  <div class="holder" id="holder"><div class="phone"><div class="scr" id="scr"></div></div></div>
+  <div class="holder" id="holder"><div class="phone"><iframe id="scr" src="/pitch/phone" title="Loopd on a phone" tabindex="-1"></iframe></div></div>
   <div class="side" id="side"></div>
 </div>
 <div class="notes" id="notes"></div>
@@ -113,121 +54,59 @@ h3 { font: 800 19px/1.05 Archivo; font-stretch: 112%; letter-spacing: -.015em; }
 
 <script>
 const PNG = n => `/animals/${n}.png`;
-const face = n => `<i style="background-image:url(${PNG(n)})"></i>`;
-const faces = (ns, cls = '') => `<span class="faces ${cls}">${ns.map(face).join('')}</span>`;
-const seats = (n, of) => `<span class="seats">${Array.from({ length: Math.max(n, of) }, (_, i) => `<u class="${i < n ? '' : 'e'}"></u>`).join('')}</span>`;
-const bar = (right = '<span class="pill on right">Cornell</span>') => `<div class="bar"><div class="tile"><img src="/icon.svg" alt=""></div><span class="word">Loopd</span>${right}</div>`;
-const tabs = on => `<div class="tabs">${['Find', 'Groups', 'Me'].map(t => `<span class="pill ${t === on ? 'on' : ''}">${t}</span>`).join('')}</div>`;
 const PRIYA = '31', SAM = '22';
 
 // The live run (app/c/pitch): read once a second while its beat is on screen. T adds a press by hand if the room's wifi fails.
-let live = { need: 6, faces: ['01', '07', '12', '04', PRIYA], count: 5, on: false }, wasOn = false, extra = [];
+let live = { need: 6, faces: ['01', '07', '12', '04', PRIYA], count: 5, on: false }, extra = [];
 /** A press added by hand (T, or ?taps=N): counted on this screen only, on top of what the room pressed. */
 function byHand() {
   extra.push(String(13 + (extra.length * 7) % 35).padStart(2, '0'));
-  wasOn = live.on; live = { ...live, faces: [...live.faces, extra[extra.length - 1]], count: live.count + 1 }; live.on = live.count >= live.need;
+  live = { ...live, faces: [...live.faces, extra[extra.length - 1]], count: live.count + 1 }; live.on = live.count >= live.need;
 }
 
 const BEATS = [
   { who: ['Priya', PRIYA, 'first-year grad student'], say: 'Everyone she sees is a <u>verified</u> Cornell student.',
     sub: 'Signed in with her Cornell email. The home screen is what’s happening on campus right now, and who’s going.',
-    notes: 'Priya is a first-year grad student. She signs in with her Cornell email, so everyone she sees is a verified student. She sees what’s happening on campus right now, and who’s going, including two people from her program.',
-    phone: () => bar() + `<div class="body"><h3>Near you</h3><div class="box empty">I’d…</div>
-      ${ticket('Board game night', '@games', 'Thu', '7:00', 'PM', ['09', '03', '15', '27', '33'], 5, 6, '2 from your program')}
-      ${ticket('Learn to DJ', '@music', 'Sat', '11:00', 'AM', ['11', '06'], 2, 5)}
-      ${ticket('Pickup soccer', '@soccer', 'Sun', '2:00', 'PM', ['02', '14', '05'], 3, 6)}</div>${tabs('Find')}` },
+    notes: 'Priya is a first-year grad student. She signs in with her Cornell email, so everyone she sees is a verified student. She sees what’s happening on campus right now, and who’s going, including two people from her program.' },
   { who: ['Priya', PRIYA, 'says what she wants'], say: 'Nothing fits, so she <u>types it</u>.',
-    sub: 'No group to find or start. One line.', notes: 'Nothing fits, so she types what she wants.',
-    phone: () => bar() + `<div class="body"><h3>Near you</h3><div class="box" id="typed"><span id="ty"></span><span class="caret"></span></div>
-      ${ticket('Board game night', '@games', 'Thu', '7:00', 'PM', ['09', '03', '15', '27', '33'], 5, 6, '2 from your program')}</div>${tabs('Find')}`,
-    after: () => typeOut('running at 6am') },
+    sub: 'No group to find or start. One line.', notes: 'Nothing fits, so she types what she wants.' },
   { who: ['Priya', PRIYA, 'says what she wants'], say: 'Loopd finds the <u>club</u>, and the people who want it too.',
-    sub: 'The Running Club has no 6am run. Four people have asked for one. She makes it five.', notes: 'Loopd suggests the Running Club and lets her propose a 6am subgroup.',
-    phone: () => bar() + `<div class="body"><h3>Near you</h3><div class="box">running at 6am</div>
-      <span class="label">Close to what you said</span>
-      <div class="card rows"><div><span class="cg">R</span>Running Club<small>84 members · no 6am run</small></div></div>
-      <div class="tk"><div class="top"><div class="date">Tue<b>6:00</b>AM</div><div style="flex:1"><h4>6am run, Arts Quad</h4><span class="tag">@running · Running Club</span></div>${faces(['01', '07', '12', '04'])}</div>
-        <div class="stub">${seats(4, 6)}<span class="mute"><b style="color:var(--ink)">4 want it</b> · on at 6</span><span class="pill go sm right">I’m in if 6 are</span></div></div></div>${tabs('Find')}` },
+    sub: 'The Running Club has no 6am run. Four people have asked for one. She makes it five.', notes: 'Loopd suggests the Running Club and lets her propose a 6am subgroup.' },
   { who: ['The room', '17', 'your turn'], live: true, say: '', sub: '',
     notes: 'She commits only if enough others do. She’s never the one person who showed up. [Point at the QR.] You can be the others: tap I’m in.',
-    phone: () => bar() + `<div class="body"><h3>${live.on ? 'It’s on' : 'Near you'}</h3><div class="box">running at 6am</div>
-      <div class="tk ${live.on ? 'lit' : ''} ${live.on && !wasOn ? 'flip' : ''}"><div class="top"><div class="date ${live.on ? 'on' : ''}">Tue<b>6:00</b>AM</div><div style="flex:1"><h4>6am run, Arts Quad</h4><span class="tag">@running · Running Club</span></div></div>
-        <div style="padding:0 10px 10px 16px">${faces(live.faces.slice(0, 24), 'big')}</div>
-        <div class="stub">${seats(live.count, live.need)}<span class="mute">${live.on ? `<b style="color:var(--ink)">${live.count} going</b> · Tuesday 6:00, Arts Quad` : `<b style="color:var(--ink)">${live.count} of ${live.need}</b> · ${Math.max(0, live.need - live.count)} more and it’s on`}</span>
-          ${live.on ? '<span class="pill on sm right">It’s on</span>' : '<span class="pill on sm right">You’re in</span>'}</div></div>
-      <p class="mute" style="font-size:12px">${live.on ? 'Everyone in gets one text. Nobody went first.' : 'You count only once it reaches the number.'}</p></div>${tabs('Find')}`,
     side: () => live.on
       ? `<div class="say"><u>It’s on.</u> Tuesday 6:00, Arts Quad.</div><div class="tally">${live.count} <small>going, and nobody had to go first</small></div>`
       : `<div class="say">I’m in, <u>if ${live.need} are</u>.</div><div class="qr"><img src="/demo/pitch-qr.svg" alt="QR code to getloopdin.social/run"><div><b>Be the others.<br>Tap I’m in.</b><span>getloopdin.social/run</span><div class="tally">${live.count}<small> of ${live.need}</small></div></div></div>` },
   { who: ['Priya', PRIYA, 'a few days later'], say: 'Groups forming around her interests now <u>come to her</u>.',
-    sub: 'One text when it’s on. Nothing before that.', notes: 'It’s on. And from now on, groups forming around her interests come to her.',
-    phone: () => `<div class="lock"><div class="clock">7:42</div><div class="day">Monday, March 2</div>
-      <div class="note"><div class="tile"><img src="/icon.svg" alt=""></div><div><b>It’s on: Tuesday 6:00</b><p>6am run, Arts Quad. ${Math.max(6, live.count)} going.</p></div></div>
-      <div class="note" style="animation-delay:.5s"><div class="tile"><img src="/icon.svg" alt=""></div><div><b>Forming near you: Trail run, Sunday</b><p>3 from the 6am run are in. 2 more and it’s on.</p></div></div>
-      <div class="note" style="animation-delay:.9s"><div class="tile"><img src="/icon.svg" alt=""></div><div><b>Forming near you: Climbing, beginners</b><p>4 of 6. Lindseth wall, Thursday.</p></div></div></div>` },
+    sub: 'One text when it’s on. Nothing before that.', notes: 'It’s on. And from now on, groups forming around her interests come to her.' },
   { who: ['Sam', SAM, 'runs the Running Club'], say: 'He claims his club. <u>Nothing to rebuild.</u>',
     sub: 'He pastes the club’s CampusGroups page. His name is on its officer list, so it’s his at once.',
-    notes: 'Sam runs the Running Club. He claims it with the club’s CampusGroups page: his name is on the officer list, so it’s his. Nothing to rebuild.',
-    phone: () => bar('<span class="pill right">Organizers</span>') + `<div class="body"><h3>Claim your club</h3>
-      <div class="box">cornell.campusgroups.com/running</div><span class="pill go press" style="align-self:flex-start">Check</span>
-      <div class="ok" style="animation-delay:.5s">${faces([SAM])}<span><b>Running Club is yours.</b><br>Sam Ortiz, President, is on its officer list.</span></div>
-      <div class="card rows" style="animation-delay:.8s"><div><span class="cg">R</span>Running Club<small>84 members</small><span class="pill sm right">Open</span></div></div></div>${tabs('Groups')}` },
+    notes: 'Sam runs the Running Club. He claims it with the club’s CampusGroups page: his name is on the officer list, so it’s his. Nothing to rebuild.' },
   { who: ['Sam', SAM, 'runs the Running Club'], say: 'What his members <u>want</u>, ranked.',
     sub: 'The screen no club has had. Priya’s 6am run is at the top, already on.',
-    notes: 'Here’s what he’s never had: what his members want. Priya’s 6am run is right there, with five others behind it.',
-    phone: () => `<div class="band"><div style="display:flex;gap:7px"><span class="pill sm">‹ Groups</span><span class="pill sm">Officer</span></div><div class="big">Running Club</div><div style="font:650 11px Archivo">What members want · this month</div></div>
-      <div class="body"><div class="card rows">
-        <div><span class="rank">1</span>6am run, Arts Quad<span class="pill on sm right">On · ${Math.max(6, live.count)} in</span></div>
-        <div><span class="rank">2</span>Sunday trail run<span class="right">${seats(3, 5)}</span></div>
-        <div><span class="rank">3</span>Track workouts<span class="right">${seats(3, 6)}</span></div>
-        <div><span class="rank">4</span>Couch to 5K<span class="right">${seats(2, 6)}</span></div>
-        <div><span class="rank">5</span>Half marathon training<span class="right">${seats(2, 4)}</span></div></div>
-        <p class="mute" style="font-size:11.5px">Counted from what students said, near this club’s words. Names show only once it’s on.</p></div>${tabs('Groups')}` },
+    notes: 'Here’s what he’s never had: what his members want. Priya’s 6am run is right there, with five others behind it.' },
   { who: ['Sam', SAM, 'runs the Running Club'], say: 'One tap. He knows attendance <u>before</u> he plans.',
     sub: 'The run already happened without him. He adds it to the club, as the 6am Crew.',
-    notes: 'One tap makes it a subgroup of his club. He knows attendance before he plans anything.',
-    phone: () => `<div class="band"><div style="display:flex;gap:7px"><span class="pill sm">‹ Groups</span><span class="pill sm">Officer</span></div><div class="big">Running Club</div><div style="font:650 11px Archivo">84 members · 3 groups</div></div>
-      <div class="body"><div class="tk"><div class="top"><div class="date on">Tue<b>6:00</b>AM</div><div style="flex:1"><h4>6am run, Arts Quad</h4><span class="tag">${Math.max(6, live.count)} going · it’s on</span></div></div>
-        <div class="stub"><span class="mute">Not in a group yet</span><span class="pill go sm right press">Add to Running Club</span></div></div>
-      <div class="tree"><div class="node" style="animation-delay:.4s"><span class="cg">R</span>Running Club<small class="right">Official</small></div>
-        <div class="node kid new" style="animation-delay:.7s">6am Crew<small class="right">Member-run · ${Math.max(6, live.count)} going</small></div>
-        <div class="node kid" style="animation-delay:.8s">Sunday Long Run<small class="right">Member-run</small></div>
-        <div class="node kid" style="animation-delay:.9s">Track Tuesdays<small class="right">Member-run</small></div></div></div>${tabs('Groups')}` },
+    notes: 'One tap makes it a subgroup of his club. He knows attendance before he plans anything.' },
   { who: ['Sam', SAM, 'runs the Running Club'], say: 'Who shows up, and who’s <u>drifting</u>.',
-    sub: 'From who actually went, not who said maybe.', notes: 'He can see who shows up, who’s drifting, and who’s taking part.',
-    phone: () => `<div class="band"><div style="display:flex;gap:7px"><span class="pill sm">‹ Running Club</span></div><div class="big">Members</div></div>
-      <div class="body"><div class="stats"><div class="stat"><b>31</b><span>Regulars</span></div><div class="stat warm"><b>9</b><span>Drifting</span></div><div class="stat"><b>14</b><span>New this month</span></div></div>
-      <div class="card rows"><div>Regulars<small>3 of the last 4</small><span class="right">${faces(['01', '07', '12', PRIYA, '04'])}</span></div>
-        <div>Drifting<small>missed the last 3</small><span class="right">${faces(['19', '26', '38'])}</span><span class="pill sm">Ask them</span></div>
-        <div>New<small>first run this month</small><span class="right">${faces([PRIYA, '17', '29'])}</span></div></div>
-      <p class="mute" style="font-size:11.5px">Next: dues, events and the CampusGroups sync, on the same page.</p></div>${tabs('Groups')}` },
+    sub: 'From who actually went, not who said maybe.', notes: 'He can see who shows up, who’s drifting, and who’s taking part.' },
   { who: ['Loopd', '01', ''], say: 'Students say what they want. <u>Clubs build around it.</u>', sub: 'That’s Loopd.',
-    notes: 'Students say what they want. Clubs build around it. That’s Loopd.',
-    phone: () => `<div class="close"><img src="/icon.svg" alt=""><b>Students say what they want.<br>Clubs build around it.</b><span class="pill on">getloopdin.social</span></div>` },
+    notes: 'Students say what they want. Clubs build around it. That’s Loopd.' },
 ];
 
-function ticket(title, tag, d, t, ap, fs, n, of, extra = '') {
-  return `<div class="tk"><div class="top"><div class="date">${d}<b>${t}</b>${ap}</div><div style="flex:1"><h4>${title}</h4><span class="tag">${tag}</span></div>${faces(fs.slice(0, 4))}</div>
-    <div class="stub">${seats(n, of)}<span class="mute"><b style="color:var(--ink)">${n} of ${of}</b></span>${extra ? `<span class="mine">${extra}</span>` : ''}<span class="pill go sm right">I’m in</span></div></div>`;
-}
 
-let at = 0, typing = 0, showNotes = false;
+let at = 0;
 const $ = id => document.getElementById(id);
-function typeOut(text) {
-  clearInterval(typing); let i = 0;
-  typing = setInterval(() => { const el = $('ty'); if (!el) return clearInterval(typing); el.textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(typing); }, 85);
-}
 function draw() {
   const b = BEATS[at];
-  $('scr').innerHTML = b.phone();
+  tell();
   const [name, f, role] = b.who;
   $('side').innerHTML = `<div class="steps">${BEATS.map((_, i) => `<span class="${i === at ? 'on' : i < at ? 'done' : ''}"></span>`).join('')}</div>
     <span class="who"><i style="background-image:url(${PNG(f)})"></i>${name}${role ? ` <em>${role}</em>` : ''}</span>
     ${b.side ? b.side() : `<div class="say">${b.say}</div><p class="sub">${b.sub}</p>`}`;
   $('notes').textContent = b.notes;
-  b.after?.();
 }
-function go(step) { at = Math.max(0, Math.min(BEATS.length - 1, at + step)); wasOn = live.on; draw(); }
+function go(step) { at = Math.max(0, Math.min(BEATS.length - 1, at + step)); draw(); }
 
 async function poll() {
   if (!BEATS[at].live) return;
@@ -235,7 +114,7 @@ async function poll() {
     const got = await fetch('/c/pitch', { cache: 'no-store' }); if (!got.ok) throw 0;
     const next = await got.json(); next.faces = [...next.faces, ...extra]; next.count = next.faces.length; next.on = next.count >= next.need;
     const changed = next.count !== live.count || next.on !== live.on || next.need !== live.need;
-    wasOn = live.on; live = next; if (changed) draw();
+    live = next; if (changed) draw();
   } catch { /* keep what is on screen; T adds a press by hand */ }
 }
 setInterval(poll, 1000);
@@ -248,15 +127,18 @@ addEventListener('keydown', e => {
   else if (e.key === 'r' || e.key === 'R') $('ctl').classList.toggle('show');
   else if ((e.key === 't' || e.key === 'T') && BEATS[at].live) { byHand(); draw(); }
 });
-$('scr').addEventListener('click', () => go(1));
+/** The phone is the app's own page (app/pitch/phone): it is told the beat, and the presses added by hand. */
+function tell() { $('scr').contentWindow?.postMessage({ beat: at + 1, extra: extra.length }, location.origin); }
+addEventListener('message', e => { if (e.origin === location.origin && e.source === $('scr').contentWindow && e.data?.ready) tell(); });
+$('holder').addEventListener('click', () => go(1));
 $('reset').addEventListener('click', async () => {
   extra = [];
   const got = await fetch('/c/pitch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reset: Number($('need').value) || 6 }) });
   $('said').textContent = got.ok ? 'Reset. The count starts at 5 again.' : got.status === 403 ? 'Sign in as the admin on this browser first.' : 'Could not reset: run the pitch_run SQL first.';
-  if (got.ok) { wasOn = false; live = await got.json(); draw(); }
+  if (got.ok) { live = await got.json(); draw(); }
 });
 
-function fit() { const s = Math.min((innerHeight * 0.88) / 620, (innerWidth * 0.36) / 300); document.documentElement.style.setProperty('--s', s.toFixed(3)); }
+function fit() { const s = Math.min((innerHeight * 0.9) / 864, (innerWidth * 0.36) / 410); document.documentElement.style.setProperty('--s', s.toFixed(3)); }
 addEventListener('resize', fit); fit();
 const asked = new URLSearchParams(location.search), start = Number(asked.get('at'));
 if (start >= 1 && start <= BEATS.length) at = start - 1;
