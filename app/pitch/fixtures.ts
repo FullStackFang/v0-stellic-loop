@@ -26,7 +26,8 @@ function ticket(id: string, title: string, day: string, time: string, more: Part
 }
 
 /** The room's presses: counted seats, with no face, since nobody in the room is shown. */
-const others = (live: PitchRun) => Array.from({ length: Math.max(0, live.count - ASKED.length - 1) }, () => null);
+// Everyone after Priya: the room's presses, each with its own animal.
+const others = (live: PitchRun) => Array.from({ length: Math.max(0, live.count - ASKED.length - 1) }, (_, k) => { const n = live.faces[ASKED.length + 1 + k]; return n ? pet(n, 'Someone') : null; });
 
 /** The 6am run. Before Priya says I'm in it has the four who asked; after, it follows the live count from the room. */
 export function sixAm(live: PitchRun | null): Ticket {

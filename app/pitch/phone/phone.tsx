@@ -57,7 +57,7 @@ function Beat({ beat, extra }: { beat: number; extra: number }) {
   const counted: PitchRun | null = beat >= 4 ? (() => {
     const base = read ?? { need: 6, round: 0, faces: [...FACES.ASKED.map(face => face.photo!.slice(9, 11)), '31'], count: 5, on: false, mine: false };
     const count = base.count + extra;
-    return { ...base, faces: [...base.faces, ...Array.from({ length: extra }, () => '00')], count, on: count >= base.need };
+    return { ...base, faces: [...base.faces, ...Array.from({ length: extra }, (_, k) => String(13 + (k * 7) % 35).padStart(2, '0'))], count, on: count >= base.need };
   })() : null;
   // After the live beat the run is on, whatever the room got to: the rest of the story is told from there.
   const live = counted && beat >= 5 && !counted.on ? { ...counted, count: counted.need, on: true } : counted;
