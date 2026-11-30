@@ -3,7 +3,7 @@
 import "server-only";
 import { headers } from "next/headers";
 
-type Bucket = "identify" | "verify" | "share" | "board" | "seen" | "join";
+type Bucket = "identify" | "verify" | "share" | "board" | "seen" | "join" | "pitch";
 
 export const LIMITS: Record<Bucket, { perIp: number; perPhone: number; windowMs: number }> = {
   identify: { perIp: 30, perPhone: 10, windowMs: 60_000 },
@@ -14,6 +14,8 @@ export const LIMITS: Record<Bucket, { perIp: number; perPhone: number; windowMs:
   seen: { perIp: 120, perPhone: 120, windowMs: 60_000 },
   // A press of Get Ink by someone signed out, kept with no email (app/c/ink/join): a person presses a few, a script many.
   join: { perIp: 20, perPhone: 20, windowMs: 60_000 },
+  // I'm in on the pitch demo's run (app/c/pitch): a room shares one wifi address, so the address may press often.
+  pitch: { perIp: 300, perPhone: 300, windowMs: 60_000 },
 };
 
 const hits = new Map<string, { n: number; reset: number }>();
