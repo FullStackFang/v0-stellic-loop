@@ -17,24 +17,24 @@ body.idle, body.idle * { cursor: none; }
 
 /* The steps across the top; under them, the two phones side by side, each with whose it is and what it is doing. */
 .stage { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr; justify-items: center; padding: 3.4vh 4vw 2.6vh; gap: 2.6vh; }
-.steps { display: flex; gap: 1vh; }
-.step { display: inline-flex; align-items: center; gap: 1vh; height: 5vh; padding: 0 2vh 0 .7vh; border-radius: 99px; font-size: 2.3vh; font-weight: 720; color: var(--mute);
+.steps { display: flex; gap: .8vh; padding: .6vh; border-radius: 99px; background: color-mix(in oklab, var(--ink) 4%, transparent); }
+.step { display: inline-flex; align-items: center; gap: .9vh; height: 4.4vh; padding: 0 1.8vh 0 .6vh; border-radius: 99px; font-size: 2vh; font-weight: 700; color: var(--mute);
   box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 22%, transparent); transition: background .4s var(--ease), color .4s var(--ease); }
-.step b { display: grid; place-items: center; width: 3.6vh; height: 3.6vh; border-radius: 99px; font-size: 1.8vh; font-weight: 800; background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.step b { display: grid; place-items: center; width: 3.2vh; height: 3.2vh; border-radius: 99px; font-size: 1.6vh; font-weight: 800; background: color-mix(in oklab, var(--ink) 10%, transparent); }
 .step.done { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); } .step.done b { background: var(--ink); color: var(--field); }
 .step.on { color: var(--paper); background: var(--ink); box-shadow: none; } .step.on b { background: var(--field); color: var(--ink); }
 /* Phones in the middle, each one's words on its outer side: the bottom stays clear for the slideshow's play bar. */
 .pair { display: grid; grid-template-columns: 22vw auto auto 22vw; gap: 2.6vw; align-items: center; }
 .side { display: grid; gap: 2.4vh; align-content: center; } .side.a { justify-items: end; text-align: right; } .side.o { justify-items: start; text-align: left; }
 .side.a .who { flex-direction: row-reverse; } .who span { display: grid; line-height: 1.15; } .side.a .who span { justify-items: end; }
-.who { display: flex; white-space: nowrap; align-items: center; gap: 1.4vh; font-size: 3vh; font-weight: 800; }
-.who i { width: 6.4vh; height: 6.4vh; border-radius: 99px; background: var(--field) center/84% no-repeat; box-shadow: 0 0 0 2px var(--ink); }
-.who em { font-style: normal; font-size: 2.2vh; font-weight: 600; color: var(--mute); }
+.who { display: flex; white-space: nowrap; align-items: center; gap: 1.4vh; font-size: 2.6vh; font-weight: 780; padding-bottom: 2.2vh; border-bottom: 1.5px solid color-mix(in oklab, var(--ink) 14%, transparent); }
+.who i { width: 5.6vh; height: 5.6vh; border-radius: 99px; background: var(--field) center/84% no-repeat; box-shadow: 0 0 0 2px var(--ink); }
+.who em { font-style: normal; font-size: 1.9vh; font-weight: 600; letter-spacing: .02em; color: var(--mute); }
 .holder { width: calc(var(--s) * 410px); height: calc(var(--s) * 864px); }
 .phone { width: 410px; height: 864px; transform: scale(var(--s)); transform-origin: 0 0; border-radius: 52px; background: var(--ink); padding: 10px; box-shadow: 9px 9px 0 var(--shade); }
 .phone iframe { display: block; width: 390px; height: 844px; border: 0; border-radius: 42px; background: oklch(96.2% 0.006 60); pointer-events: none; }
-.say { min-height: 20vh; font-size: 4vh; font-weight: 780; font-stretch: 108%; letter-spacing: -0.015em; line-height: 1.18; text-wrap: balance; }
-.say u { text-decoration: none; padding: 0 .12em; border-radius: .16em; background: var(--field); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.say { min-height: 20vh; max-width: 20vw; font-size: 3.5vh; font-weight: 680; letter-spacing: -0.012em; line-height: 1.24; text-wrap: balance; color: oklch(30% 0.03 30); }
+.say u { text-decoration: none; font-weight: 800; color: var(--act); }
 .say.enter { animation: rise .5s var(--ease) both; } .side.o .say.enter { animation-delay: .08s; }
 @keyframes rise { from { opacity: 0; transform: translateY(.6vh); } }
 .top { display: grid; justify-items: center; } .top > * { grid-area: 1 / 1; transition: opacity .5s var(--ease); }
@@ -43,7 +43,7 @@ body.idle, body.idle * { cursor: none; }
 .works i { font-style: normal; height: 5vh; display: inline-flex; align-items: center; padding: 0 2vh; border-radius: 99px; font-size: 2.1vh; font-weight: 720; color: #fff; }
 .works .cg { background: #1f4e8c; } .works .wa { background: #1fa855; } .works .dc { background: #5865f2; } .works .gm { background: #00a8e6; } .works .sl { background: #4a154b; } .works .gs { background: #188038; } .works .cal { background: #1a73e8; }
 body.close .steps { opacity: 0; } body.close .works { opacity: 1; }
-body.close .say { font-size: 5vh; font-weight: 820; } body.close .who { opacity: 0; }
+body.close .say { font-size: 4.6vh; font-weight: 780; color: var(--ink); } body.close .who { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .say.enter { animation: none; } }
 </style>
 </head>
@@ -62,14 +62,14 @@ body.close .say { font-size: 5vh; font-weight: 820; } body.close .who { opacity:
 // The slide's six steps; each beat lights one. ms is how long the beat plays when it runs by itself (?auto).
 const STEPS = ['Express', 'Discover', 'Commit', 'Form', 'Grow', 'Persist'];
 const BEATS = [
-  { step: 0, ms: 4200, a: 'She types what she <u>wants</u>.', o: 'Asks from CampusGroups and the club’s chats, <u>in one list</u>.' },
-  { step: 1, ms: 4200, a: 'Loopd finds <u>4 others</u> who asked.', o: 'The 6am run <u>climbs</u> his list.' },
-  { step: 2, ms: 5200, a: 'She’s in, if 6 are. At 6, <u>it’s on</u>.', o: 'It formed near his club, <u>without him</u>.' },
-  { step: 3, ms: 5200, a: 'One text, on <u>WhatsApp</u>, and it’s in her calendar.', o: 'One tap: the <u>6am Crew</u>, posted to the club’s chats.' },
-  { step: 4, ms: 5200, a: 'She joins the club and <u>pays dues</u>.', o: 'Loopd collects dues, <u>straight into Sheets</u>.' },
-  { step: 5, ms: 4000, a: 'She’s a <u>regular</u>: 8 of 9 runs.', o: 'He sees who shows up, and who’s <u>drifting</u>.' },
-  { step: 5, ms: 5800, a: 'Next year, the club is <u>hers</u>.', o: 'He hands it over. CampusGroups and the chats <u>follow</u>.' },
-  { step: 6, ms: 4200, a: 'Students say what they <u>want</u>.', o: 'Clubs <u>build around it</u>.' },
+  { step: 0, ms: 6300, a: 'She types what she <u>wants</u>.', o: 'Asks from CampusGroups and the club’s chats, <u>in one list</u>.' },
+  { step: 1, ms: 6300, a: 'Loopd finds <u>4 others</u> who asked.', o: 'The 6am run <u>climbs</u> his list.' },
+  { step: 2, ms: 7800, a: 'She’s in, if 6 are. At 6, <u>it’s on</u>.', o: 'It formed near his club, <u>without him</u>.' },
+  { step: 3, ms: 7800, a: 'One text, on <u>WhatsApp</u>, and it’s in her calendar.', o: 'One tap: the <u>6am Crew</u>, posted to the club’s chats.' },
+  { step: 4, ms: 7800, a: 'She joins the club and <u>pays dues</u>.', o: 'Loopd collects dues, <u>straight into Sheets</u>.' },
+  { step: 5, ms: 8400, a: 'She’s a <u>regular</u>, and the next run finds her.', o: 'He sees what works, and <u>what to run next</u>.' },
+  { step: 5, ms: 8700, a: 'Next year, the club is <u>hers</u>.', o: 'He hands it over. CampusGroups and the chats <u>follow</u>.' },
+  { step: 6, ms: 6300, a: 'Students say what they <u>want</u>.', o: 'Clubs <u>build around it</u>.' },
 ];
 const $ = id => document.getElementById(id);
 let at = 0, shown = -1, ready = 0, timer = 0;

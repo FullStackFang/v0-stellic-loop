@@ -5,7 +5,7 @@ import { SiteFoot } from '@/components/campus/foot';
 import { Rings } from '@/components/LoopGlyphs';
 import type { Screen } from '@/lib/campus/view';
 import type { PitchRun } from '@/lib/campus/pitch-run';
-import { FACES, priyaScreen, samScreen, sixAm } from '../fixtures';
+import { priyaScreen, samScreen, sixAm } from '../fixtures';
 import { PitchTicket } from '../ticket';
 
 // The two-sided pitch video (public/demo/pitch-two.html): one phone is Priya, who goes to things; the other is Sam, who
@@ -19,6 +19,8 @@ const five: PitchRun = { need: 6, round: 1, faces: [...RUN.asked, '31'], count: 
 const six: PitchRun = { ...five, faces: [...five.faces, RUN.sixth], count: 6, on: true };
 /** When, in beat 3, the sixth person says I'm in: both phones change at that moment. */
 const ON_AT = 2600;
+/** How much slower than first cut each beat's steps play: the room needs time to read. */
+const PACE = 1.35;
 
 /** The large tap circle drawn over a control, for people at the back of the room. It only draws; the beat changes the screen. */
 function tap(selector: string) {
@@ -72,7 +74,7 @@ function Beat({ side, beat }: { side: Side; beat: number }) {
   const step = now.beat === beat ? now.step : 0;
   useEffect(() => {
     const setStep = (n: number) => setNow({ beat, step: n });
-    const timers: number[] = [], later = (ms: number, then: () => unknown) => { timers.push(window.setTimeout(then, ms)); };
+    const timers: number[] = [], later = (ms: number, then: () => unknown) => { timers.push(window.setTimeout(then, ms * PACE)); };
     const s = `${side}${beat}`;
     let stop = () => {};
     if (s === 'a1') { later(500, () => tap('.cs input[type=search]')); later(1300, () => { stop = typeInto(TYPED); }); }
@@ -87,6 +89,8 @@ function Beat({ side, beat }: { side: Side; beat: number }) {
     if (s === 'o4') later(900, () => tap('.pt-add').then(() => later(250, () => setStep(1))));
     if (s === 'a5') later(1500, () => tap('.pt-pay').then(() => setStep(1)));
     if (s === 'o5') { later(1600, () => setStep(1)); later(2600, () => tap('.pt-sheet').then(() => setStep(2))); }
+    if (s === 'o6') { later(2000, () => setStep(1)); later(3600, () => tap('.pt-setup').then(() => setStep(2))); }
+    if (s === 'a6') later(4300, () => setStep(1));
     if (s === 'o7') later(900, () => tap('.pt-hand').then(() => setStep(1)));
     if (s === 'a7') { later(1700, () => setStep(1)); later(3000, () => tap('.pt-take').then(() => setStep(2))); }
     return () => { timers.forEach(clearTimeout); stop(); };
@@ -122,7 +126,7 @@ function Attendee({ beat, step }: { beat: number; step: number }) {
   if (beat === 6) return page(priya(), <section className="oc-card"><span className="oc-tab">Your runs</span><h2>6am Crew</h2><p>Loopd counts who actually went.</p>
     <ul className="oc-list pp-list">
       <li><span><b>This semester</b><small>8 of 9 Tuesdays</small></span><span className="cs-pill yes">Regular</span></li>
-      <li><span><b>Sunday trail run</b><small>Forming near you · 3 of 5</small></span><span className="cs-pill hot">I’m in</span></li>
+      {step ? <li className="pt-fresh"><span><b>Sunday trail run</b><small>New from the Running Club · 3 of 5</small></span><span className="cs-pill hot">I’m in</span></li> : null}
       <li><span><b>Spring 10K</b><small>Running Club · April 12</small></span><span className="cs-pill">14 going</span></li></ul></section>);
   // Beat 7: Sam hands her the club.
   return page(priya(), step < 1 ? <section className="oc-card"><span className="oc-tab">Running Club</span><h2>Next year</h2><p>Sam is graduating. The club is picking who runs it next.</p></section>
@@ -158,11 +162,15 @@ function Organizer({ beat, step }: { beat: number; step: number }) {
       <div className="pt-bar"><i style={{ width: `${((step ? 19 : 18) / 22) * 100}%` }} /></div>
       <ul className="oc-list pp-list"><li><span><b>Not paid yet</b><small>Loopd reminds them on <span className="pt-tool wa">WhatsApp</span></small></span><span className="cs-pill hot">{step ? 3 : 4}</span></li>
         <li><span><b>Club roster</b><small>{step > 1 ? <>Synced to {tool('gs')} just now</> : 'Members, dues, attendance'}</small></span>{step > 1 ? <span className="cs-pill yes">Synced</span> : <button className="cs-btn sm pt-sheet">Sync to Sheets</button>}</li></ul></section></>, 'organizers');
-  if (beat === 6) return page(sam, <section className="oc-card"><span className="oc-tab">Members</span><h2>Running Club</h2><p>From who went, not who said maybe.</p>
-    <ul className="oc-list pp-list">
-      <li><span><b>Regulars</b><small>3 of the last 4 runs</small></span><span className="cs-stack">{face('31', 'Priya')}{FACES.ASKED.slice(0, 3).map(f => <span key={f.first}>{face(f.photo!.slice(9, 11), f.first)}</span>)}</span><span className="cs-pill yes">31</span></li>
-      <li><span><b>Drifting</b><small>Loopd asked what time suits them</small></span><span className="cs-pill hot">9</span></li>
-      <li><span><b>New this month</b><small>First run with the club</small></span><span className="cs-pill">14</span></li></ul></section>, 'organizers');
+  if (beat === 6) return page(sam, <>
+    <section className="oc-card"><span className="oc-tab">Insights · this month</span><h2>Running Club</h2>
+      <div className="pt-stats"><span><b>82%</b>show up</span><span><b>31</b>regulars</span><span><b>+14</b>new</span></div>
+      <ul className="oc-list pp-list">
+        <li><span><b>Best slot</b><small>Tuesdays 6am · 9 of 11 come back</small></span><span className="cs-pill yes">Keep</span></li>
+        <li><span><b>Drifting</b><small>9 · most said 6am is too early</small></span><span className="cs-pill hot">9</span></li>
+        <li><span><b>Wanted next</b><small>Sunday trail run · 9 asked</small></span><span className="cs-pill hot">New</span></li></ul></section>
+    {step ? <section className="oc-card oc-ask pp-in" style={{ animationDelay: '0s' }}><span className="oc-tab">Loopd suggests</span><h2>Sunday trail run</h2><p>9 asked, 5 of them regulars. Sundays 9am suits the drifters.</p>
+      <div className="oc-row">{step > 1 ? <span className="cs-pill yes pt-big">Posted · 3 of 5 in</span> : <button className="cs-btn go pt-setup">Set it up</button>}</div></section> : null}</>, 'organizers');
   // Beat 7: Sam hands the club on.
   return page(sam, step < 1 ? <section className="oc-card oc-ask"><span className="oc-tab">Hand over the club</span><h2>Next year’s president</h2>
     <ul className="oc-list pp-list"><li><span><b>Priya Shah</b><small>Regular · 8 of 9 runs · started the 6am Crew</small></span>{face('31', 'Priya')}</li></ul>

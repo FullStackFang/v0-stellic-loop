@@ -17,3 +17,7 @@
 .pt-tools { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 3px; }
 .pp-note b .pt-tool { margin-right: 4px; }
 .oc-list li > .pt-tool { font-size: 12.5px; padding: 3px 10px; }
+/* The insights card's three numbers. */
+.pt-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 12px; }
+.pt-stats span { display: grid; padding: 10px 12px; border-radius: 12px; background: var(--cs-page); font-size: 13px; font-weight: 600; color: var(--cs-mute); }
+.pt-stats b { font-size: 26px; font-weight: 800; font-stretch: 112%; letter-spacing: -0.03em; color: var(--cs-ink); line-height: 1.05; }
