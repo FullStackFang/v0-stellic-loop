@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CampusBar, CampusScreen } from '@/components/campus/screen';
 import { SiteFoot } from '@/components/campus/foot';
+import { Rings } from '@/components/LoopGlyphs';
 import type { PitchRun } from '@/lib/campus/pitch-run';
 import { FACES, priyaScreen, samScreen, sixAm } from '../fixtures';
 import { PitchTicket } from '../ticket';
@@ -110,5 +111,5 @@ function Beat({ beat, extra }: { beat: number; extra: number }) {
       <li><span><b>Drifting</b><small>Missed the last 3</small></span><span className="cs-pill hot">9</span></li>
       <li><span><b>New this month</b><small>First run with the club</small></span><span className="cs-pill">14</span></li></ul></section>);
 
-  return <div className="cs pp-close"><span>Students say what they want.</span><em>Clubs build around it.</em><b>getloopdin.social</b></div>;
+  return <div className="cs pp-close"><Rings /><strong>Loopd</strong><b>getloopdin.social</b></div>;
 }

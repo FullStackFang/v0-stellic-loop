@@ -22,10 +22,10 @@ body:has(.pp-phone, .pp-lock, .pp-close)::-webkit-scrollbar { display: none; }
 @keyframes pp-drop { from { opacity: 0; transform: translateY(-28px) scale(.97); } }
 
 /* Not the app: the last card of the demo. */
-.cs.pp-close { min-height: 100dvh; display: grid; align-content: center; gap: 10px; padding: 32px; background: var(--cs-field); color: var(--cs-ink); font-family: var(--font-archivo), system-ui, sans-serif; }
-.pp-close span, .pp-close em { font-size: 40px; font-weight: 780; font-stretch: 112%; letter-spacing: -0.04em; line-height: 1.02; font-style: normal; }
-.pp-close em { color: var(--cs-action); }
-.pp-close b { justify-self: start; margin-top: 18px; padding: 8px 16px; border-radius: 99px; background: var(--cs-ink); color: var(--cs-on-ink); font-size: 16px; font-weight: 620; }
+.cs.pp-close { min-height: 100dvh; display: grid; justify-items: center; align-content: center; gap: 14px; padding: 32px; background: var(--cs-field); color: var(--cs-ink); font-family: var(--font-archivo), system-ui, sans-serif; }
+.pp-close svg { width: 112px; height: 112px; }
+.pp-close strong { font-size: 52px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.pp-close b { margin-top: 10px; padding: 9px 18px; border-radius: 99px; background: var(--cs-ink); color: var(--cs-on-ink); font-size: 17px; font-weight: 640; }
 @media (prefers-reduced-motion: reduce) { .pp-in, .pp-press, .pp-note { animation: none; } }
 .pp-scene { animation: pp-scene .3s cubic-bezier(.16, 1, .3, 1) both; }
 @keyframes pp-scene { from { opacity: 0; } }
