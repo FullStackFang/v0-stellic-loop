@@ -7,7 +7,8 @@
         "rule": "cream-palette",
         "value": "*",
         "files": [
-          "public/demo/pitch.html"
+          "public/demo/pitch.html",
+          "public/demo/pitch-two.html"
         ],
         "createdAt": "2026-11-30T04:14:24.622Z",
         "reason": "Claude: presenter stage backdrop for the pitch demo; the warm room colour sits behind the real Cornell-coral phone and side copy, not an app surface"
