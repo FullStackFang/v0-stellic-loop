@@ -7,6 +7,8 @@ import { authenticate, type Principal } from '@/lib/emba/access';
 import { startGroup } from '@/lib/emba/group-start';
 import { withPortalTestSession } from '@/lib/emba/portal-session';
 import { markPaid, saidSent, setDues } from '@/lib/dues/dues';
+import type { PayApi, PaySession } from '@/lib/pay/api';
+import { connectPay, setPay, startCheckout } from '@/lib/pay/pay';
 import MoneyPage from './[namespace]/money/page';
 
 // Spec: openspec/changes/group-dues/specs/group-dues. The page as a member, an organizer and a follower see it.
@@ -14,6 +16,14 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', async original => ({ ...await original<typeof import('next/navigation')>(), useRouter: () => ({ refresh: vi.fn() }), useParams: () => ({}), usePathname: () => '/groups', useSearchParams: () => new URLSearchParams() }));
 // A press in the page calls its action outside the page's own session, so each action is run as the person looking.
 const looking = vi.hoisted(() => ({ who: null as unknown }));
+// Stripe is a stand-in: null is a server with no Stripe keys, which is how every test starts.
+const stripe = vi.hoisted(() => ({ api: null as unknown }));
+vi.mock('@/lib/pay/api', () => ({ payApi: () => stripe.api, stripeClient: () => null }));
+vi.mock('./pay-actions', async original => {
+  const real = await original<typeof import('./pay-actions')>(), { withPortalTestSession: as } = await import('@/lib/emba/portal-session');
+  const wrap = <A extends unknown[], R>(run: (...args: A) => R) => (...args: A) => as(looking.who as Principal, () => run(...args));
+  return { connectLoopdPay: wrap(real.connectLoopdPay), payByCard: wrap(real.payByCard), setLoopdPay: wrap(real.setLoopdPay), refundLoopdPay: wrap(real.refundLoopdPay) };
+});
 vi.mock('./dues-actions', async original => {
   const real = await original<typeof import('./dues-actions')>(), { withPortalTestSession: as } = await import('@/lib/emba/portal-session');
   const wrap = <A extends unknown[], R>(run: (...args: A) => R) => (...args: A) => as(looking.who as Principal, () => run(...args));
@@ -27,7 +37,7 @@ const preview = (name: string) => process.env.PREVIEW_DIR && writeFileSync(`${pr
 let t: TestDb;
 beforeAll(async () => { t = await openTestDb(); });
 afterAll(async () => { await t?.close(); });
-beforeEach(async () => { await t.reset(); vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => [], text: async () => '' }))); });
+beforeEach(async () => { await t.reset(); stripe.api = null; vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => [], text: async () => '' }))); });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 async function person(email: string, name: string) {
@@ -46,7 +56,17 @@ async function crew() {
   return { maya, dev, noor, sam, fay, scope };
 }
 const SPRING = { round: 'Spring 2027', amount: '10', covers: 'term', venmo: 'sixam-crew', manual: true };
-const money = async (p: Principal) => { looking.who = p; return render(await withPortalTestSession(p, () => MoneyPage({ params: Promise.resolve({ namespace: 'sixam' }) }))); };
+const money = async (p: Principal, paid?: string) => { looking.who = p; return render(await withPortalTestSession(p, () => MoneyPage({ params: Promise.resolve({ namespace: 'sixam' }), searchParams: Promise.resolve(paid ? { paid } : {}) }))); };
+/** A Stripe whose account is ready once `state.ready` says so and whose checkout is paid once `pay(id)` is called. */
+function fakeStripe() {
+  const sessions = new Map<string, PaySession>(), refunds: string[] = [], state = { ready: false };
+  const api: PayApi = { createAccount: async () => 'acct_test100000', accountReady: async () => state.ready, onboardingLink: async account => `https://connect.stripe.test/${account}`,
+    checkout: async input => { const id = `cs_test_${sessions.size + 1}0000000`; sessions.set(id, { paid: false, intent: null, metadata: input.metadata }); return `https://checkout.stripe.test/${id}`; },
+    session: async (_account, id) => sessions.get(id) ?? { paid: false, intent: null, metadata: {} }, refund: async (_account, intent) => { refunds.push(intent); } };
+  stripe.api = api;
+  return { api, state, refunds, pay: (id: string) => sessions.set(id, { ...sessions.get(id)!, paid: true, intent: `pi_${id}` }) };
+}
+const URLS = { done: 'https://loop.test/x', back: 'https://loop.test/x' };
 
 it('a member sees the dues, the Venmo pill, and nobody else', async () => {
   const { maya, dev, noor, scope } = await crew();
@@ -143,4 +163,64 @@ it('before the migration the page says dues are not set up yet', async () => {
     await money(dev);
     expect(screen.getByText('Dues are not set up yet.')).toBeTruthy();
   } finally { await t.db.query('alter table group_dues_away rename to group_dues'); }
+});
+
+it('Loopd Pay: an organizer is offered to set it up, then finish, then a switch', async () => {
+  const { maya, scope } = await crew(), s = fakeStripe();
+  await setDues(t.db, maya, { ...scope, ...SPRING });
+  let page = await money(maya);
+  expect(screen.queryByText('Coming soon')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Set up' })).toBeTruthy();
+  page.unmount(); cleanup();
+  await connectPay(t.db, maya, scope, s.api, { back: URLS.back });
+  page = await money(maya);
+  expect(screen.getByRole('button', { name: 'Finish setup' })).toBeTruthy();
+  page.unmount(); cleanup();
+  s.state.ready = true;
+  await money(maya);
+  const pay = screen.getByRole('group', { name: 'Loopd Pay' });
+  expect(within(pay).getByRole('button', { name: 'Off' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(within(pay).getByRole('button', { name: 'On' }));
+  await waitFor(() => expect(screen.getByText('Members can pay by card.')).toBeTruthy());
+  preview('money-pay-organizer');
+});
+
+it('Loopd Pay: a member sees the card total and what the club gets, and is paid when Stripe says so', async () => {
+  const { maya, dev, scope } = await crew(), s = fakeStripe();
+  await setDues(t.db, maya, { ...scope, ...SPRING });
+  await connectPay(t.db, maya, scope, s.api, { back: URLS.back }); s.state.ready = true;
+  await setPay(t.db, maya, { ...scope, on: true }, s.api);
+  let page = await money(dev);
+  expect(screen.getByRole('button', { name: 'Pay $10.95' })).toBeTruthy();
+  expect(screen.getByText('By card, Apple Pay or Google Pay, on Stripe. 6am Crew gets $10.')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Venmo $10' })).toBeTruthy();
+  preview('money-pay-member');
+  page.unmount(); cleanup();
+  const id = (await startCheckout(t.db, dev, scope, s.api, URLS)).split('/').pop()!;
+  // Back from Stripe before Stripe has said paid.
+  page = await money(dev, id);
+  expect(screen.getByText(/Finishing up/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Pay $10.95' })).toBeNull();
+  page.unmount(); cleanup();
+  s.pay(id);
+  page = await money(dev, id);
+  expect(screen.getByText('You have paid, by Loopd Pay.')).toBeTruthy();
+  page.unmount(); cleanup();
+  // The organizer refunds it: pressed twice.
+  await money(maya);
+  const list = screen.getByRole('heading', { name: /Who has paid/ }).closest('section')!;
+  expect(within(list).getByText('1 of 4 · $10')).toBeTruthy();
+  fireEvent.click(within(list).getByRole('button', { name: 'Refund' }));
+  fireEvent.click(within(list).getByRole('button', { name: 'Refund it all' }));
+  await waitFor(() => expect(within(list).getByText('Refunded. It reaches their card in a few days.')).toBeTruthy());
+  expect(s.refunds).toEqual([`pi_${id}`]);
+});
+
+it('Loopd Pay: with no Stripe keys a member is offered no card, even if the round has it on', async () => {
+  const { maya, dev, scope } = await crew();
+  await setDues(t.db, maya, { ...scope, ...SPRING });
+  await t.db.query('update group_dues set pay=true');
+  await money(dev);
+  expect(screen.queryByRole('button', { name: /^Pay / })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Venmo $10' })).toBeTruthy();
 });

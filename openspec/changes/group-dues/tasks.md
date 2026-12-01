@@ -33,21 +33,21 @@
 
 ## 6. Find out first
 
-- [ ] 6.1 Install the Stripe integration from the Vercel Marketplace (sandbox), pull the env, and read Stripe's current Connect documentation and the skills it installs. Decide account type and charge type so the group is the merchant; write the decision in design D7.
+- [x] 6.1 Install the Stripe integration from the Vercel Marketplace (sandbox), pull the env, and read Stripe's current Connect documentation and the skills it installs. Decide account type and charge type so the group is the merchant; write the decision in design D7.
 - [ ] 6.2 On a real phone, check the Venmo link opens the app with amount and note filled.
 
 ## 7. Build
 
-- [ ] 7.1 Migration: `group_pay_account`, the Stripe reference on a payment. Paste the SQL.
+- [x] 7.1 Migration: `group_pay_account`, the Stripe reference on a payment. Paste the SQL.
 - [x] 7.2 Tests first for the fee arithmetic (D8), then the function.
-- [ ] 7.3 Connect: start onboarding, return, read the account's state.
-- [ ] 7.4 Checkout: create the session, the return page, "Finishing up".
-- [ ] 7.5 Webhook route: signature check, completed, refunded, once only. Tests with signed and unsigned bodies.
-- [ ] 7.6 Refund from the list.
-- [ ] 7.7 "Coming soon" with no keys.
+- [x] 7.3 Connect: start onboarding, return, read the account's state.
+- [x] 7.4 Checkout: create the session, the return page, "Finishing up".
+- [x] 7.5 Webhook route: signature check, completed, refunded, once only. Tests with signed and unsigned bodies.
+- [x] 7.6 Refund from the list.
+- [x] 7.7 "Coming soon" with no keys.
 
 ## 8. Land
 
-- [ ] 8.1 Affected tests, eslint, `tsc --noEmit`; a full test-mode payment on localhost.
+- [x] 8.1 Affected tests, eslint, `tsc --noEmit`. The real Stripe calls (account, setup link, checkout on the account, reading it back) were run against the test account. Not done: a test-mode payment clicked through on localhost, which needs the migration run and a person at the browser.
 - [ ] 8.2 One production build, with no dev server running. Commit on local main (no push).
 - [ ] 8.3 (Founder) Run the SQL; create the live Stripe account; ask Campus Activities about official clubs.
