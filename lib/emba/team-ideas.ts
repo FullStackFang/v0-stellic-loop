@@ -8,6 +8,7 @@ import {logChange,posts,scope,stop,teamWrite,type Refused,type WriteCtx} from '.
 import {bare,endDayAsk,facts,IDEAS,lapseDue,link,openIdea,times,viewEvents,type EventView} from './team-events';
 import type {LinkProblem} from './team-link';
 import {lineSchema,nameSchema,singleLine} from './team-text';
+import {eventPosted} from '../tools/discord';
 
 // Ideas and plans (design D3, D4, D8 of loop-trip). An idea is an event a
 // member proposes, with the number of people it needs. Saying "I'm in" is the
@@ -54,22 +55,23 @@ async function ahead(ctx:WriteCtx,startsAt:string|null,offered:string[]):Promise
  * the proposer's name, to the members who are in. With no place it does
  * nothing: the proposer is shown that the idea needs one. The caller holds the
  * team's lock and calls this after every write that adds a person or a detail.
+ * True when the idea became a plan here: the caller tells the group's Discord channel once the write is saved.
  */
-export async function settle(ctx:WriteCtx,eventId:string):Promise<void> {
+export async function settle(ctx:WriteCtx,eventId:string):Promise<boolean> {
  const {q,team}=ctx;
  const {rows:[idea]}=await q.query<{name:string;proposerId:string|null;needed:number;dated:boolean;placed:boolean;hasDay:boolean;askId:string|null;n:number}>(`select e.name,e.proposer_id as "proposerId",e.needed::int as needed,e.starts_at is not null as dated,e.place is not null as placed,e.day is not null as "hasDay",e.day_ask_id as "askId",
    (select count(*) from emba_event_interest i where i.event_id=e.id and ${posts('i.person_id')})::int as n
   from emba_team_event e where e.org_id=$1 and e.loop_id=$2 and e.id=$3 and ${openIdea()} for update`,[team.orgId,team.loopId,eventId]);
- if(!idea||idea.n<idea.needed)return;
+ if(!idea||idea.n<idea.needed)return false;
  if(idea.dated&&idea.placed){
   await q.query("update emba_team_event set state='planned',invites_at=clock_timestamp() where id=$1",[eventId]);
   // Loopd made it a plan; no one member did.
   await logChange(q,team,'event_planned',{eventId},null,null);
   await endDayAsk(q,team,idea.askId);
   await inviteAll(q,team,eventId);
-  return;
+  return true;
  }
- if(idea.dated||idea.hasDay||idea.askId||!idea.proposerId)return;
+ if(idea.dated||idea.hasDay||idea.askId||!idea.proposerId)return false;
  // The days to choose from: those the proposer offered that have not passed, else the days left of the trip
  // (tomorrow to the day of the last fixed event), else the next seven days.
  const {rows:options}=await q.query<{day:string}>(`with t as (select (clock_timestamp() at time zone $4)::date as today),
@@ -80,7 +82,7 @@ export async function settle(ctx:WriteCtx,eventId:string):Promise<void> {
  // One day to choose from is no question.
  if(options.length<2){
   if(options.length)await q.query('update emba_team_event set day=$2::date where id=$1',[eventId,options[0].day]);
-  return;
+  return false;
  }
  const question=singleLine(`Which day for ${idea.name}?`);
  const {rows:[ask]}=await q.query<{id:string}>(`insert into emba_ask(org_id,loop_id,number,asker_id,event_id,question,kind,reveal,only_in,created_at,closes_at)
@@ -89,6 +91,7 @@ export async function settle(ctx:WriteCtx,eventId:string):Promise<void> {
  await q.query('update emba_team_event set day_ask_id=$2 where id=$1',[eventId,ask.id]);
  await logChange(q,team,'asked',{askId:ask.id},null,null);
  await queueDayAsk(q,team,ask.id,eventId);
+ return false;
 }
 
 /** A tag for the idea made from its name: the first that is free among `name`, `name-2`, and so on. */
@@ -147,7 +150,8 @@ const changeSchema=z.strictObject({...scope,event:nameSchema,name:title.optional
  */
 export async function changeIdea(db:Db,p:Principal,input:unknown):Promise<IdeaWrite> {
  const data=changeSchema.parse(input);
- return teamWrite<Work>(db,p,data,{need:'post',lock:true,count:true},async ctx=>{
+ let on:string|null=null;
+ const result=await teamWrite<Work>(db,p,data,{need:'post',lock:true,count:true},async ctx=>{
   await lapseDue(ctx.q,ctx.team);
   const row=await held(ctx,data.event);
   const url=data.url===undefined?row.url:data.url===null?null:link(data.url);
@@ -166,9 +170,12 @@ export async function changeIdea(db:Db,p:Principal,input:unknown):Promise<IdeaWr
   // The day is settled, by a start time or by the proposer: the ask for it has nothing left to decide.
   if(next.startsAt||next.day!==row.day)await endDayAsk(ctx.q,ctx.team,row.askId,p.personId,p.clientId);
   if(row.state==='planned'){if(timeOrPlace&&row.invited)await inviteAll(ctx.q,ctx.team,row.id);}
-  else await settle(ctx,row.id);
+  else if(await settle(ctx,row.id))on=row.id;
   return view(ctx,row.id,true);
  });
+ // This detail was the last one the idea needed: the group's Discord channel hears "It's on", once the write is saved.
+ if(on&&result.saved)await eventPosted(db,data,on,'on');
+ return result;
 }
 /** Cancels an idea or a plan. Its proposer, or an owner or organizer. It is not revived. */
 export async function cancelIdea(db:Db,p:Principal,input:unknown):Promise<IdeaWrite> {

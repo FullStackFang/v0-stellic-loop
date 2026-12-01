@@ -8,6 +8,7 @@ import {EmbaError} from './errors';
 import {queueAnnouncement} from './reach-send';
 import {hostOf,normaliseLink,recognisedHost,type LinkProblem} from './team-link';
 import {lineSchema,nameSchema} from './team-text';
+import {announcementPosted} from '../tools/discord';
 
 // Team records: outputs, decisions, claims and announcements (design D1 to D8,
 // D13 to D16). Every write is one call, takes the team's lock, and either
@@ -436,12 +437,15 @@ const announcementSchema=z.strictObject({...scope,operationId,text:lineSchema(LI
 /** Site only: an owner or organizer posts an announcement. It is withdrawn with amendRecord. */
 export async function postAnnouncement(db:Db,p:Principal,input:unknown):Promise<WriteResult> {
  const data=announcementSchema.parse(input);
- return write(db,p,data,'announce',data,async ctx=>{
+ const result=await write(db,p,data,'announce',data,async ctx=>{
   const id=await insert(ctx,{kind:'announcement'},{body:data.text});
   await change(ctx,id,'announced');
   if(data.send)await queueAnnouncement(ctx.q,ctx.scope,id,p.personId);
   return {recordId:id};
  },{siteOnly:true,manage:true});
+ // Sent to members: the group's Discord channel is told there is one, without its words (group-tools-shelf, D3).
+ if(data.send&&result.saved)await announcementPosted(db,data);
+ return result;
 }
 
 /** SQL: person $1 is still a member of the team who may post. */

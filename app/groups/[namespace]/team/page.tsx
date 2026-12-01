@@ -6,6 +6,7 @@ import { Crumbs, Inside } from '@/app/groups/group-nav';
 import { addDays, dayNum, dow, dowLong, mon } from '@/lib/days';
 import { DaysRow } from '@/app/groups/days-row';
 import { getPortalPrincipal, openGroup } from '@/lib/emba/portal-session';
+import { duesReady } from '@/lib/dues/dues';
 import { canAccessLoop } from '@/lib/emba/access';
 import { groupPictureMap, groupTile } from '@/lib/emba/group-picture';
 import { GroupTile } from '@/app/groups/group-picture';
@@ -76,11 +77,13 @@ async function load(principal: Signed, route: GroupRoute, tab: Tab) {
     // Nearby is listed to everyone in the group; the feeds, with their last results, only to owners and organizers.
     shown(['plans'], () => nearby(db(), principal, scope)), shown(['plans'], async () => await can('manage') ? teamFeeds(db(), principal, scope) : []), groupTile(db(), principal, scope),
     // Loopd When: the group's open polls, and the ones whose time is set. Read on every tab, for the count on the Polls pill.
-    groupPolls(db(), principal, scope)]);
+    groupPolls(db(), principal, scope),
+    // Whether dues are set up on this server (openspec group-dues): without them there is no Money page to link.
+    duesReady(db()).catch(() => false)]);
   });
   if (!opened) return null;
-  const { group, scope, data: [state, brief, events, manager, upcoming, archived, asks, canPost, on, feed, travel, history, mine, resources, near, feeds, tile, polls] } = opened;
-  return { group, scope, state, brief, events, manager, upcoming, polls, archived: archived ?? [], asks, canPost, on, feed, travel, history: history ?? [], mine: mine ?? [], resources, near, feeds: feeds ?? [], tile, inside: await groupPictureMap(db(), group.inside.map(inner => inner.loopId)) };
+  const { group, scope, data: [state, brief, events, manager, upcoming, archived, asks, canPost, on, feed, travel, history, mine, resources, near, feeds, tile, polls, money] } = opened;
+  return { group, scope, state, brief, events, manager, upcoming, polls, money, archived: archived ?? [], asks, canPost, on, feed, travel, history: history ?? [], mine: mine ?? [], resources, near, feeds: feeds ?? [], tile, inside: await groupPictureMap(db(), group.inside.map(inner => inner.loopId)) };
 }
 
 const who = (person: PersonView) => person.isYou ? 'you' : person.handle ?? (person.former ? 'a former teammate' : 'a teammate');
@@ -109,16 +112,18 @@ function Tags({ item }: { item: Described }) {
 const Tile = ({ text }: { text?: boolean }) => <span className={`lp-tile${text ? ' lp-tile-text' : ''}`} aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">{text ? <path d="M3 4.5h10M3 8h10M3 11.5h6" /> : <path d="M6.5 9.5 9.5 6.5M7 4.5l1-1a3 3 0 0 1 4.5 4.5l-1 1M9 11.5l-1 1A3 3 0 0 1 3.5 8l1-1" />}</svg></span>;
 const textState = { accepted: 'Reading', extracting: 'Reading', indexing: 'Reading', ready: 'Ready', failed: 'Not read' } as const;
 
-export default async function TeamPage({ params, searchParams }: { params: Promise<GroupRoute>; searchParams?: Promise<{ tab?: string | string[] }> }) {
+export default async function TeamPage({ params, searchParams }: { params: Promise<GroupRoute>; searchParams?: Promise<{ tab?: string | string[]; name?: string | string[] }> }) {
   const principal = await getPortalPrincipal();
   if (!principal) return <section className="lt-editor"><h1>Group unavailable</h1><Link href={`/groups/sign-in?redirect_url=${encodeURIComponent(`${groupPath((await params).namespace, (await params).slug)}/team`)}`}>Sign in</Link></section>;
   const route = await params, base = groupPath(route.namespace, route.slug);
-  const requested = (await searchParams)?.tab;
+  const requested = (await searchParams)?.tab, named = (await searchParams)?.name;
+  // "Plan it" on Home (openspec organizer-home) brings what members want as the new event's name and a tag made from it.
+  const planName = typeof named === 'string' ? named.trim().slice(0, 80) : '', planTag = planName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
   const asked = typeof requested === 'string' ? WAS[requested] ?? requested : requested;
   const tab: Tab = TABS.find(([key]) => key === asked)?.[0] ?? 'all';
   const data = await load(principal, route, tab).catch(() => null);
   if (!data) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
-  const { group, scope, state, brief, events, manager, mine, history, upcoming, canPost, archived, asks, on, feed, travel, resources, near, feeds, polls } = data;
+  const { group, scope, state, brief, events, manager, mine, history, upcoming, canPost, archived, asks, on, feed, travel, resources, near, feeds, polls, money } = data;
   const href = (to: Tab, record?: number) => `${base}/team?tab=${to}${record ? `#r${record}` : ''}`;
 
   const Act = ({ record, action, label }: { record: RecordView; action: string; label: string }) => <ActionForm action={amendTeamRecord} label={label}>
@@ -269,7 +274,9 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
       <details className="gt-more" data-on={MORE.includes(tab) || undefined}><summary>{MORE.includes(tab) ? TABS.find(([key]) => key === tab)![1] : 'More'}<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" /></svg></summary>
         <div><Link className="gt-narrow" href={href('resources')} scroll={false} aria-current={at('resources')}>Resources</Link><Link className="gt-narrow" href={base}>Members</Link>{TABS.filter(([key]) => MORE.includes(key)).map(tabLink)}
           {manager && <Link href={`${href('brief')}#post`}>Post an announcement</Link>}
-          {manager && <Link href={`${base}/organize`} title="Interest in each event by day, and how each open ask is filling.">Organizer view</Link>}
+          {manager && <Link href={`${base}/home`} title="What needs you, how the group is doing, and what members want.">Home</Link>}
+          {money && canPost && <Link href={`${base}/money`}>{manager ? "Money" : "Dues"}</Link>}
+          {manager && <Link href={`${base}/tools`} title="What Loopd works with: Discord, Google Sheets, WhatsApp and more.">Tools</Link>}
           <Link href="/groups/connections" title="Connect Claude or another assistant once, and it reads this record before it drafts anything for the team.">Connect an assistant</Link></div></details></nav>
 
     {brief.announcements.length > 0 && <div className="gt-strip">
@@ -356,7 +363,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
             {manager && <details><summary>Rename or archive</summary><ActionForm action={changeTeamEvent} label="Rename"><input type="hidden" name="orgId" value={scope.orgId} /><input type="hidden" name="eventId" value={event.id} /><label>Tag<input name="slug" required defaultValue={event.slug} maxLength={48} pattern="[a-z0-9][a-z0-9\-]{1,47}" /></label><label>Name<input name="name" required defaultValue={event.name} maxLength={80} /></label>{eventFields(event)}</ActionForm>
               <ActionForm action={retireTeamEvent} label="Archive"><input type="hidden" name="orgId" value={scope.orgId} /><input type="hidden" name="eventId" value={event.id} /><p>An archived event takes no new records. Its existing records stay in the team&apos;s history.</p></ActionForm>
               {event.startsAt && <ActionForm action={sendTeamEventInvites} label="Send as a calendar invite">{scopeFields}<input type="hidden" name="event" value={event.slug} /><p>Goes by email to the members who marked interest and allow email from this group. It names no other member. Later changes to the time or place update the same calendar entry.</p></ActionForm>}</details>}</div></li>)}</ul> : <p className="lp-empty">No events yet.</p>}
-          {manager && <div className="lt-editor"><h3>New event</h3><ActionForm action={addTeamEvent} label="Create event">{scopeFields}<label>Tag<input name="slug" required maxLength={48} pattern="[a-z0-9][a-z0-9\-]{1,47}" placeholder="final-deck" /></label><label>Name<input name="name" required maxLength={80} placeholder="Final deck" /></label>{eventFields()}</ActionForm></div>}
+          {manager && <div className="lt-editor" id="new-event"><h3>New event</h3><ActionForm action={addTeamEvent} label="Create event">{scopeFields}<label>Tag<input name="slug" required maxLength={48} pattern="[a-z0-9][a-z0-9\-]{1,47}" placeholder="final-deck" defaultValue={planTag.length > 1 ? planTag : undefined} /></label><label>Name<input name="name" required maxLength={80} placeholder="Final deck" defaultValue={planName || undefined} /></label>{eventFields()}</ActionForm></div>}
           {manager && <div className="lt-editor"><h3>Feeds</h3><p className="emba-meta">Calendar feeds, such as a club&apos;s. What starts in the next 14 days is listed under Nearby. Loopd reads each feed that is on every hour.</p>
             {feeds.length > 0 && <ul className="lp-plain">{feeds.map(feed => <li key={feed.id}><p className="lp-stmt">{feed.name}</p><p className="emba-meta">{feed.url}</p>{feed.lastResult && <p className={feed.lastOk === false ? 'lp-err' : 'emba-meta'}>{feed.lastResult}</p>}
               <div className="lp-acts"><ActionForm action={setTeamFeedOn} label={feed.on ? 'Turn off' : 'Turn on'}>{scopeFields}<input type="hidden" name="feedId" value={feed.id} /><input type="hidden" name="on" value={feed.on ? 'false' : 'true'} /></ActionForm>

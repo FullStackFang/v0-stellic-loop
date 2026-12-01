@@ -1,0 +1,46 @@
+/* The pages a group is run from: Home, Money and Tools (public/demo/mockups-group-suite.html).
+   They wear the people pages' look (app/groups/campus-look.css, part 3). Only what those pages lack is here. */
+
+/* The head has up to five stubs where Members has four: one row of equal stubs, at any width. The open one is paper with ink words. */
+.gt-suite .gt-facts { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.gt-suite .gt-facts b { font-size: 19px; }
+.gt-suite .gt-facts a[aria-current] { color: var(--ink); } .gt-suite .gt-facts a[aria-current] span { color: var(--ink-2); }
+@media (max-width: 900px) { .gt-suite .gt-facts { grid-template-columns: none; padding: 6px; } .gt-suite .gt-facts a { margin: 3px 2px; padding: 0 4px; height: 40px; justify-items: center; } .gt-suite .gt-facts b { font-size: 13.5px; letter-spacing: -0.02em; } .gt-suite .gt-facts a > span { display: none; } }
+
+/* Panels sit side by side and keep their own height. */
+.gs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 22px 18px; align-items: start; }
+.gs-grid[data-cols="3"] { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.gs-grid > * { min-width: 0; }
+.gs-wide { grid-column: 1 / -1; }
+.gt .gs-grid + .gs-grid, .gt .gs-nums + .gs-grid, .gt .gs-steps + .gs-grid, .gt .gs-steps + .gs-nums { margin-top: 22px; }
+
+/* A big amount, and the two numbers a card payment comes to. */
+.gs-big { display: block; font-size: 40px; font-weight: 760; font-stretch: 108%; letter-spacing: -0.045em; line-height: 1; }
+.gs-sub { display: block; margin-top: 6px; font-size: 14.5px; color: var(--ink-2); }
+
+/* Two pay pills side by side, each the full height of a thumb. */
+.gs-pay { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 14px; }
+.gt .gs-pay :is(a, button) { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-size: 15px; font-weight: 660; white-space: nowrap; text-decoration: none; cursor: pointer; color: var(--ink); background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.gt .gs-pay .go { color: var(--paper); background: var(--action); box-shadow: inset 0 0 0 1.5px var(--ink), 2px 2px 0 var(--ink); }
+.gt .gs-pay :is(a, button):disabled, .gt .gs-pay [aria-disabled="true"] { opacity: .5; cursor: default; }
+
+/* A state said in a pill: paid, sent and waiting, not yet. */
+.gs-pill { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 660; white-space: nowrap; background: var(--field); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.gs-pill[data-is="wait"] { background: var(--paper); }
+.gs-pill[data-is="soon"] { background: var(--stub); }
+
+/* A way to be paid: its name and one line, with its switch at the end. */
+.gs-way { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 58px; margin-top: 10px; padding: 8px 12px 8px 14px; border-radius: 14px 14px 14px 4px; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.gs-way[data-on] { background: color-mix(in oklab, var(--field) 55%, var(--paper)); }
+.gs-way > div { flex: 1; min-width: 150px; } .gs-way > div b { display: block; font-size: 15.5px; font-weight: 680; letter-spacing: -0.02em; } .gs-way small { display: block; font-size: 13px; color: var(--ink-2); }
+.gs-way .lp-mb-field { order: 3; flex: 1 1 100%; }
+
+/* How far along the round is. */
+.gs-bar { height: 12px; margin: 4px 0 6px; border-radius: 99px; overflow: hidden; background: var(--stub); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.gs-bar i { display: block; height: 100%; background: var(--action); }
+
+/* A label and its control on one line. */
+.gs-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
+.gs-row > span:first-child { flex: 1; min-width: 120px; font-size: 14.5px; font-weight: 600; }
+.gs-amount { width: 96px; height: 44px; padding: 0 12px; border: 0; border-radius: 14px 14px 14px 4px; font: inherit; font-size: 22px; font-weight: 720; letter-spacing: -0.03em; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.gs-amount:focus { outline: 0; box-shadow: inset 0 0 0 2.5px var(--action); }

@@ -11,11 +11,14 @@ import { addEvent } from '@/lib/emba/team-events';
 import { setInterest } from '@/lib/emba/team-interest';
 import { interestByDay } from '@/lib/emba/team-organize';
 import { saveBrief } from '@/lib/emba/team-read';
+import HomePage from './[namespace]/home/page';
 import OrganizePage from './[namespace]/organize/page';
 import { announceToTeam } from './team-actions';
 
-// Specs: openspec/changes/loop-club-reach/specs/organizer-view.
+// Specs: openspec/changes/loop-club-reach/specs/organizer-view. The Organize page became Home (openspec organizer-home,
+// design D8): its address leads there, and what it showed an organizer is checked on Home.
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/navigation', async original => ({ ...await original<typeof import('next/navigation')>(), useRouter: () => ({ refresh: vi.fn() }), useParams: () => ({}), usePathname: () => '/groups', useSearchParams: () => new URLSearchParams() }));
 
 let t: TestDb;
 beforeAll(async () => { t = await openTestDb(); });
@@ -55,18 +58,29 @@ async function fixture() {
   await answerAsk(t.db, ana, { ...scope, number: asked.ask.number, choices: ['Boots'] });
   return { owner, ana, ben, cy, scope };
 }
-const page = async (principal: Principal) => render(await withPortalTestSession(principal, () => OrganizePage({ params: Promise.resolve({ namespace: 'hiking-club' }) })));
+const page = async (principal: Principal) => render(await withPortalTestSession(principal, () => HomePage({ params: Promise.resolve({ namespace: 'hiking-club' }) })));
 
-it('shows an organizer interest by day and answers against expected, with no row per member', async () => {
+it('sends the Organize address to Home', async () => {
+  await fixture();
+  await expect(OrganizePage({ params: Promise.resolve({ namespace: 'hiking-club' }) })).rejects.toMatchObject({ digest: expect.stringContaining(';/groups/hiking-club/home;') });
+});
+
+it('shows an organizer how many are in on the next event, with no row per member', async () => {
   const f = await fixture();
   expect((await interestByDay(t.db, f.owner, f.scope)).events).toMatchObject([{ slug: 'ridge-walk', name: 'Ridge walk', interested: 3, days: [{ count: 0 }, { count: 2 }, { count: 2 }, { count: 3 }] }]);
   await page(f.owner);
-  expect(screen.getByRole('heading', { name: 'Ridge walk' })).toBeInTheDocument();
-  expect(screen.getByText(/3 interested now/)).toBeInTheDocument();
-  expect(screen.getAllByRole('cell').map(cell => cell.textContent)).toEqual(['0', '2', '2', '3']);
-  expect(screen.getByRole('link', { name: 'Boots or trainers?' }).getAttribute('href')).toMatch(/^\/a\/[0-9a-f]{32}$/);
-  expect(screen.getByText(/^1 of 4 answered · closes /)).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Next event' }).textContent).toBe('3going Mar 5Ridge walk · 6:30 PM');
+  // The ask closes in three days and so does not need the organizer yet.
+  expect(screen.getByText('Nothing needs you.')).toBeInTheDocument();
   // Counts only: no member is named, by name or handle, and nothing says who has or has not answered.
+  expect(document.body.textContent).not.toMatch(/Ana|Ben|Cy Cole|@hiking-club\/|not answered|still to answer/);
+  cleanup();
+  // Within 48 hours of closing and under half answered, the ask is listed with its count and leads to its page.
+  await t.db.query("update emba_ask set closes_at=clock_timestamp()+interval '24 hours'");
+  await page(f.owner);
+  expect(screen.getByText('Boots or trainers?')).toBeInTheDocument();
+  expect(screen.getByText(/^1 of 4 answered · closes soon$/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Open' }).getAttribute('href')).toMatch(/^\/a\/[0-9a-f]{32}$/);
   expect(document.body.textContent).not.toMatch(/Ana|Ben|Cy Cole|@hiking-club\/|not answered|still to answer/);
   // Taking interest back lowers today's count; a member who has left is not counted.
   await setInterest(t.db, f.cy, { ...f.scope, event: 'ridge-walk', interested: false });
@@ -77,8 +91,8 @@ it('shows an organizer interest by day and answers against expected, with no row
 it('is for owners and organizers on the site only', async () => {
   const f = await fixture();
   await page(f.ana);
-  expect(screen.getByRole('heading', { name: 'Organizer view unavailable' })).toBeInTheDocument();
-  expect(screen.queryByText(/interested now/)).not.toBeInTheDocument();
+  expect(screen.getByText("Home is for this group's owners and organizers.")).toBeInTheDocument();
+  expect(screen.queryByText(/Ridge walk/)).not.toBeInTheDocument();
   await expect(interestByDay(t.db, f.ana, f.scope)).rejects.toThrow('forbidden');
   await grantLease(t.db, f.owner, { ...f.scope, clientId: 'claude', actions: ['plan:read', 'group-memory:write'], expiresAt: '2098-01-01T00:00:00Z' });
   const agent = (await authenticate(t.db, 'test', async () => ({ issuer: f.owner.issuer, subject: f.owner.subject, clientId: 'claude', scopes: ['plan:read', 'group-memory:write'], expiresAt: Date.parse('2098-01-01') })))!;

@@ -8,6 +8,7 @@ import {cancelOne,inviteOne} from './team-calendar';
 import {bare,closeDayAskIfAnswered,EVENTS,IDEAS,lapseDue,openIdea,settled,upcoming,viewEvents,type EventView} from './team-events';
 import {settle} from './team-ideas';
 import {nameSchema} from './team-text';
+import {eventPosted} from '../tools/discord';
 
 // Interest in an event (design D2): one switch per member per event. Members
 // and followers of the team see who is interested. Someone outside the team
@@ -43,7 +44,8 @@ export async function setInterest(db:Db,p:Principal,input:unknown):Promise<Inter
  const tracked="(state<>'fixed' or invites_at is not null)";
  const {rows:[ahead]}=await db.query<{tracked:boolean}>(`select ${tracked} as tracked from emba_team_event where org_id=$1 and loop_id=$2 and slug=$3 and archived_at is null`,[data.orgId,data.loopId,data.event]);
  const locked=Boolean(ahead?.tracked);
- return teamWrite<Exclude<InterestWrite,Refused>|Extract<Refused,{reason:'busy'}>>(db,p,data,{need:'post',count:true,lock:locked},async ctx=>{
+ let on:string|null=null;
+ const result=await teamWrite<Exclude<InterestWrite,Refused>|Extract<Refused,{reason:'busy'}>>(db,p,data,{need:'post',count:true,lock:locked},async ctx=>{
   if(locked)await lapseDue(ctx.q,ctx.team);
   const {rows:[event]}=await ctx.q.query<{id:string;state:string;invited:boolean;askId:string|null;tracked:boolean}>(`select id,state,invites_at is not null as invited,day_ask_id as "askId",${tracked} as tracked from emba_team_event where org_id=$1 and loop_id=$2 and slug=$3 and archived_at is null for share`,[data.orgId,data.loopId,data.event]);
   if(!event)return stop<Declined>({saved:false,reason:'unknown_event',value:data.event});
@@ -60,7 +62,7 @@ export async function setInterest(db:Db,p:Principal,input:unknown):Promise<Inter
   if(marked.length){
    if(event.state==='idea'){
     // One more person can be the last the idea needed. One fewer takes their answer about the day with them.
-    if(data.interested)await settle(ctx,event.id);
+    if(data.interested){if(await settle(ctx,event.id))on=event.id;}
     else if(event.askId){
      await ctx.q.query('delete from emba_ask_answer a using emba_ask k where k.id=a.ask_id and a.ask_id=$1 and a.person_id=$2 and k.closed_at is null and k.closes_at>clock_timestamp()',[event.askId,p.personId]);
      // They may have been the last one the ask was waiting for.
@@ -72,6 +74,9 @@ export async function setInterest(db:Db,p:Principal,input:unknown):Promise<Inter
   }
   return {saved:true,interested:data.interested,declined:data.decline,changed:marked.length+noted.length>0,event:bare((await viewEvents(ctx.q,ctx.p,ctx.timezone,[event.id]))[0])};
  });
+ // This mark was the last one the idea needed: the group's Discord channel hears "It's on", once the write is saved.
+ if(on&&result.saved)await eventPosted(db,data,on,'on');
+ return result;
 }
 
 export type EventWithPeople=EventView&{people:Member[];morePeople:number};

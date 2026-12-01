@@ -9,6 +9,7 @@ import {cancelAll,inviteAll} from './team-calendar';
 import {instant,local,logChange,moment,posts,scope,stop,teamWrite,type Refused,type Scope,type WriteCtx} from './team-core';
 import {normaliseLink,type LinkProblem} from './team-link';
 import {lineSchema,nameSchema} from './team-text';
+import {eventPosted} from '../tools/discord';
 
 // Events under a team (design D1, D6 of loop-club-events-and-asks). An event
 // is a label for records; it may also carry a date, an end, a place, a link
@@ -224,7 +225,7 @@ const counted=(p:Principal)=>p.clientId!==null;
 const addSchema=z.strictObject({...scope,slug:nameSchema,name:title,...facts});
 async function add(db:Db,p:Principal,input:unknown):Promise<Done|Declined|Refused> {
  const data=addSchema.parse(input);
- return teamWrite<Done|Declined>(db,p,data,{need:'manage',lock:true,count:counted(p),taken:{saved:false,reason:'name_taken'}},async ctx=>{
+ const result=await teamWrite<Done|Declined>(db,p,data,{need:'manage',lock:true,count:counted(p),taken:{saved:false,reason:'name_taken'}},async ctx=>{
   const url=data.url?link(data.url):null;
   await room(ctx);
   await nameFree(ctx,data.slug);
@@ -234,6 +235,9 @@ async function add(db:Db,p:Principal,input:unknown):Promise<Done|Declined|Refuse
   await ctx.log('event_added',{eventId:row.id});
   return done(ctx,row.id,true);
  });
+ // The group's Discord channel hears of it once it is saved. A post that fails changes nothing here (group-tools-shelf, D3).
+ if(result.saved)await eventPosted(db,data,result.id,'added');
+ return result;
 }
 const changeSchema=z.strictObject({...named,slug:nameSchema.optional(),name:title.optional(),...facts});
 async function change(db:Db,p:Principal,input:unknown):Promise<Done|Declined|Refused> {
