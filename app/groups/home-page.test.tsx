@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { makePerson, openTestDb, type TestDb } from '@/test/db';
 import { authenticate, type Principal } from '@/lib/emba/access';
 import { startGroup } from '@/lib/emba/group-start';
@@ -16,6 +16,13 @@ import OrganizePage from './[namespace]/organize/page';
 
 // Spec: openspec/changes/organizer-home/specs/organizer-home. The page as an organizer and a member see it.
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+// The model is never reached in a test: the switch is off, and this stands in if it were not.
+vi.mock('@/lib/home/note-writer', () => ({ gatewayNote: vi.fn(async () => { throw new Error('no model in tests'); }) }));
+const looking = vi.hoisted(() => ({ who: null as unknown }));
+vi.mock('./home-actions', async original => {
+  const real = await original<typeof import('./home-actions')>(), { withPortalTestSession: as } = await import('@/lib/emba/portal-session');
+  return { getPro: (...args: Parameters<typeof real.getPro>) => as(looking.who as Principal, () => real.getPro(...args)) };
+});
 vi.mock('next/navigation', async original => ({ ...await original<typeof import('next/navigation')>(), useRouter: () => ({ refresh: vi.fn() }), useParams: () => ({}), usePathname: () => '/groups', useSearchParams: () => new URLSearchParams() }));
 
 // PREVIEW_DIR=… writes each state as a static page for screenshots, with the app's own style sheets and the pictures of a running dev server.
@@ -57,7 +64,7 @@ async function event(scope: Scope, by: Principal, name: string, days: number, pe
   for (const who of people) await t.db.query("insert into emba_event_interest(event_id,org_id,loop_id,person_id,route) values($1,$2,$3,$4,'site')", [row.id, scope.orgId, scope.loopId, who.personId]);
 }
 const SPRING = { round: 'Spring 2027', amount: '10', covers: 'term', venmo: 'sixam-crew', manual: true };
-const home = async (p: Principal) => render(await withPortalTestSession(p, () => HomePage({ params: Promise.resolve({ namespace: 'sixam' }) })));
+const home = async (p: Principal) => { looking.who = p; return render(await withPortalTestSession(p, () => HomePage({ params: Promise.resolve({ namespace: 'sixam' }) }))); };
 const card = (name: string | RegExp) => within(screen.getByRole('heading', { name }).closest('section')!);
 const num = (name: string) => screen.getByRole('region', { name }).textContent;
 const sentTo = (path: string) => expect.objectContaining({ digest: expect.stringContaining(`;${path};`) });
@@ -190,4 +197,32 @@ it('the old Organize address leads to Home, for a group and for a group inside i
   await expect(OrganizePage({ params: Promise.resolve({ namespace: 'sixam' }) })).rejects.toEqual(sentTo('/groups/sixam/home'));
   await expect(OrganizePage({ params: Promise.resolve({ namespace: 'sixam', slug: 'pace' }) })).rejects.toEqual(sentTo('/groups/sixam/in/pace/home'));
   expect(InnerHomePage).toBe(HomePage);
+});
+
+it('Pro is shown on every group and asked for with one press, which takes nothing', async () => {
+  const { maya } = await started();
+  const first = await home(maya);
+  const note = screen.getByRole('heading', { name: /This week.s note/ }).closest('section')!;
+  expect(within(note).getByText(/Pro writes it for you each Monday/)).toBeTruthy();
+  fireEvent.click(within(note).getByRole('button', { name: 'Get Pro' }));
+  await waitFor(() => expect(within(note).getByText(/You.re on the list/)).toBeTruthy());
+  expect(within(note).queryByRole('button', { name: 'Get Pro' })).toBeNull();
+  preview('home-pro-asked');
+  first.unmount(); cleanup();
+  await home(maya);
+  expect(screen.getByText('On the list')).toBeTruthy();
+});
+
+it('a Pro group sees the note written for it this week, and the rule-written one until there is one', async () => {
+  const { maya, scope } = await started();
+  await t.db.query('insert into group_pro(org_id,loop_id) values($1,$2)', [scope.orgId, scope.loopId]);
+  const first = await home(maya);
+  expect(screen.getByText('No event is planned. Plan one and see who is in.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Get Pro' })).toBeNull();
+  first.unmount(); cleanup();
+  await t.db.query("insert into group_week_note(org_id,loop_id,week,note,model) values($1,$2,date_trunc('week',now() at time zone 'UTC')::date,'Nothing is planned yet. Pick a morning and see who is in.','test')", [scope.orgId, scope.loopId]);
+  await home(maya);
+  expect(screen.getByText('Nothing is planned yet. Pick a morning and see who is in.')).toBeTruthy();
+  expect(screen.getByText(/Written for you this Monday/)).toBeTruthy();
+  preview('home-pro');
 });

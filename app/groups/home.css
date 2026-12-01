@@ -25,6 +25,11 @@
 .gh .lp-mb-mini a { flex: none; display: inline-flex; align-items: center; text-decoration: none; }
 .gt .gh-plan { color: var(--ink); background: var(--field); }
 .gh-note { margin: 0; font-size: 15.5px; line-height: 1.45; }
+/* Where the note comes from, and the Pro pill beside it. */
+.gh-pro { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.gh-pro > span { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; opacity: .78; }
+.gh-pro > b, .gh-pro > button { flex: none; }
+.gs-pill[data-is="pro"] { background: var(--ink); color: var(--paper); }
 
 /* The announcement box spans its card, with the ink line every field here has. */
 .gt.gh .emba-form label:not(.lt-check) { max-width: none; }

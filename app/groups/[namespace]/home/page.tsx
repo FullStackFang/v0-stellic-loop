@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { after } from 'next/server';
 import { db } from '@/lib/db';
 import { groupPath, type GroupRoute } from '@/lib/emba/group-path';
 import { Crumbs } from '@/app/groups/group-nav';
@@ -11,9 +12,12 @@ import { customFaces } from '@/lib/campus/custom-face';
 import { pickedFaces } from '@/lib/campus/people';
 import { duesReady } from '@/lib/dues/dues';
 import { homeNumbers, membersWant, needsYou, setupSteps, weekNote, type Need, type StepKey } from '@/lib/home/home';
+import { noteModelOn, proFor, writeWeekNote } from '@/lib/home/pro';
+import { gatewayNote } from '@/lib/home/note-writer';
 import { ActionForm } from '@/components/emba/portal-forms';
+import { getPro } from '@/app/groups/home-actions';
 import { announceToTeam } from '@/app/groups/team-actions';
-import { SetupSteps } from '../home-panel';
+import { ProLine, SetupSteps } from '../home-panel';
 import '@/app/groups/home.css';
 
 export const dynamic = 'force-dynamic';
@@ -53,12 +57,15 @@ export default async function HomePage({ params }: { params: Promise<GroupRoute>
     const ids = needs.flatMap(need => need.kind === 'confirm' ? [need.personId] : []);
     const picks = await pickedFaces(db(), ids).catch(() => new Map<string, number>());
     const made = await customFaces(db(), [...picks].filter(([, pick]) => pick === CUSTOM).map(([id]) => id)).catch(() => new Map<string, { token: string | null }>());
-    return { numbers, needs, wants, steps, tile, money, picks, made };
+    const pro = await proFor(db(), principal, scope).catch(() => null);
+    // A Pro group with no note yet this week, and the operator's switch on: the model writes it once the page is sent, for the next visit.
+    if (pro?.pro && !pro.note && noteModelOn()) after(() => writeWeekNote(db(), principal, scope, { numbers, needs, wants }, gatewayNote).catch(() => false));
+    return { numbers, needs, wants, steps, tile, money, picks, made, pro };
   }).catch(() => null);
   if (!opened) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, data } = opened;
   if (!data) return <><section className="lt-editor"><h1>Home</h1><p role="alert">Home is for this group&apos;s owners and organizers.</p></section><p><Link href={`${base}/team`}>Back to the group</Link></p></>;
-  const { numbers, needs, wants, steps, tile, money, picks, made } = data, { next, members, dues, weeks } = numbers;
+  const { numbers, needs, wants, steps, tile, money, picks, made, pro } = data, { next, members, dues, weeks } = numbers;
   const faceOf = (id: string) => { const pick = picks.get(id), own = made.get(id)?.token; return pick === CUSTOM && own ? customFace(own) : animal(pick === undefined || pick < 0 ? animalOf(id) : pick); };
   const note = weekNote({ numbers, needs, wants });
   return <div className="gt gt-people gh">
@@ -87,8 +94,8 @@ export default async function HomePage({ params }: { params: Promise<GroupRoute>
           : <p className="lp-mb-note">Nothing yet. Ideas members propose, and what three or more of them keep in Loopd, show here.</p>}
       </section>
       <section className="lp-mb-card" aria-labelledby="note-title"><h2 id="note-title">This week&apos;s note</h2>
-        <p className="gh-note">{note.join(' ')}</p>
-        <p className="lp-mb-note">Written from your group&apos;s numbers.</p>
+        <p className="gh-note">{pro?.note ?? note.join(' ')}</p>
+        {pro ? <ProLine scope={scope} pro={pro.pro} asked={pro.asked} written={pro.note !== null} action={getPro} /> : <p className="lp-mb-note">Written from your group&apos;s numbers.</p>}
       </section>
     </div>
     <div className="gs-grid">

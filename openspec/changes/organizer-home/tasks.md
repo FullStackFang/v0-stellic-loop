@@ -22,12 +22,12 @@
 
 ## 4. Pro and the model note
 
-- [ ] 4.1 Migration: `group_pro_ask`, `group_week_note`, the group's `pro` mark. Paste the SQL.
-- [ ] 4.2 Tests first, then "Get Pro" and its line on the admin page.
-- [ ] 4.3 Read `node_modules/ai/docs/` and the gateway's model list. The Monday run behind `LOOP_HOME_NOTE_MODEL`, with tests that the caller is never reached when off and that what is sent holds no name or email.
+- [x] 4.1 Migration 20261201140000: `group_pro_ask`, `group_week_note`, and `group_pro` (a row marks a group on Pro). SQL pasted to the founder.
+- [x] 4.2 Tests first, then "Get Pro" on Home. Not done: the line on the admin page; the asks are read with SQL for now.
+- [x] 4.3 Read `node_modules/ai/docs/` and the gateway's model list. The note is written the first time a Pro group's Home is opened in a week (no Monday run), behind `LOOP_HOME_NOTE_MODEL`, with tests that the caller is never reached when off and that what is sent holds no name or id. The model itself has never been called.
 - [ ] 4.4 Ask the founder for a yes, with the cost for the pilot groups, before switching it on.
 
 ## 5. Land
 
-- [ ] 5.1 Affected tests with `--maxWorkers=3`, eslint, `tsc --noEmit`.
+- [x] 5.1 Affected tests with `--maxWorkers=3`, eslint, `tsc --noEmit`.
 - [ ] 5.2 One production build, with no dev server running. Commit on local main (no push).
