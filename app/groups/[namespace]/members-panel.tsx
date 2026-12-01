@@ -148,6 +148,28 @@ export function JoinLink({ scope, mode, actions }: { scope: Scope; mode: JoinMod
   </section>;
 }
 
+/**
+ * Lists the group on the organizer's campus, with one line of what it is for, so students who ask their assistant for
+ * groups can find it (openspec campus-find-my-groups, D3). Off until it is turned on; only listed groups are ever found.
+ */
+export function CampusListing({ scope, campus, about, joinOff, actions }: { scope: Scope; campus: string; about: string | null; joinOff: boolean; actions: { list: PortalAction; unlist: PortalAction } }) {
+  const { result, pending, run } = useRun();
+  const [on, setOn] = useState(about !== null), [line, setLine] = useState(about ?? '');
+  const say = about === null ? `Students at ${campus} who ask their assistant for groups can find it. Only its name, size, next meet-up and people they already know are shown.`
+    : joinOff ? 'Listed. Your join link is off, so nobody can join it from the list yet.' : `Listed at ${campus}.`;
+  return <section className="lp-mb-card" aria-labelledby="listing-title"><h2 id="listing-title">List at {campus}</h2>
+    <div className="lp-mb-line">
+      <span className="lp-mb-seg" role="group" aria-label={`List at ${campus}`}>{([[false, 'Off'], [true, 'Listed']] as const).map(([value, label]) => <button key={label} type="button" aria-pressed={on === value} disabled={pending}
+        onClick={() => { if (value === on) return; setOn(value); if (!value && about !== null) run(actions.unlist, scope, 'Not listed.'); }}>{label}</button>)}</span>
+    </div>
+    {on && <form className="lp-mb-line" onSubmit={event => { event.preventDefault(); run(actions.list, { ...scope, about: line }, `Listed at ${campus}.`); }}>
+      <input className="lp-mb-field" required maxLength={120} value={line} onChange={event => setLine(event.target.value)} placeholder="What it is for, in one line: Bouldering on Thursdays" aria-label="What the group is for" disabled={pending} />
+      <button className="lp-mb-go" disabled={pending || !line.trim() || line.trim() === about}>{about === null ? 'List it' : 'Save'}</button>
+    </form>}
+    <p className="lp-mb-note" role={result.status === 'error' ? 'alert' : 'status'} data-warn={result.status === 'error' || undefined}>{result.message || say}</p>
+  </section>;
+}
+
 /** Adds one person by email. They are in the group at once, with nothing to accept, and Loopd sends them nothing. */
 export function AddPerson({ scope, isOwner, actions }: { scope: Scope; isOwner: boolean; actions: Pick<Actions, 'add'> }) {
   const { result, pending, run } = useRun();

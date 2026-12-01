@@ -9,7 +9,8 @@ import { pressTap, type TapDone, type TapRefusal } from '@/lib/campus/tap';
 export async function tapAction(code: string): Promise<TapDone | TapRefusal | { done: false; reason: 'sign_in' }> {
   const viewer = await campusViewer();
   if (!viewer) return { done: false, reason: 'sign_in' };
-  const result = await pressTap(db(), viewer.personId, code, 'link');
-  if (result.done) { revalidatePath('/c', 'layout'); revalidatePath('/o', 'layout'); }
+  // The principal lets a group's join step run as the person's own sign-in (openspec campus-find-my-groups, D7).
+  const result = await pressTap(db(), viewer.personId, code, 'link', new Date(), viewer.principal);
+  if (result.done) { revalidatePath('/c', 'layout'); revalidatePath('/o', 'layout'); if (result.action === 'group_join') revalidatePath('/groups', 'layout'); }
   return result;
 }

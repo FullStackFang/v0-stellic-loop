@@ -8,6 +8,8 @@ import { handleMcpRequest } from '../emba/mcp';
 import { appUrl } from '../url';
 import { CAMPUS_CARD_HTML, CAMPUS_CARD_URI, CARD_MIME } from './assistant-card';
 import { CampusError } from './errors';
+import { bestEvent, findReady, fitAll, groupsFound, PHRASES, readPhrases, wantsFound, type GroupFound } from './groups-found';
+import { hasAssistants, INK_PAGE } from './ink';
 import { assistantReady, matchedInterest, myInterests, setInterest } from './interest';
 import { knownTo } from './knows';
 import { findListing, type Campus } from './listings';
@@ -15,7 +17,7 @@ import { campusOf, firstNames } from './people';
 import { campusScreen } from './screen';
 import { pick } from './search';
 import { landOf, walkMinutes } from './sections';
-import { closable, makeTap, readTap, TAP_MINUTES, pressTap, wouldBeWith, checkedInOf, type TapAction, type TapRefusal } from './tap';
+import { closable, makeGroupTap, makeKeepTap, makeTap, readTap, TAP_MINUTES, pressTap, wouldBeWith, checkedInOf, type TapAction, type TapRefusal } from './tap';
 import { dayLabel, localParts, timeLabel } from './time';
 import type { Ticket } from './view';
 
@@ -26,7 +28,7 @@ import type { Ticket } from './view';
 // page accepts. What an assistant is told about other people follows the app: first names of people the person knows,
 // a count for everyone else.
 
-export const CAMPUS_TOOLS: ReadonlySet<string> = new Set(['close_loop', 'find', 'interested', 'join', 'whos_in']);
+export const CAMPUS_TOOLS: ReadonlySet<string> = new Set(['close_loop', 'find', 'find_groups', 'interested', 'join', 'whos_in']);
 const SHOWN = 8;
 const WHEN = ['today', 'tonight', 'tomorrow', 'week'] as const;
 type When = typeof WHEN[number];
@@ -58,13 +60,18 @@ export function createCampusMcpServer(db: Db, p: Principal, options: { now?: () 
   server.registerResource('loop-campus-card', CAMPUS_CARD_URI, { title: 'Loopd going-out card', description: 'The in-chat card for what is on and who is going.', mimeType: CARD_MIME },
     async () => ({ contents: [{ uri: CAMPUS_CARD_URI, mimeType: CARD_MIME, text: CAMPUS_CARD_HTML, _meta: { ui: { prefersBorder: false } } }] }));
 
-  const signIn = appUrl('/sign-in');
-  /** Every tool first: the tables are there (design "Works before the migration") and the person has a campus (D2). */
-  const reply = async (work: (campus: Campus) => Promise<Reply>) => {
+  const signIn = appUrl('/sign-in'), inkPage = appUrl(INK_PAGE);
+  /**
+   * Every tool first: the tables are there (design "Works before the migration") and the person has a campus (D2).
+   * Then the plan: find_groups is free; the other five come with Ink+ (openspec campus-find-my-groups, D9), and for a
+   * person without it they say what Ink+ adds and where to get it, and do nothing else.
+   */
+  const reply = async (work: (campus: Campus) => Promise<Reply>, free = false) => {
     try {
       if (!await assistantReady(db)) return answer({ text: 'Going-out tools are not set up yet.', data: { reason: 'not_set_up' } });
       const campus = await campusOf(db, p);
       if (!campus) return answer({ text: `Loopd's going-out tools need a school email. Sign in to Loopd with one:\n${signIn}`, data: { reason: 'school_email_needed', signIn } });
+      if (!free && !await hasAssistants(db, p)) return answer({ text: `This comes with Ink+: your assistant can see what is on at ${campus.name} and who you know is going, and set up joining for your press. Get Ink+ here:\n${inkPage}\nFinding groups (find_groups) stays free.`, data: { reason: 'ink_plus', page: inkPage } });
       return answer(await work(campus));
     } catch (error) {
       if (error instanceof CampusError) return answer({ text: error.message, data: { saved: false, reason: 'refused', message: error.message } });
@@ -149,9 +156,10 @@ export function createCampusMcpServer(db: Db, p: Principal, options: { now?: () 
   /** The card's press: the code must be the card's, for this step and this event. */
   const press = async (action: TapAction, listingId: string, given: string): Promise<Reply> => {
     const tap = await readTap(db, p.personId, given, 'card', now());
-    const refused: TapRefusal | null = 'done' in tap ? tap : tap.action !== action || tap.listingId !== listingId ? { done: false, reason: 'unknown' } : null;
+    const refused: TapRefusal | null = 'done' in tap ? tap : tap.action !== action || !('listingId' in tap) || tap.listingId !== listingId ? { done: false, reason: 'unknown' } : null;
     const done = refused ?? await pressTap(db, p.personId, given, 'card', now());
     if (!done.done) return { text: refusalText(done), data: { saved: false, reason: done.reason } };
+    if (done.action !== 'join' && done.action !== 'close') return { text: refusalText({ done: false, reason: 'unknown' }), data: { saved: false, reason: 'unknown' } };
     const listing = await findListing(db, listingId), title = listing?.title ?? 'the event';
     if (done.action === 'join') return { text: done.joined ? `You are in for ${title}.` : `You were already in for ${title}.`, data: { saved: true, action: 'join', joined: done.joined, event: listingId, title } };
     return { text: `Loop closed on ${title}. ${done.checkedIn} of ${done.of} checked in.`, data: { saved: true, action: 'close', event: listingId, title, checkedIn: done.checkedIn, of: done.of } };
@@ -184,7 +192,78 @@ export function createCampusMcpServer(db: Db, p: Principal, options: { now?: () 
     const say = `${listing.title}, ${day} ${time}: ${count.checkedIn} of ${count.of} checked in. The loop would be closed for you.`;
     return pending('close', listing, can.outingId, say, { event: { event: listing.id, title: listing.title, day, time, place: listing.placeText ?? listing.place?.name ?? null, walk: null }, ...count });
   }));
+
+  // Find my groups (openspec campus-find-my-groups): free on every plan. The user's own assistant does the reading;
+  // Loopd is handed a few short phrases, checks their shape, and keeps nothing unless the user presses Keep (D1, D8).
+  server.registerTool('find_groups', { description: [
+    `Find groups worth joining at the user's campus, from a few short phrases of what the user is into: up to 6 groups with their size, next meet-up and the first names of people the user knows in them, one thing on this week, and wants nobody has started yet. Free.`,
+    `Before calling: if you can read the user's calendar and mail, look at this term's and reduce what you see to short phrases of activities and kinds of club ("climbing", "consulting club", "Thursday trivia"). If you cannot, ask the user what they do most weeks and what they have been meaning to try.`,
+    `Show the user the phrases first and let them take any out. Only send what they agree to.`,
+    `Never include message text, a person's name, an email or street address, or any number such as a phone number. 1 to ${PHRASES.most} phrases, each at most ${PHRASES.length} letters, digits and spaces; anything else is refused.`,
+    `Joining is the user's own press: each joinable group comes with a link for the user to open and press, and nothing is joined by this call. Loopd keeps no phrase unless the user presses Keep. ${untrusted}`].join(' '),
+    inputSchema: z.object({ about: z.array(z.string()).optional().describe('1 to 15 short phrases of what the user is into, as the user agreed to send.'), code }), annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }, _meta: card },
+  input => reply(async campus => {
+    if (!await findReady(db)) return { text: 'Find my groups is not set up yet.', data: { reason: 'not_set_up' } };
+    if (input.code !== undefined) return pressGroups(input.code);
+    const phrases = readPhrases(input.about);
+    if (!phrases) throw new CampusError(`Loopd takes 1 to ${PHRASES.most} short phrases, each at most ${PHRASES.length} letters, digits and spaces, and nothing else. Nothing was matched or kept.`);
+    const at = now(), { groups, unmatched } = await groupsFound(db, p.personId, campus, phrases, at);
+    const { tickets, found } = await week(campus);
+    const ticket = bestEvent(tickets.map(each => ({ ...each, host: each.by })), phrases), event = ticket ? found(ticket) : null;
+    // A want is offered only for what neither a group nor this week's event fitted.
+    const wants = await wantsFound(db, campus.id, ticket ? unmatched.filter(phrase => fitAll(ticket, [phrase]) === 0) : unmatched);
+    const campusPage = appUrl(`/c/${campus.slug}`);
+    if (!groups.length && !event && !wants.length)
+      return { text: `Nothing at ${campus.name} fits those yet. See what is on:\n${campusPage}`, data: { campus: campus.name, groups: [], event: null, wants: [], page: campusPage } };
+    // Each group the user can join gets a tap: its card code only in _meta, its link (for /c/tap) in the text.
+    const taps: Record<number, string> = {}, rows: (Omit<GroupFound, 'orgId' | 'loopId'> & { link: string | null })[] = [];
+    for (const [n, group] of groups.entries()) {
+      const { orgId, loopId, ...shown } = group;
+      if (group.join === 'in') { rows.push({ ...shown, link: null }); continue; }
+      const tap = await makeGroupTap(db, p.personId, { orgId, loopId }, at);
+      taps[n] = tap.card; rows.push({ ...shown, link: appUrl(`/c/tap/${tap.link}`) });
+    }
+    const keep = await makeKeepTap(db, p.personId, phrases, at), keepLink = appUrl(`/c/tap/${keep.link}`);
+    const text = [
+      groups.length ? `Groups at ${campus.name} that fit:` : `No group at ${campus.name} fits those yet.`,
+      ...rows.map((row, n) => `${n + 1}. ${groupLine(row)}${row.link ? `\n${row.join === 'join' ? 'Join' : 'Ask to join'} (the user's press, good for ${TAP_MINUTES} minutes): ${row.link}` : ''}`),
+      ...(event ? [`On this week: ${line(event)}\nevent: ${event.event}`] : []),
+      ...wants.map(want => `Nobody has started "${want.title}" yet. ${plural(want.count, 'person wants', 'people want')} it: ${campusPage}`),
+      `Nothing about the user is kept. To keep these phrases for next time, the user presses Keep on the card or opens: ${keepLink}`,
+    ].join('\n');
+    return { text, data: { campus: campus.name, phrases, groups: rows, event, wants, page: campusPage, keepLink, minutes: TAP_MINUTES }, meta: { taps, keep: keep.card } };
+  }, true));
+  /** The card's press of Join or Keep: the code must be the card's and one of these two steps. */
+  const pressGroups = async (given: string): Promise<Reply> => {
+    const tap = await readTap(db, p.personId, given, 'card', now());
+    if ('done' in tap) return { text: refusalText(tap), data: { saved: false, reason: tap.reason } };
+    if (tap.action !== 'group_join' && tap.action !== 'interest_keep') return { text: refusalText({ done: false, reason: 'unknown' }), data: { saved: false, reason: 'unknown' } };
+    const done = await pressTap(db, p.personId, given, 'card', now(), p);
+    if (!done.done) return { text: refusalText(done), data: { saved: false, reason: done.reason } };
+    if (done.action === 'interest_keep') return { text: `Kept: ${list(done.kept)}. The user can change or clear them in Loopd.`, data: { saved: true, action: 'interest_keep', kept: done.kept, account: appUrl('/c/account') } };
+    if (done.action !== 'group_join') return { text: refusalText({ done: false, reason: 'unknown' }), data: { saved: false, reason: 'unknown' } };
+    const campus = (await campusOf(db, p))!;
+    const group = await groupAfter(done.orgId, done.loopId, campus.tz), href = appUrl(done.href);
+    const said = done.outcome === 'joined' ? `You are in ${group.name}.` : done.outcome === 'requested' ? `Your request to join ${group.name} was sent. An organizer will answer.` : `Loopd cannot add you to ${group.name} again. Ask one of its organizers.`;
+    return { text: [said, ...(done.outcome === 'joined' && group.next ? [`Next: ${group.next.title}, ${group.next.day} ${group.next.time}${group.next.place ? ` at ${group.next.place}` : ''}.`] : []), `Open it in Loopd: ${href}`].join('\n'),
+      data: { saved: true, action: 'group_join', outcome: done.outcome, group, href } };
+  };
+  /** The group as the "You're in" card shows it: its name and next meet-up. */
+  const groupAfter = async (orgId: string, loopId: string, tz: string) => {
+    const { rows: [row] } = await db.query<{ name: string }>('select coalesce(l.name,o.name) as name from emba_loop l join emba_organization o on o.id=l.org_id where l.org_id=$1 and l.id=$2', [orgId, loopId]);
+    const { rows: [next] } = await db.query<{ title: string; startsAt: string; place: string | null }>(`select name as title,starts_at as "startsAt",place from emba_team_event
+      where org_id=$1 and loop_id=$2 and archived_at is null and starts_at>$3::timestamptz order by starts_at limit 1`, [orgId, loopId, now().toISOString()]);
+    return { name: row?.name ?? 'the group', next: next ? { title: next.title, day: dayLabel(tz, next.startsAt, now()), time: timeLabel(tz, next.startsAt), place: next.place } : null };
+  };
   return server;
+}
+
+/** One group on one line for the text form: never a score or a reason. */
+function groupLine(row: Omit<GroupFound, 'orgId' | 'loopId'>): string {
+  const next = row.next ? ` Next: ${row.next.title}, ${row.next.day} ${row.next.time}${row.next.place ? ` at ${row.next.place}` : ''}.` : '';
+  const known = row.known.length ? ` You know ${list(row.known)} there.` : '';
+  const step = row.join === 'in' ? ' You are in.' : row.join === 'ask' ? ' It asks first: an organizer answers.' : '';
+  return `${row.name}, ${plural(row.members, 'member', 'members')}.${next}${known}${step}`;
 }
 
 /** One event on one line for the text form. */

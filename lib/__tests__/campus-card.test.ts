@@ -24,6 +24,8 @@ const NOW=new Date('2026-11-17T22:00:00Z');
 async function student(name:string) {
  const {id}=await makePerson(t.db,name);
  await t.db.query('insert into campus_person(person_id,campus_id) values($1,$2)',[id,(await findCampus(t.db,'cornell'))!.id]);
+ // Five of the six going-out tools come with Ink+ (campus-find-my-groups D9).
+ await t.db.query("insert into campus_ink_plus(person_id,email) values($1,'x@cornell.edu')",[id]);
  return id;
 }
 const event=async(title:string)=>(await addHandListing(t.db,{campusId:(await findCampus(t.db,'cornell'))!.id,title,startsAt:new Date(NOW.getTime()+2*3600000).toISOString(),endsAt:null})).id;

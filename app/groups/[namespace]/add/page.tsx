@@ -8,7 +8,10 @@ import { listScopedRoles } from '@/lib/emba/roles';
 import { groupTile } from '@/lib/emba/group-picture';
 import { addMember } from '../../actions';
 import { replaceRequestLink, reviewRequest, setJoinLink } from '../../request-actions';
-import { AddPerson, JoinLink, WaitingList, type Waiting } from '../members-panel';
+import { findReady, groupListing } from '@/lib/campus/groups-found';
+import { campusOf } from '@/lib/campus/people';
+import { listOnCampus, unlistFromCampus } from '../../listing-actions';
+import { AddPerson, CampusListing, JoinLink, WaitingList, type Waiting } from '../members-panel';
 
 export const dynamic = 'force-dynamic';
 // Drawing a group's picture, from the card on the group's tile, can take a minute.
@@ -21,11 +24,14 @@ export default async function AddPeoplePage({ params }: { params: Promise<GroupR
   const opened = await openGroup(principal, route, async scope => {
     // Listing the roles is refused to anyone who does not manage the group, and so is this page.
     const roles = await listScopedRoles(db(), principal, scope.orgId, scope.loopId);
-    const [requests, joinMode] = await Promise.all([listMembershipRequests(db(), principal, scope), joinLinkMode(db(), principal, scope).catch(() => null)]);
-    return { roles, requests, joinMode, tile: await groupTile(db(), principal, scope) };
+    const [requests, joinMode, campus] = await Promise.all([listMembershipRequests(db(), principal, scope), joinLinkMode(db(), principal, scope).catch(() => null),
+      // Listing on a campus (openspec campus-find-my-groups): shown once its tables exist, to someone with a campus.
+      findReady(db()).then(ready => ready ? campusOf(db(), principal) : null)]);
+    const listed = campus ? await groupListing(db(), scope) : null;
+    return { roles, requests, joinMode, campus, listed, tile: await groupTile(db(), principal, scope) };
   }).catch(() => null);
   if (!opened) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This page is for the owners and organizers of the group.</p><Link href={base}>Back to members</Link></section>;
-  const { group, scope, data: { roles, requests, joinMode, tile } } = opened;
+  const { group, scope, data: { roles, requests, joinMode, campus, listed, tile } } = opened;
   const owner = roles.find(role => role.personId === principal.personId)?.effectiveRoles.includes('owner') ?? false;
   const waiting: Waiting[] = requests.map(request => ({ key: `r-${request.personId}`, personId: request.personId, name: request.name, at: new Date(request.requestedAt).toISOString() }));
   return <div className="gt gt-people">
@@ -34,6 +40,7 @@ export default async function AddPeoplePage({ params }: { params: Promise<GroupR
     <div className="lp-mb-add">
       <AddPerson scope={scope} isOwner={owner} actions={{ add: addMember }} />
       {owner && <JoinLink scope={scope} mode={joinMode ?? 'off'} actions={{ setLink: setJoinLink, replaceLink: replaceRequestLink }} />}
+      {campus && <CampusListing scope={scope} campus={listed?.campus ?? campus.name} about={listed?.about ?? null} joinOff={joinMode === null} actions={{ list: listOnCampus, unlist: unlistFromCampus }} />}
       <WaitingList scope={scope} waiting={waiting} actions={{ review: reviewRequest }} />
     </div>
   </div>;

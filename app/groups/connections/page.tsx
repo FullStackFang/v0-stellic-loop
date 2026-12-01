@@ -9,6 +9,7 @@ import { assistantName } from '@/lib/emba/team-text';
 import { noteConnectView } from '@/lib/emba/pilot-metrics';
 import { hasAssistants } from '@/lib/campus/ink';
 import { assistantReady } from '@/lib/campus/interest';
+import { findReady } from '@/lib/campus/groups-found';
 import { campusOf } from '@/lib/campus/people';
 import { ActionForm } from '@/components/emba/portal-forms';
 import { CopyLink, CopyText } from '@/components/emba/copy-link';
@@ -34,14 +35,21 @@ export default async function ConnectionsPage({ searchParams }: { searchParams?:
   // Awaited below; a failure in the meantime must not count as unhandled.
   listing.catch(() => {});
   const [, may] = await Promise.all([noteConnectView(db(), principal), hasAssistants(db(), principal)]);
-  if (!may) return <>
-    <h1>Connect your assistant</h1>
-    <section className="lt-editor"><h2>Assistants come with Ink+</h2><p>Your own AI on your groups: what was decided, who has what, and what is due. Insights on them come with it.</p>
-      {/* The one Get button: one press, the account's email; Done shows this page again, open. */}
-      <GetInk plan="plus" place="assistants: Get Ink+" then="Connect your assistant" /></section>
-  </>;
   let config: ReturnType<typeof authConfig> | null = null;
   try { config = authConfig(); } catch { /* Explain missing configuration below. */ }
+  if (!may) {
+    // Find my groups is free on every plan (openspec campus-find-my-groups, D9): the Going out address, for that one tool.
+    const freeUrl = config && await assistantReady(db()) && await findReady(db()) && await campusOf(db(), principal) ? new URL('/api/mcp/campus', config.audience).href : '';
+    return <>
+      <h1>Connect your assistant</h1>
+      {freeUrl && <section className="lt-editor"><h2>Find my groups, free</h2><p>Ask your own assistant to find you groups at your campus. It reads your calendar and mail on its side and sends Loopd only a few words you approve. Joining is always your own press.</p>
+        <div className="lp-cx-urls"><div><label>Going out URL<input readOnly value={freeUrl}/></label><CopyLink url={freeUrl} label="Copy"/></div></div>
+        <p className="lp-cx-note">In Claude: Customize → Connectors → Add → Custom → Web, then this URL. Then say “find me some groups”. No assistant? <Link href="/c/find">Use Find my groups in Loopd</Link>.</p></section>}
+      <section className="lt-editor"><h2>Assistants come with Ink+</h2><p>Your own AI on your groups: what was decided, who has what, and what is due. Insights on them come with it.</p>
+        {/* The one Get button: one press, the account's email; Done shows this page again, open. */}
+        <GetInk plan="plus" place="assistants: Get Ink+" then="Connect your assistant" /></section>
+    </>;
+  }
   const ready = clerkPortalConfigured() && !!config && new URL(config.audience).pathname === '/api/mcp';
   // The grants are read only for someone who may have them: one transaction for the grants, the ended ones and the clock.
   let groups, grants;

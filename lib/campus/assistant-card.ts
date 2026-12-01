@@ -8,8 +8,9 @@
 // Every word from data reaches the page through textContent.
 //
 // The address is a cache key: change its version whenever the page changes in a way an old copy would break.
+// v2: the groups list, "You're in" and Keep of find_groups (openspec campus-find-my-groups; public/demo/mockups-find-my-groups.html).
 
-export const CAMPUS_CARD_URI = 'ui://loop/campus-card-v1.html';
+export const CAMPUS_CARD_URI = 'ui://loop/campus-card-v2.html';
 export { CARD_MIME } from '../emba/team-card';
 
 // No backtick and no dollar-brace inside: the page is one raw string.
@@ -155,7 +156,16 @@ function read(result){
  if(data.whosIn&&data.saved)return {kind:'find',head:data.interested?'Marked interested':'Mark taken back',entries:[{event:data.whosIn,busy:false,note:''}]};
  if(data.pending===true&&data.event&&meta&&typeof meta.tap==='string')return {kind:data.action,data:data,code:meta.tap,busy:false,note:'',dismissed:false};
  if(data.saved===true&&(data.action==='join'||data.action==='close'))return {kind:'done',data:data};
+ if(Array.isArray(data.groups))return groupsModel(data,meta);
  return {text:text.split('\n')[0]};
+}
+// Find my groups (openspec campus-find-my-groups): each joinable group has a code in _meta.taps, by its place in the list.
+function groupsModel(data,meta){
+ var taps=meta&&meta.taps&&typeof meta.taps==='object'?meta.taps:{};
+ return {kind:'groups',head:'Groups for you at '+data.campus,count:data.groups.length,
+  rows:data.groups.map(function(group,n){return {group:group,code:typeof taps[n]==='string'?taps[n]:null,busy:false,note:''};}),
+  event:data.event?{event:data.event,busy:false,note:''}:null,wants:Array.isArray(data.wants)?data.wants:[],
+  keep:meta&&typeof meta.keep==='string'?{code:meta.keep,count:Array.isArray(data.phrases)?data.phrases.length:0,state:'ask',busy:false,note:''}:null};
 }
 function call(name,args,then,fail){
  request('tools/call',{name:name,arguments:args},250000).then(function(result){
@@ -210,6 +220,60 @@ function drawAsk(){
  if(model.note)add(box,el('p','note',model.note));
  return box;
 }
+// Join on a group: the press goes to find_groups with the code only the card was given. Then the card says what happened.
+function joinGroup(row){
+ if(row.busy||!canCall||!row.code)return;
+ row.busy=true;row.note='';draw();
+ call('find_groups',{code:row.code},function(data,text){
+  if(data.saved===true&&data.action==='group_join'){model={kind:'joined',data:data,keep:model.keep};draw();return;}
+  row.busy=false;row.note=text.split('\n')[0];draw();
+ },function(note){row.busy=false;row.note=note;draw();});
+}
+function keepPhrases(){
+ var keep=model.keep;
+ if(!keep||keep.busy||!canCall)return;
+ keep.busy=true;keep.note='';draw();
+ call('find_groups',{code:keep.code},function(data,text){
+  keep.busy=false;
+  if(data.saved===true&&data.action==='interest_keep')keep.state='kept';else keep.note=text.split('\n')[0];
+  draw();
+ },function(note){keep.busy=false;keep.note=note;draw();});
+}
+function nextOf(next){return next?next.day+' '+next.time+(next.place?', '+next.place:''):'';}
+function drawGroup(row){
+ var group=row.group,box=el('section','item'),words=el('div','grow');
+ var small=group.members+(group.members===1?' member':' members')+(group.next?' · next: '+nextOf(group.next):'');
+ add(words,el('p','words',group.name),el('p','meta',small));
+ if(group.known.length)add(words,el('p','quiet','You know '+names(group.known)));
+ if(row.note)add(words,el('p','note',row.note));
+ add(box,words,faces(group.known));
+ if(group.join==='in')add(box,el('span','quiet','You are in'));
+ else if(row.code)add(box,button(group.join==='ask'?'Ask to join':'Join',true,row.busy||!canCall,function(){joinGroup(row);}));
+ return box;
+}
+function drawWant(want){
+ var box=el('section','item'),words=el('div','grow');
+ add(words,el('p','words',want.title),el('p','quiet','No group yet. '+want.count+(want.count===1?' person wants':' people want')+' it. Say you want it too in Loopd.'));
+ return add(box,words);
+}
+function drawKeep(){
+ var keep=model.keep,box=el('section','item ask');
+ if(keep.state==='kept'){add(box,el('p','quiet','Kept. Change or clear them any time in Loopd.'));return box;}
+ if(keep.state==='no'){add(box,el('p','quiet','Nothing about you was kept.'));return box;}
+ add(box,el('p','words','Keep these for next time?'),el('p','quiet','Loopd can keep your '+keep.count+(keep.count===1?' word':' words')+', so it suggests better things each week. Change or clear them any time in the app.'));
+ var row=el('div','row');
+ add(row,button('Keep',true,keep.busy||!canCall,keepPhrases),button('Not now',false,keep.busy,function(){keep.state='no';draw();}));
+ add(box,row);
+ if(keep.note)add(box,el('p','note',keep.note));
+ return box;
+}
+function drawJoined(){
+ var data=model.data,group=data.group,box=el('section','ask');
+ add(box,el('p','words',group.name));
+ if(data.outcome==='joined')add(box,el('p','quiet',group.next?group.next.title+', '+nextOf(group.next)+'.':'No meet-up is set yet. The group will post its next one in Loopd.'));
+ else add(box,el('p','quiet',data.outcome==='requested'?'Your request was sent. An organizer will answer.':'Loopd cannot add you to this group again. Ask one of its organizers.'));
+ return box;
+}
 function drawDone(){
  var data=model.data,box=el('section','ask');
  add(box,el('p','words',data.title));
@@ -218,16 +282,23 @@ function drawDone(){
 }
 function draw(){
  root.textContent='';
- var count=model.kind==='find'?model.count:0;
- chip.hidden=!count;chip.textContent=count?String(count):'';
- head.textContent=model.kind==='find'?model.head:model.kind==='join'?'Join this plan?':model.kind==='close'?'Close the loop?':model.kind==='done'?(model.data.action==='join'?(model.data.joined?'You are in':'Already in'):'Loop closed'):'Loopd';
+ var count=model.kind==='find'||model.kind==='groups'?model.count:0;
+ chip.hidden=!count&&model.kind!=='joined';chip.textContent=model.kind==='joined'?model.data.group.name:count?String(count):'';
+ head.textContent=model.kind==='find'||model.kind==='groups'?model.head:model.kind==='joined'?(model.data.outcome==='joined'?'You’re in':model.data.outcome==='requested'?'Request sent':'Not joined'):model.kind==='join'?'Join this plan?':model.kind==='close'?'Close the loop?':model.kind==='done'?(model.data.action==='join'?(model.data.joined?'You are in':'Already in'):'Loop closed'):'Loopd';
  if(model.loading)add(root,el('p','quiet','Loading from Loopd'));
  else if(model.failed)add(root,el('p','note',model.failed));
  else if(model.text!==undefined)add(root,el('p','',model.text));
  else if(model.kind==='find'){
   if(!model.entries.length)add(root,el('p','quiet','Nothing on Loopd for this yet.'));
   model.entries.forEach(function(entry){add(root,drawRow(entry));});
- }else if(model.kind==='done')add(root,drawDone());
+ }else if(model.kind==='groups'){
+  if(!model.rows.length&&!model.event&&!model.wants.length)add(root,el('p','quiet','Nothing fits yet.'));
+  model.rows.forEach(function(row){add(root,drawGroup(row));});
+  if(model.event)add(root,drawRow(model.event));
+  model.wants.forEach(function(want){add(root,drawWant(want));});
+  if(model.keep)add(root,drawKeep());
+ }else if(model.kind==='joined'){add(root,drawJoined());if(model.keep)add(root,drawKeep());}
+ else if(model.kind==='done')add(root,drawDone());
  else add(root,drawAsk());
  size();
 }

@@ -95,6 +95,8 @@ const links = {
   join: 'l.token_hash=$1',
   event: 'exists(select 1 from emba_team_event e where e.org_id=l.org_id and e.loop_id=l.loop_id and e.share_token=$1 and e.archived_at is null and e.starts_at is not null)',
   ask: 'exists(select 1 from emba_ask k where k.org_id=l.org_id and k.loop_id=l.loop_id and k.share_token=$1)',
+  // A group listed on a campus (openspec campus-find-my-groups, design D7), named by its loop.
+  listed: 'l.loop_id=$1::uuid and exists(select 1 from campus_group_listing g where g.org_id=l.org_id and g.loop_id=l.loop_id)',
 } as const;
 /** Whether a live role on the group, or on a group above it, already opens it to the person. */
 const reaches = `exists(with recursive up as (select id,parent_id from emba_loop where org_id=$1 and id=$2
@@ -157,6 +159,11 @@ export async function requestMembership(db: Db, principal: Principal, token: str
 export async function joinFromShare(db: Db, principal: Principal, input: unknown): Promise<JoinOutcome> {
   const { kind, token } = z.strictObject({ kind: z.enum(['event', 'ask']), token: z.string().regex(/^[0-9a-f]{32}$/) }).parse(input);
   return join(db, principal, kind, token);
+}
+/** The same join step for a group listed on a campus, pressed by the person from Find my groups. It admits nobody where the group's join link is off. */
+export async function joinListedGroup(db: Db, principal: Principal, input: unknown): Promise<JoinOutcome> {
+  const { loopId } = scopeSchema.parse(input);
+  return join(db, principal, 'listed', loopId);
 }
 export async function listMembershipRequests(db: Db, principal: Principal, input: unknown) {
   const scope = scopeSchema.parse(input);

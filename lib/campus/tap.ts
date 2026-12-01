@@ -1,7 +1,12 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import type { Db, Q } from '../db';
+import type { Principal } from '../emba/access';
+import { joinListedGroup, type JoinOutcome } from '../emba/access-requests';
+import { EmbaError } from '../emba/errors';
+import { groupPath } from '../emba/group-path';
 import { CampusError } from './errors';
+import { findReady, keepPhrases } from './groups-found';
 import { knownTo, timesOut } from './knows';
 import { imInWith, outingsOn, pickOuting } from './outings';
 import { firstNames } from './people';
@@ -12,38 +17,53 @@ import { firstNames } from './people';
 // link's (/c/tap/<code>), which the assistant sees and only that page accepts. So the assistant holds no code it can send.
 
 export const TAP_MINUTES = 10;
+/** The steps on an event. Find my groups adds two more that name no event: joining a listed group and keeping the phrases. */
 export type TapAction = 'join' | 'close';
-export type Tap = { action: TapAction; listingId: string; outingId: string | null };
+export type Tap = { action: TapAction; listingId: string; outingId: string | null }
+  | { action: 'group_join'; orgId: string; loopId: string }
+  | { action: 'interest_keep'; phrases: string[] };
 /** Where a press comes from: the in-chat card, or the page the link opens. Each accepts only its own code. */
 export type TapFrom = 'card' | 'link';
 /** Why a press did nothing. `refused` carries the app's own words (the event ended, it is no longer listed). */
 export type TapRefusal = { done: false; reason: 'unknown' | 'not_yours' | 'used' | 'expired' } | { done: false; reason: 'refused'; message: string };
-export type TapDone = { done: true; action: 'join'; listingId: string; token: string; joined: boolean } | { done: true; action: 'close'; listingId: string; checkedIn: number; of: number };
+export type TapDone = { done: true; action: 'join'; listingId: string; token: string; joined: boolean } | { done: true; action: 'close'; listingId: string; checkedIn: number; of: number }
+  | { done: true; action: 'group_join'; orgId: string; loopId: string; outcome: JoinOutcome['outcome']; href: string }
+  | { done: true; action: 'interest_keep'; kept: string[] };
 
 const CODE = /^[A-Za-z0-9_-]{16,64}$/;
 
-/** A fresh tap for one person and one step, with its card's code and its link's. */
-export async function makeTap(q: Q, personId: string, action: TapAction, listingId: string, outingId: string | null, now: Date = new Date()): Promise<{ card: string; link: string }> {
+async function insert(q: Q, personId: string, action: string, values: { listingId?: string; outingId?: string | null; orgId?: string; loopId?: string; phrases?: readonly string[] }, now: Date): Promise<{ card: string; link: string }> {
   const card = randomBytes(18).toString('base64url'), link = randomBytes(18).toString('base64url');
-  await q.query('insert into campus_tap(code,link_code,person_id,action,listing_id,outing_id,expires_at,created_at) values($1,$2,$3,$4,$5,$6,$7,$8)',
-    [card, link, personId, action, listingId, outingId, new Date(now.getTime() + TAP_MINUTES * 60000).toISOString(), now.toISOString()]);
+  await q.query('insert into campus_tap(code,link_code,person_id,action,listing_id,outing_id,org_id,loop_id,phrases,expires_at,created_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+    [card, link, personId, action, values.listingId ?? null, values.outingId ?? null, values.orgId ?? null, values.loopId ?? null, values.phrases ? [...values.phrases] : null,
+      new Date(now.getTime() + TAP_MINUTES * 60000).toISOString(), now.toISOString()]);
   return { card, link };
 }
+/** A fresh tap for one person and one step on an event, with its card's code and its link's. */
+export const makeTap = (q: Q, personId: string, action: TapAction, listingId: string, outingId: string | null, now: Date = new Date()) => insert(q, personId, action, { listingId, outingId }, now);
+/** A tap that joins a listed group by its join link's mode (openspec campus-find-my-groups, D7). Needs that migration. */
+export const makeGroupTap = (q: Q, personId: string, scope: { orgId: string; loopId: string }, now: Date = new Date()) => insert(q, personId, 'group_join', scope, now);
+/** A tap that keeps these phrases for the person, replacing what was kept (D8). Needs that migration. */
+export const makeKeepTap = (q: Q, personId: string, phrases: readonly string[], now: Date = new Date()) => insert(q, personId, 'interest_keep', { phrases }, now);
 
-type Row = Tap & { code: string; personId: string; expired: boolean; used: boolean };
+type Row = { action: Tap['action']; listingId: string | null; outingId: string | null; orgId: string | null; loopId: string | null; phrases: string[] | null; code: string; personId: string; expired: boolean; used: boolean };
 async function find(q: Q, code: string, from: TapFrom, now: Date, lock: boolean): Promise<Row | null> {
   if (!CODE.test(code)) return null;
-  const { rows: [row] } = await q.query<Row>(`select code,person_id as "personId",action,listing_id as "listingId",outing_id as "outingId",expires_at<=$2::timestamptz as expired,used_at is not null as used
+  // Before the find-my-groups migration the table has no group or phrase columns: the event taps read as before.
+  const more = await findReady(q) ? 'org_id as "orgId",loop_id as "loopId",phrases' : 'null::uuid as "orgId",null::uuid as "loopId",null::text[] as phrases';
+  const { rows: [row] } = await q.query<Row>(`select code,person_id as "personId",action,listing_id as "listingId",outing_id as "outingId",${more},expires_at<=$2::timestamptz as expired,used_at is not null as used
     from campus_tap where ${from === 'card' ? 'code' : 'link_code'}=$1${lock ? ' for update' : ''}`, [code, now.toISOString()]);
   return row ?? null;
 }
 const refusalOf = (row: Row | null, personId: string): TapRefusal | null =>
   !row ? { done: false, reason: 'unknown' } : row.personId !== personId ? { done: false, reason: 'not_yours' } : row.used ? { done: false, reason: 'used' } : row.expired ? { done: false, reason: 'expired' } : null;
+const tapOf = (row: Row): Tap => row.action === 'group_join' ? { action: 'group_join', orgId: row.orgId!, loopId: row.loopId! }
+  : row.action === 'interest_keep' ? { action: 'interest_keep', phrases: row.phrases ?? [] } : { action: row.action, listingId: row.listingId!, outingId: row.outingId };
 
 /** What a code is for, read without using it: what the confirm page shows. Opening the page uses nothing. */
 export async function readTap(q: Q, personId: string, code: string, from: TapFrom, now: Date = new Date()): Promise<Tap | TapRefusal> {
   const row = await find(q, code, from, now, false), refused = refusalOf(row, personId);
-  return refused ?? { action: row!.action, listingId: row!.listingId, outingId: row!.outingId };
+  return refused ?? tapOf(row!);
 }
 
 /**
@@ -60,20 +80,51 @@ export async function closable(q: Q, personId: string, listingId: string, now: D
   return { outingId: row.outingId };
 }
 
+/**
+ * Joining a listed group goes through the group's own join step, which runs its own transaction. So the code is used
+ * first, in a transaction of its own (a second press finds it used), and given back if the group refuses.
+ * `principal` is the person's: the step is their press, so it acts as their own sign-in even when the press came
+ * through their assistant's card (the code was made for them alone and reached only the card).
+ */
+async function pressGroupTap(db: Db, principal: Principal, code: string, from: TapFrom, now: Date): Promise<TapDone | TapRefusal> {
+  const claimed = await db.tx(async (q): Promise<Row | TapRefusal> => {
+    const row = await find(q, code, from, now, true), refused = refusalOf(row, principal.personId);
+    if (refused) return refused;
+    await q.query('update campus_tap set used_at=$2 where code=$1', [row!.code, now.toISOString()]);
+    return row!;
+  });
+  if ('done' in claimed) return claimed;
+  try {
+    const { outcome, namespace, slug } = await joinListedGroup(db, { ...principal, clientId: null }, { orgId: claimed.orgId, loopId: claimed.loopId });
+    return { done: true, action: 'group_join', orgId: claimed.orgId!, loopId: claimed.loopId!, outcome, href: groupPath(namespace, slug) };
+  } catch (error) {
+    await db.query('update campus_tap set used_at=null where code=$1', [claimed.code]);
+    if (!(error instanceof EmbaError)) throw error;
+    return { done: false, reason: 'refused', message: error.code === 'conflict' ? 'You are already in this group, or have already asked to join.' : 'This group cannot be joined from here any more.' };
+  }
+}
+
 /** The press. It does the step and marks the code used in one transaction, so a step is done once or not at all. */
-export async function pressTap(db: Db, personId: string, code: string, from: TapFrom, now: Date = new Date()): Promise<TapDone | TapRefusal> {
+export async function pressTap(db: Db, personId: string, code: string, from: TapFrom, now: Date = new Date(), principal?: Principal): Promise<TapDone | TapRefusal> {
+  if (principal && principal.personId === personId) {
+    const peek = await find(db, code, from, now, false);
+    if (peek?.action === 'group_join') return pressGroupTap(db, principal, code, from, now);
+  }
   try {
     return await db.tx(async (q): Promise<TapDone | TapRefusal> => {
       const row = await find(q, code, from, now, true), refused = refusalOf(row, personId);
       if (refused) return refused;
       const tap = row!;
       let done: TapDone;
-      if (tap.action === 'join') done = { done: true, action: 'join', listingId: tap.listingId, ...await imInWith(q, personId, tap.listingId, now) };
+      // Joining a group needs the person's sign-in, which this caller did not give.
+      if (tap.action === 'group_join') return { done: false, reason: 'unknown' };
+      if (tap.action === 'interest_keep') { await keepPhrases(q, personId, tap.phrases ?? []); done = { done: true, action: 'interest_keep', kept: tap.phrases ?? [] }; }
+      else if (tap.action === 'join') done = { done: true, action: 'join', listingId: tap.listingId!, ...await imInWith(q, personId, tap.listingId!, now) };
       else {
-        const can = await closable(q, personId, tap.listingId, now);
+        const can = await closable(q, personId, tap.listingId!, now);
         if ('reason' in can) throw new CampusError(can.reason === 'not_here' ? 'Check in on your phone first.' : can.reason === 'closed' ? 'You have already closed the loop on this.' : can.reason === 'not_in' ? 'You are not in a group for this event.' : 'This has not started yet.');
         await q.query('update campus_outing_member set closed_at=coalesce(closed_at,$3) where outing_id=$1 and person_id=$2', [can.outingId, personId, now.toISOString()]);
-        done = { done: true, action: 'close', listingId: tap.listingId, ...await checkedInOf(q, can.outingId) };
+        done = { done: true, action: 'close', listingId: tap.listingId!, ...await checkedInOf(q, can.outingId) };
       }
       await q.query('update campus_tap set used_at=$2 where code=$1', [tap.code, now.toISOString()]);
       return done;

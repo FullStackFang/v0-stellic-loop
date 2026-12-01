@@ -21,10 +21,11 @@ const NOW=new Date('2026-11-17T22:00:00Z');   // 5pm on Tuesday in New York
 const hours=(n:number)=>new Date(NOW.getTime()+n*3600000),minutes=(n:number)=>new Date(NOW.getTime()+n*60000);
 const campus=(slug='cornell')=>findCampus(t.db,slug).then(found=>found!);
 const event=async(title:string,startsAt=hours(2),endsAt:Date|null=null,slug='cornell')=>(await addHandListing(t.db,{campusId:(await campus(slug)).id,title,startsAt:startsAt.toISOString(),endsAt:endsAt?.toISOString()??null})).id;
-/** A person with a school email, placed at the campus. */
+/** A person with a school email, placed at the campus. They have Ink+, which five of the six tools need (campus-find-my-groups D9). */
 async function student(name:string,slug='cornell') {
  const {id}=await makePerson(t.db,name);
  await t.db.query('insert into campus_person(person_id,campus_id) values($1,$2)',[id,(await campus(slug)).id]);
+ await t.db.query("insert into campus_ink_plus(person_id,email) values($1,'x@cornell.edu')",[id]);
  return id;
 }
 const principal=(personId:string,verifiedEmail:string|null='x@cornell.edu')=>({personId,issuer:'https://issuer.test',subject:`user_${personId}`,clientId:'claude',scopes:[],verifiedEmail,expiresAt:Date.parse('2099-01-01'),authenticatedAt:null}) as unknown as Principal;
@@ -52,12 +53,12 @@ const inIt=async(listing:string,id:string)=>(await outingsOn(t.db,[listing])).so
 const tapCode=(called:Called)=>called.meta?.tap as string;
 
 describe('the connection',()=>{
- it('has exactly the five tools, each with the card, and the team connection keeps its 27',async()=>{
+ it('has exactly the six tools, each with the card, and the team connection keeps its 27',async()=>{
   const s=await connect(await student('Ana'));
   try{
    const tools=(await s.client.listTools()).tools;
-   expect(tools.map(tool=>tool.name).sort()).toEqual(['close_loop','find','interested','join','whos_in']);
-   expect([...CAMPUS_TOOLS].sort()).toEqual(['close_loop','find','interested','join','whos_in']);
+   expect(tools.map(tool=>tool.name).sort()).toEqual(['close_loop','find','find_groups','interested','join','whos_in']);
+   expect([...CAMPUS_TOOLS].sort()).toEqual(['close_loop','find','find_groups','interested','join','whos_in']);
    for(const tool of tools)expect(tool._meta,tool.name).toEqual({ui:{resourceUri:CAMPUS_CARD_URI}});
    for(const name of ['find','whos_in'])expect(tools.find(tool=>tool.name===name)!.annotations?.readOnlyHint).toBe(true);
    for(const name of ['join','close_loop'])expect(tools.find(tool=>tool.name===name)!.description).toContain('never completes on its own');
