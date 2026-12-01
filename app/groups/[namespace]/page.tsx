@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
 import { ROOT_SLUG, groupPath, type GroupRoute } from '@/lib/emba/group-path';
-import { Crumbs, GroupHead } from '@/app/groups/group-nav';
+import { Crumbs } from '@/app/groups/group-nav';
+import { SuiteHead } from '@/app/groups/suite-nav';
+import { duesReady } from '@/lib/dues/dues';
 import { getPortalPrincipal, openGroup } from '@/lib/emba/portal-session';
 import { listInvitations } from '@/lib/emba/invitations';
 import { listMembershipRequests } from '@/lib/emba/access-requests';
@@ -68,7 +70,9 @@ export default async function GroupPage({ params }: { params: Promise<GroupRoute
     .sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email));
   return <div className="gt gt-people">
       {group.trail.length > 1 && <Crumbs trail={group.trail} here="Members" />}
-      <GroupHead group={group} base={base} here="members" people={roles ? roles.length : null} canAdd={Boolean(roles)} asking={requests?.length ?? 0} tile={tile} />
+      <SuiteHead group={group} base={base} here="members" manager={Boolean(roles)} money={await duesReady(db()).catch(() => false)} tile={tile} note={roles ? `${roles.length} ${roles.length === 1 ? 'person' : 'people'}` : null} asking={requests?.length ?? 0} />
+      {roles && <nav className="gt-bar" aria-label="Members sections"><Link href={base} aria-current="page">Everyone<span>{roles.length}</span></Link>
+        <Link href={`${base}/add`} aria-label={requests?.length ? `Add people, ${requests.length} asking to join` : 'Add people'}>Add people{requests && requests.length > 0 && <span>{requests.length}</span>}</Link></nav>}
       {/* The list is the page. Adding people, the join link and the people asking to join are on Add people. */}
       <div className="lp-mb-grid" data-solo={!roles || undefined} data-wide={Boolean(roles) || undefined}>
         <div>

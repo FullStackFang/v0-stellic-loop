@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { db } from '@/lib/db';
-import { groupHandle, groupPath, type GroupRoute } from '@/lib/emba/group-path';
+import { groupPath, type GroupRoute } from '@/lib/emba/group-path';
 import { Crumbs, Inside } from '@/app/groups/group-nav';
+import { SuiteHead } from '@/app/groups/suite-nav';
 import { addDays, dayNum, dow, dowLong, mon } from '@/lib/days';
 import { DaysRow } from '@/app/groups/days-row';
 import { getPortalPrincipal, openGroup } from '@/lib/emba/portal-session';
 import { duesReady } from '@/lib/dues/dues';
 import { canAccessLoop } from '@/lib/emba/access';
 import { groupPictureMap, groupTile } from '@/lib/emba/group-picture';
-import { GroupTile } from '@/app/groups/group-picture';
 import { listTeamEvents } from '@/lib/emba/team-events';
 import { upcomingEvents, whatsOn } from '@/lib/emba/team-interest';
 import { feedAddress } from '@/lib/emba/team-calendar';
@@ -48,7 +48,9 @@ type Signed = NonNullable<Awaited<ReturnType<typeof getPortalPrincipal>>>;
 const TABS = [['all', 'This week'], ['polls', 'Polls'], ['plans', 'Plans'], ['asks', 'Asks'], ['resources', 'Resources'], ['decisions', 'Decisions'], ['claims', 'Claims'], ['outputs', 'Outputs'], ['brief', 'Brief'], ['mine', 'Your saves']] as const;
 type Tab = typeof TABS[number][0];
 /** The sections with a pill in the bar. */
-const BAR: readonly Tab[] = ['all', 'polls', 'plans', 'asks', 'resources'];
+const BAR: readonly Tab[] = ['all', 'polls', 'plans', 'asks', 'resources', 'decisions', 'claims', 'outputs'];
+/** The pills a phone has no room for: there they are under "More". */
+const WIDE: readonly Tab[] = ['resources', 'decisions', 'claims', 'outputs'];
 /** The sections kept under "More". */
 const MORE: readonly Tab[] = ['brief', 'mine'];
 /** Addresses from before events, ideas and travel were one place. */
@@ -162,12 +164,8 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   /** What a poll wants from the reader: the time picked when it is theirs and ready, their times when they have not given them. */
   const pollWants = (poll: typeof polls[number]) => poll.chosenSlot ? null : poll.isOrganizer && poll.ready ? 'Pick the time' : !poll.mine ? 'Add your times' : null;
   const pollsWaiting = polls.some(pollWants);
-  const pastDue = state.claims.items.filter(item => item.pastDue).length, waiting = state.claims.items.filter(item => item.claimStatus === 'proposed').length;
-  const flagged = state.conflicts.items.length + state.conflicts.more;
-  const latest = state.decisions.items.reduce<RecordView | null>((best, item) => !best || item.createdAt > best.createdAt ? item : best, null);
   const deadline = brief.brief?.deadline ?? null;
   const daysLeft = deadline ? Math.round((Date.parse(deadline) - Date.parse(state.today)) / 86_400_000) : null;
-  const purpose = brief.brief?.body.split('\n').find(line => line.trim());
   // A start or end in the team's timezone, as a datetime-local field reads it.
   const asLocal = (instant: string | null) => instant ? new Date(instant).toLocaleString('sv-SE', { timeZone: state.timezone }).slice(0, 16).replace(' ', 'T') : '';
   const eventFields = (event?: { startsAt: string | null; endsAt: string | null; place: string | null; url: string | null; note: string | null }) => <>
@@ -245,39 +243,23 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
     ...state.outputs.items.map(item => ({ key: `o${item.number}`, kind: 'output', text: item.title, sub: `Output #${item.number} · ${item.host} · ${who(item.by)}`, at: item.createdAt, href: href('outputs', item.number) })),
     ...(asks?.closed.items ?? []).map(ask => ({ key: `a${ask.number}`, kind: 'ask', text: ask.question, sub: `Ask, closed · ${nameOf(ask.by)}`, at: ask.closesAt, href: askPath(ask) })),
   ].sort((a, b) => a.at < b.at ? 1 : -1).slice(0, SETTLED);
-  const fact = (count: number, one: string) => <b>{count} <small>{count === 1 ? one : `${one}s`}</small></b>;
-  const tabLink = ([key, label]: readonly [Tab, string]) => <Link key={key} href={href(key)} scroll={false} aria-current={key === tab ? 'page' : undefined} aria-label={key === 'all' ? label : undefined} className={key === 'resources' ? 'gt-wide' : undefined}>{key === 'all' ? <><i className="gt-lg">{label}</i><i className="gt-sm">Week</i></> : label}{key in counts && counts[key as keyof typeof counts] > 0 && <span className={key === 'polls' && pollsWaiting ? 'hot' : undefined}>{counts[key as keyof typeof counts]}</span>}</Link>;
+  const tabLink = ([key, label]: readonly [Tab, string]) => <Link key={key} href={href(key)} scroll={false} aria-current={key === tab ? 'page' : undefined} aria-label={key === 'all' ? label : undefined} className={WIDE.includes(key) ? 'gt-wide' : undefined}>{key === 'all' ? <><i className="gt-lg">{label}</i><i className="gt-sm">Week</i></> : label}{key in counts && counts[key as keyof typeof counts] > 0 && <span className={key === 'polls' && pollsWaiting ? 'hot' : undefined}>{counts[key as keyof typeof counts]}</span>}</Link>;
   const at = (key: Tab) => key === tab ? 'page' as const : undefined;
 
   return <div className="gt">
     {group.trail.length > 1 && <Crumbs trail={group.trail} />}
 
-    <section className="gt-tk gt-head"><div>
-      <header className="gt-plate">
-        {deadline ? <time className="gt-tile" dateTime={deadline}><small>{mon(deadline)}</small><b>{dayNum(deadline)}</b></time> : <GroupTile {...data.tile} name={group.orgName} />}
-        <div><h1>{group.orgName}</h1>
-          <p className="gt-handle"><span>{groupHandle(group)}</span>{daysLeft !== null && <em>{daysLeft > 0 ? `${plural(daysLeft, 'day')} left` : daysLeft === 0 ? 'Due today' : `${plural(-daysLeft, 'day')} past`}</em>}</p>
-          <p>{purpose ?? 'No brief has been written yet.'}</p></div>
-      </header>
-      <nav className="gt-facts" aria-label="Where the team stands">
-        <Link href={href('decisions')} scroll={false} aria-current={at('decisions')}>{fact(counts.decisions, 'decision')}<span>{latest ? `Latest ${shortDay(latest.createdAt)} · ${latest.topic}` : 'None recorded yet'}</span></Link>
-        <Link href={href('claims')} scroll={false} aria-current={at('claims')}>{fact(counts.claims, 'open claim')}<span>{pastDue > 0 && <span className="lp-warn"><Alert />{pastDue} past due</span>}{pastDue > 0 && waiting > 0 && ' · '}{waiting > 0 && `${waiting} waiting on owner`}{pastDue + waiting === 0 && (counts.claims ? 'None past due' : 'Nothing taken on yet')}</span></Link>
-        <Link href={href('outputs')} scroll={false} aria-current={at('outputs')}>{fact(counts.outputs, 'output')}<span>{flagged > 0 ? <><span className="lp-warn"><Alert />{flagged} flagged</span> against a decision</> : counts.outputs ? 'No conflicts flagged' : 'Nothing filed yet'}</span></Link>
-      </nav>
-    </div></section>
+    <SuiteHead group={group} base={base} here="team" manager={manager} money={money && canPost} tile={data.tile}
+      note={daysLeft === null ? null : daysLeft > 0 ? `${plural(daysLeft, 'day')} left` : daysLeft === 0 ? 'Due today' : `${plural(-daysLeft, 'day')} past`} />
 
     <Inside group={group} pictures={data.inside} />
 
-    <nav className="gt-bar" aria-label="Team sections">{TABS.filter(([key]) => BAR.includes(key)).map(tabLink)}<Link className="gt-wide" href={base}>Members</Link>
+    <nav className="gt-bar" aria-label="Team sections">{TABS.filter(([key]) => BAR.includes(key)).map(tabLink)}
       <span className="gt-sp" />
       {canPost && <Link className="go" href={findTime}>Find a time</Link>}
       <details className="gt-more" data-on={MORE.includes(tab) || undefined}><summary>{MORE.includes(tab) ? TABS.find(([key]) => key === tab)![1] : 'More'}<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" /></svg></summary>
-        <div><Link className="gt-narrow" href={href('resources')} scroll={false} aria-current={at('resources')}>Resources</Link><Link className="gt-narrow" href={base}>Members</Link>{TABS.filter(([key]) => MORE.includes(key)).map(tabLink)}
-          {manager && <Link href={`${href('brief')}#post`}>Post an announcement</Link>}
-          {manager && <Link href={`${base}/home`} title="What needs you, how the group is doing, and what members want.">Home</Link>}
-          {money && canPost && <Link href={`${base}/money`}>{manager ? "Money" : "Dues"}</Link>}
-          {manager && <Link href={`${base}/tools`} title="What Loopd works with: Discord, Google Sheets, WhatsApp and more.">Tools</Link>}
-          <Link href="/groups/connections" title="Connect Claude or another assistant once, and it reads this record before it drafts anything for the team.">Connect an assistant</Link></div></details></nav>
+        <div><Link className="gt-narrow" href={href('resources')} scroll={false} aria-current={at('resources')}>Resources</Link>{TABS.filter(([key]) => WIDE.includes(key) && key !== 'resources').map(([key, label]) => <Link className="gt-narrow" key={key} href={href(key)} scroll={false} aria-current={at(key)}>{label}</Link>)}{TABS.filter(([key]) => MORE.includes(key)).map(tabLink)}
+</div></details></nav>
 
     {brief.announcements.length > 0 && <div className="gt-strip">
       <div className="gt-pins">{brief.announcements.map(item => <section key={item.number} className="gt-pin"><h2>Announcement</h2><p className="lp-stmt">{item.text}</p><Person person={item.by} clientId={item.assistant} /><span className="gt-date">#{item.number} · {shortDay(item.createdAt)}</span>{manager && <Act record={item} action="withdraw" label="Withdraw" />}</section>)}</div>

@@ -76,8 +76,8 @@ it('shows a member the team as their assistant would see it, with only the contr
   expect(screen.getByRole('heading', { name: 'Study team' })).toBeInTheDocument();
   expect(screen.getByText(/Deck due Friday\./)).toBeInTheDocument();
   expect(screen.getByText(/Google Slides\./)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: /2 open claims/ })).toHaveAttribute('href', '/groups/study-team/team?tab=claims');
-  expect(screen.getByRole('link', { name: /1 output.*1 flagged/ })).toHaveAttribute('href', '/groups/study-team/team?tab=outputs');
+  expect(screen.getByRole('link', { name: /^Claims ?2$/ })).toHaveAttribute('href', '/groups/study-team/team?tab=claims');
+  expect(screen.getByRole('link', { name: /^Outputs ?1$/ })).toHaveAttribute('href', '/groups/study-team/team?tab=outputs');
   ben.unmount();
   ben = await view(f.ben, 'decisions');
   // The decision an output conflicts with links to that output.
