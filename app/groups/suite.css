@@ -7,6 +7,21 @@
 .gt-suite .gt-facts a[aria-current] { color: var(--ink); } .gt-suite .gt-facts a[aria-current] span { color: var(--ink-2); }
 @media (max-width: 900px) { .gt-suite .gt-facts { grid-template-columns: none; padding: 6px; } .gt-suite .gt-facts a { margin: 3px 2px; padding: 0 4px; height: 40px; justify-items: center; } .gt-suite .gt-facts b { font-size: 13.5px; letter-spacing: -0.02em; } .gt-suite .gt-facts a > span { display: none; } }
 
+/* On a phone the sections are a bar along the bottom of the screen, each a small picture over its name; the head is
+   the group's name alone. The ticket's cast shadow is a filter, which would pin the bar to the ticket, so here it is a
+   plain shadow. People asking to join are a dot, never a number that could read as the member count. */
+.gs-ico { display: none; }
+@media (max-width: 640px) {
+  .gt-tk.gt-suite { filter: none; border-radius: var(--r); box-shadow: 0 4px 0 var(--ink); } .gt-tk.gt-suite > div { overflow: visible; -webkit-mask: none; mask: none; }
+  .gt-suite .gt-facts { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; box-sizing: content-box; height: 50px; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); border-top: 1.5px solid var(--ink); background: var(--paper); }
+  .gt-suite .gt-facts a { position: relative; gap: 2px; height: auto; margin: 0; padding: 0; border-radius: 14px; box-shadow: none; color: var(--ink-2); }
+  .gt-suite .gt-facts a[aria-current] { color: var(--ink); background: var(--stub); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .gt-suite .gt-facts b { font-size: 11px; font-weight: 720; letter-spacing: 0; }
+  .gs-ico { display: block; width: 22px; height: 22px; }
+  .gt-suite .gt-facts a[data-dot]::after { content: ''; position: absolute; top: 3px; left: calc(50% + 7px); width: 9px; height: 9px; border-radius: 50%; background: var(--action); box-shadow: 0 0 0 1.5px var(--paper); }
+  body:has(.gt-suite) { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+}
+
 /* Panels sit side by side and keep their own height. */
 .gs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 22px 18px; align-items: start; }
 .gs-grid[data-cols="3"] { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }

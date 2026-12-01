@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { groupHandle } from '@/lib/emba/group-path';
 import type { TileProps } from '@/lib/emba/group-picture';
 import { GroupTile } from './group-picture';
@@ -7,11 +8,24 @@ import './suite.css';
 type Placed = { namespace: string; slug: string; orgName: string };
 export type SuitePage = 'team' | 'members' | 'home' | 'money' | 'tools';
 
+// The small picture each section wears in the phone's bottom bar. Hidden on a wider screen.
+const ICONS: Record<SuitePage, ReactNode> = {
+  team: <><rect x="3" y="5" width="16" height="14" rx="3" /><path d="M3 9.5h16M7.5 3v4M14.5 3v4" /></>,
+  members: <><circle cx="8" cy="8" r="3.2" /><circle cx="15.5" cy="9" r="2.4" /><path d="M2.5 18c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6M15 13.6c2.2 0 3.9 1.3 4.5 3.7" /></>,
+  home: <><path d="M3.5 10 11 3.5l7.5 6.5V18a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z" /><path d="M8.5 19v-5.5h5V19" /></>,
+  money: <><circle cx="11" cy="11" r="8" /><path d="M13.8 8.4c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2s1 1.7 2.8 2.1 2.8.9 2.8 2.1-1.2 2-2.8 2c-1.3 0-2.4-.5-2.9-1.5M11 5.3v11.4" /></>,
+  tools: <><rect x="3.5" y="3.5" width="6" height="6" rx="1.5" /><rect x="12.5" y="3.5" width="6" height="6" rx="1.5" /><rect x="3.5" y="12.5" width="6" height="6" rx="1.5" /><rect x="12.5" y="12.5" width="6" height="6" rx="1.5" /></>,
+};
+const Ico = ({ of }: { of: SuitePage }) => <svg className="gs-ico" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[of]}</svg>;
+
 /**
  * The one head of every page of a group (public/demo/mockups-group-head.html): its name, then the same sections in
- * the same order wherever you are. Team, Members and Money are for everyone in the group; Home and Tools are for its
- * owners and organizers, who also see how many people are asking to join on Members. What belongs to one section
- * (Team's tabs, Add people under Members) sits under the head, on that section's page.
+ * the same order wherever you are. On a phone the sections are a bar along the bottom of the screen. Team, Members
+ * and Money are for everyone in the group; Home and Tools are for its owners and organizers. What belongs to one
+ * section (Team's tabs, Add people under Members) sits under the head, on that section's page.
+ *
+ * People asking to join are said in words under Members ("3 asking to join"), never as a bare number beside the
+ * word, which would read as how many members there are. On a phone, where the words do not fit, it is a dot.
  */
 export function SuiteHead({ group, base, here, manager, money, tile, note, asking = 0 }: { group: Placed; base: string; here: SuitePage; manager: boolean; /** Dues are set up on this server: without them there is no Money page to link. */ money: boolean; tile: TileProps;
   /** A few words beside the handle: how many people, or the days left. */ note?: string | null; /** How many people are asking to join, for someone who can let them in. */ asking?: number }) {
@@ -20,11 +34,11 @@ export function SuiteHead({ group, base, here, manager, money, tile, note, askin
     <header className="gt-plate"><GroupTile {...tile} name={group.orgName} />
       <div><h1>{group.orgName}</h1><p className="gt-handle"><span>{groupHandle(group)}</span>{note && <em>{note}</em>}</p></div></header>
     <nav className="gt-facts" aria-label="Group sections">
-      <Link href={`${base}/team`} aria-label="Team" aria-current={on('team')}><b>Team</b><span>Coming up</span></Link>
-      <Link href={base} aria-label={asking > 0 ? `Members, ${asking} asking to join` : 'Members'} aria-current={on('members')}><b>Members{asking > 0 && <small>{asking}</small>}</b><span>{asking > 0 ? `${asking} asking to join` : 'Who is in'}</span></Link>
-      {manager && <Link href={`${base}/home`} aria-label="Home" aria-current={on('home')}><b>Home</b><span>Needs you</span></Link>}
-      {money && <Link href={`${base}/money`} aria-label={manager ? 'Money' : 'Dues'} aria-current={on('money')}><b>{manager ? 'Money' : 'Dues'}</b><span>{manager ? 'Dues' : 'What you owe'}</span></Link>}
-      {manager && <Link href={`${base}/tools`} aria-label="Tools" aria-current={on('tools')}><b>Tools</b><span>Works with</span></Link>}
+      <Link href={`${base}/team`} aria-label="Team" aria-current={on('team')}><Ico of="team" /><b>Team</b><span>Coming up</span></Link>
+      <Link href={base} aria-label={asking > 0 ? `Members, ${asking} asking to join` : 'Members'} aria-current={on('members')} data-dot={asking > 0 || undefined}><Ico of="members" /><b>Members</b><span>{asking > 0 ? `${asking} asking to join` : 'Who is in'}</span></Link>
+      {manager && <Link href={`${base}/home`} aria-label="Home" aria-current={on('home')}><Ico of="home" /><b>Home</b><span>Needs you</span></Link>}
+      {money && <Link href={`${base}/money`} aria-label={manager ? 'Money' : 'Dues'} aria-current={on('money')}><Ico of="money" /><b>{manager ? 'Money' : 'Dues'}</b><span>{manager ? 'Dues' : 'What you owe'}</span></Link>}
+      {manager && <Link href={`${base}/tools`} aria-label="Tools" aria-current={on('tools')}><Ico of="tools" /><b>Tools</b><span>Works with</span></Link>}
     </nav>
   </div></section>;
 }
