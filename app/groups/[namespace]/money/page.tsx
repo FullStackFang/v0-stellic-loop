@@ -10,7 +10,8 @@ import { CUSTOM, animal, animalOf, customFace } from '@/lib/campus/animals';
 import { customFaces } from '@/lib/campus/custom-face';
 import { pickedFaces } from '@/lib/campus/people';
 import { dollars, duesFor, duesList, duesReady, type DuesView } from '@/lib/dues/dues';
-import { endDuesRound, markDuesPaid, saveDues, sentOnVenmo, undoDuesPaid } from '../../dues-actions';
+import { remindReady } from '@/lib/dues/remind';
+import { endDuesRound, markDuesPaid, remindDues, saveDues, sentOnVenmo, undoDuesPaid } from '../../dues-actions';
 import { DuesCard, PaidList, SetDues, type DuesShown, type Paying } from '../money-panel';
 
 export const dynamic = 'force-dynamic';
@@ -33,12 +34,12 @@ export default async function MoneyPage({ params }: { params: Promise<GroupRoute
     const ids = list?.people.map(person => person.personId) ?? [];
     const picks = await pickedFaces(db(), ids).catch(() => new Map<string, number>());
     const made = await customFaces(db(), [...picks].filter(([, pick]) => pick === CUSTOM).map(([id]) => id)).catch(() => new Map<string, { token: string | null }>());
-    return { ready: true as const, mine, list, tile, picks, made };
+    return { ready: true as const, mine, list, tile, picks, made, canRemind: await remindReady(db()).catch(() => false) };
   }).catch(() => null);
   if (!opened) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, data } = opened;
   if (!data.ready) return <section className="lt-editor"><h1>Money</h1><p>Dues are not set up yet.</p><Link href={`${base}/team`}>Back to the group</Link></section>;
-  const { mine, list, tile, picks, made } = data;
+  const { mine, list, tile, picks, made, canRemind } = data;
   if (!mine) return <section className="lt-editor"><h1>Money</h1><p role="alert">Dues are for the members of this group.</p><Link href={`${base}/team`}>Back to the group</Link></section>;
   const faceOf = (id: string) => { const pick = picks.get(id), own = made.get(id)?.token; return pick === CUSTOM && own ? customFace(own) : animal(pick === undefined || pick < 0 ? animalOf(id) : pick); };
   const people: Paying[] = (list?.people ?? []).map(person => ({ personId: person.personId, name: person.name, face: faceOf(person.personId), state: person.state, way: person.way, isYou: person.personId === principal.personId }));
@@ -48,7 +49,7 @@ export default async function MoneyPage({ params }: { params: Promise<GroupRoute
     <div className="gs-grid">
       <DuesCard scope={scope} group={group.orgName} dues={mine.dues && shown(mine.dues)} mine={mine.mine} venmoLink={mine.venmoLink} actions={{ sent: sentOnVenmo }} />
       {list && <SetDues key={list.dues?.round ?? 'none'} scope={scope} dues={list.dues && shown(list.dues)} venmoHandle={list.dues?.venmoHandle ?? null} locked={people.some(person => person.state !== 'none')} actions={{ save: saveDues, end: endDuesRound }} />}
-      {list?.dues && <PaidList scope={scope} round={list.dues.round} people={people} paid={list.paid} total={dollars(list.totalCents)} reminder={`${group.orgName} dues for ${list.dues.round} are ${dollars(list.dues.cents)}. Pay here: ${appUrl(`${base}/money`)}`} actions={{ mark: markDuesPaid, undo: undoDuesPaid }} />}
+      {list?.dues && <PaidList scope={scope} round={list.dues.round} people={people} paid={list.paid} total={dollars(list.totalCents)} reminder={`${group.orgName} dues for ${list.dues.round} are ${dollars(list.dues.cents)}. Pay here: ${appUrl(`${base}/money`)}`} actions={{ mark: markDuesPaid, undo: undoDuesPaid, ...(canRemind ? { remind: remindDues } : {}) }} />}
     </div>
   </div>;
 }

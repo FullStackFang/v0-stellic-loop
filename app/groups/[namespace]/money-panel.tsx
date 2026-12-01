@@ -73,7 +73,7 @@ export function SetDues({ scope, dues, venmoHandle, locked, actions }: { scope: 
 }
 
 /** Who has paid, for owners and organizers: confirm what a member says they sent, mark Zelle or cash, or take either back. */
-export function PaidList({ scope, round, people, paid, total, reminder, actions }: { scope: Scope; round: string; people: Paying[]; paid: number; total: string; /** The words to paste in the group's chat: the amount and the link to pay. */ reminder: string; actions: { mark: PortalAction; undo: PortalAction } }) {
+export function PaidList({ scope, round, people, paid, total, reminder, actions }: { scope: Scope; round: string; people: Paying[]; paid: number; total: string; /** The words to paste in the group's chat: the amount and the link to pay. */ reminder: string; actions: { mark: PortalAction; undo: PortalAction; /** Present when Loopd can send the reminder itself. */ remind?: PortalAction } }) {
   const { result, pending, run } = useRun();
   const said = (person: Paying) => person.state === 'paid' ? `Paid, ${WAY[person.way ?? 'manual']}` : person.state === 'said' ? 'Says sent on Venmo' : 'Not yet';
   const who = (person: Paying) => person.isYou ? 'You' : person.name;
@@ -88,7 +88,8 @@ export function PaidList({ scope, round, people, paid, total, reminder, actions 
       {person.state !== 'none' && person.way !== 'pay' && <button type="button" className="lp-mb-quiet" disabled={pending} onClick={() => run(actions.undo, { ...scope, personId: person.personId }, `${who(person)} is back to not paid.`)}>{person.state === 'said' ? 'Did not arrive' : 'Undo'}</button>}
       {person.state === 'paid' && person.way === 'pay' && <b className="gs-pill">Paid</b>}
     </div>)}</div>
-    {paid < people.length && <div className="gs-row"><span>{copied ? 'Copied. Paste it in the group chat.' : 'A reminder to paste in the group chat.'}</span><button type="button" className="lp-mb-quiet" onClick={copy}>{copied ? 'Copy again' : 'Copy a reminder'}</button></div>}
+    {paid < people.length && <div className="gs-row"><span>{copied ? 'Copied. Paste it in the group chat.' : actions.remind ? 'Remind sends each unpaid member one message.' : 'A reminder to paste in the group chat.'}</span><button type="button" className="lp-mb-quiet" onClick={copy}>{copied ? 'Copy again' : 'Copy a reminder'}</button>
+      {actions.remind && <button type="button" className="lp-mb-go" disabled={pending} onClick={() => run(actions.remind!, scope)}>Remind</button>}</div>}
     <Said result={result} />
   </section>;
 }

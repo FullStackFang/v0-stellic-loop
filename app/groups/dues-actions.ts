@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { CampusError } from '@/lib/campus/errors';
 import { endRound, markPaid, saidSent, setDues, undoPaid } from '@/lib/dues/dues';
+import { remindUnpaid } from '@/lib/dues/remind';
 import { getPortalPrincipal } from '@/lib/emba/portal-session';
 import type { PortalResult } from '@/components/emba/portal-types';
 
@@ -38,4 +39,9 @@ export async function markDuesPaid(_previous: PortalResult, data: FormData): Pro
 }
 export async function undoDuesPaid(_previous: PortalResult, data: FormData): Promise<PortalResult> {
   return mutate(principal => undoPaid(db(), principal, { ...scope(data), personId: value(data, 'personId') }));
+}
+export async function remindDues(_previous: PortalResult, data: FormData): Promise<PortalResult> {
+  let reminded = 0;
+  const result = await mutate(async principal => { reminded = (await remindUnpaid(db(), principal, scope(data))).reminded; });
+  return result.status === 'success' ? { ...result, message: `Loopd is reminding ${reminded} ${reminded === 1 ? 'member' : 'members'}.` } : result;
 }

@@ -36,7 +36,12 @@ export const SENDING={
 /** The one switch. Off until the operator sets it: nothing is queued and nothing is sent. */
 export const sendingOn=(env:Record<string,string|undefined>=process.env)=>env.LOOP_REACH_SENDING==='on';
 
-type Kind='ask_new'|'ask_reminder'|'ask_result'|'announcement'|'invite'|'invite_cancel';
+type Kind='ask_new'|'ask_reminder'|'ask_result'|'announcement'|'invite'|'invite_cancel'|'dues_reminder';
+/**
+ * A seventh kind, a reminder about a round of dues (openspec group-dues, design D5; queued by lib/dues/remind.ts), needs
+ * a column the founder adds by hand (migration 20261201120000). Until it is there, every other kind is sent as before.
+ */
+export const duesReach=async(q:Q):Promise<boolean>=>(await q.query<{ok:boolean}>("select to_regclass('group_dues_payment') is not null and exists(select 1 from information_schema.columns where table_schema=current_schema() and table_name='emba_reach_message' and column_name='dues_id') as ok")).rows[0]?.ok===true;
 const calendarKind=(kind:Kind)=>kind==='invite'||kind==='invite_cancel';
 const ROLES_ALL="'owner','organizer','member','follower'";
 
@@ -102,12 +107,15 @@ export type Outgoing={id:string;kind:Kind;group:string;
  todo?:boolean;
  /** A calendar invite or its cancellation: when and where, and whether this member already holds the entry. `text` is the event's name. */
  event?:{when:string;place:string|null;update:boolean}};
+/** Dollars as a member reads them: $10, or $12.50. */
+const dollars=(cents:number)=>cents%100===0?`$${cents/100}`:`$${(cents/100).toFixed(2)}`;
 export type Email={subject:string;text:string;html:string};
 const escape=(value:string)=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
 /** The email for a message: a plain-text part and the same words as HTML, one link to act and one to stop. */
 export function renderEmail(m:Outgoing):Email {
  const who=m.from??'A member',closes=m.closes?`${m.closes} (${m.timezone})`:'';
  const [subject,lead,action]=m.kind==='invite'?[`${m.group}: ${m.text}`,m.event?.update?`${m.group}: the time or place of this has changed.`:`${m.group}: you are in on this. The calendar entry is attached.`,'Open in Loopd']
+  :m.kind==='dues_reminder'?[`Dues · ${m.group}: ${m.text}`,`${m.group} has not marked your dues as paid yet:`,'Pay or see how']
   :m.kind==='invite_cancel'?[`Off your calendar · ${m.group}: ${m.text}`,`${m.group}: this is off your calendar.`,'Open in Loopd']
   :m.todo&&m.kind==='ask_new'?[`To do · ${m.group}: ${m.text}`,`${who} asked ${m.group} to do this:`,'Mark it done']
   :m.todo&&m.kind==='ask_reminder'?[`Reminder · ${m.group}: ${m.text}`,`${who} asked ${m.group} to do this, and you have not done it yet:`,'Mark it done']
@@ -151,15 +159,19 @@ type Row={id:string;kind:Kind;personId:string;attempts:number;way:Way;group:stri
  /** A later version for this member and event exists: this one is out of date. */
  newer:boolean;
  /** An invite for this event was sent to this member before this row. */
- invited:boolean};
+ invited:boolean;
+ /** A dues reminder: the round as it stands now, and whether this member has paid or said they sent it. Null for every other kind. */
+ duesRound:string|null;duesCents:number|null;duesLive:boolean|null;duesSettled:boolean|null};
 const today="date_trunc('day',clock_timestamp() at time zone coalesce(s.timezone,'UTC')) at time zone coalesce(s.timezone,'UTC')";
 /** A row no run is sending right now. A claim lapses, so a run that died mid-send does not hold its row for ever. */
 const free=(g='g')=>`(${g}.state='queued' and (${g}.claimed_at is null or ${g}.claimed_at<=clock_timestamp()-interval '${SENDING.claimMinutes} minutes'))`;
 /** Counts against the day's limits: sent today, or being sent at this moment by another run. */
 const counted=`((x.state='sent' and x.sent_at>=${today}) or (x.state='queued' and x.claimed_at>clock_timestamp()-interval '${SENDING.claimMinutes} minutes'))`;
 const quiet=(()=>{const hour="extract(hour from clock_timestamp() at time zone coalesce(s.timezone,'UTC'))::int";return `(${hour}>=${SENDING.quietFrom} or ${hour}<${SENDING.quietTo})`;})();
+const DUES_COLUMNS='u.round as "duesRound",u.amount_cents as "duesCents",u.ended_at is null as "duesLive",exists(select 1 from group_dues_payment y where y.dues_id=g.dues_id and y.person_id=g.person_id) as "duesSettled",';
+const NO_DUES_COLUMNS='null::text as "duesRound",null::int as "duesCents",null::boolean as "duesLive",null::boolean as "duesSettled",';
 // Built when first used, not when this file loads: the team modules import one another.
-const rowSql=()=>`select g.id,g.kind,g.person_id as "personId",g.attempts,${waySql('g.org_id','g.loop_id','g.person_id')} as way,coalesce(l.name,o.name) as "group",coalesce(s.timezone,'UTC') as timezone,
+const rowSql=(dues:boolean)=>`select ${dues?DUES_COLUMNS:NO_DUES_COLUMNS}g.id,g.kind,g.person_id as "personId",g.attempts,${waySql('g.org_id','g.loop_id','g.person_id')} as way,coalesce(l.name,o.name) as "group",coalesce(s.timezone,'UTC') as timezone,
   extract(hour from clock_timestamp() at time zone coalesce(s.timezone,'UTC'))::int as hour,
   ${belongsTo('g.person_id','g.org_id','g.loop_id')} as belongs,(${posts('g.person_id','g.org_id','g.loop_id')} and (k.only_in is not true or exists(select 1 from emba_event_interest i where i.event_id=k.event_id and i.person_id=g.person_id))) as "canAnswer",
   (k.closed_at is null and k.closes_at>clock_timestamp()) as "askOpen",exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=g.person_id) as answered,
@@ -177,7 +189,7 @@ const rowSql=()=>`select g.id,g.kind,g.person_id as "personId",g.attempts,${wayS
   (select count(*)::int from emba_reach_message x where x.person_id=g.person_id and ${counted}) as "sentAll"
  from emba_reach_message g join emba_loop l on l.org_id=g.org_id and l.id=g.loop_id join emba_organization o on o.id=g.org_id
   left join emba_group_address d on d.org_id=g.org_id and d.loop_id=g.loop_id and d.retired_at is null
-  left join emba_team_state s on s.org_id=g.org_id and s.loop_id=g.loop_id left join emba_ask k on k.id=g.ask_id left join emba_team_record r on r.id=g.record_id left join emba_team_event e on e.id=g.event_id
+  left join emba_team_state s on s.org_id=g.org_id and s.loop_id=g.loop_id left join emba_ask k on k.id=g.ask_id left join emba_team_record r on r.id=g.record_id left join emba_team_event e on e.id=g.event_id${dues?' left join group_dues u on u.id=g.dues_id':''}
  where g.id=$1 and ${free()} for update of g skip locked`;
 
 /** Why a queued row is not sent now, or null when it should be. `wait` leaves it queued for a later run. */
@@ -188,6 +200,8 @@ function verdict(row:Row):'skipped'|'held'|'wait'|null {
  if(row.kind==='invite'){if(row.newer||!row.isIn||!row.canAnswer||!row.eventLive)return 'skipped';}
  else if(row.kind==='invite_cancel'){if(row.newer||!row.invited||row.eventOver)return 'skipped';}
  else if(row.kind==='announcement'){if(!row.recordLive)return 'skipped';}
+ // A dues reminder goes to a member who still owes a round that is still open.
+ else if(row.kind==='dues_reminder'){if(!row.canAnswer||!row.duesLive||row.duesSettled)return 'skipped';}
  else if(!row.canAnswer)return 'skipped';
  else if(row.kind!=='ask_result'&&(!row.askOpen||row.answered))return 'skipped';
  // The ask was opened again before its result went out: the result follows when it closes again.
@@ -201,6 +215,8 @@ const outgoing=(row:Row):Outgoing=>{
  const team=`${groupPath(row.namespace!,row.slug)}/team`;
  if(calendarKind(row.kind))return {id:row.id,kind:row.kind,group:row.group,from:null,text:row.eventName??'',closes:null,timezone:row.timezone,
   link:appUrl(row.kind==='invite'?`/e/${row.eventToken}`:team),stopLink:appUrl(`/groups/reach/stop/${row.stopToken}`),event:{when:row.eventStarts??'No date',place:row.eventPlace,update:row.kind==='invite'&&row.invited}};
+ if(row.kind==='dues_reminder')return {id:row.id,kind:row.kind,group:row.group,from:null,text:`${dollars(row.duesCents??0)} for ${row.duesRound??''}`,closes:null,timezone:row.timezone,
+  link:appUrl(`${groupPath(row.namespace!,row.slug)}/money`),stopLink:appUrl(`/groups/reach/stop/${row.stopToken}`)};
  return {id:row.id,kind:row.kind,group:row.group,from:row.kind==='announcement'?row.author:row.asker,text:(row.kind==='announcement'?row.body:row.question)??'',closes:row.kind==='announcement'?null:row.closes,timezone:row.timezone,...(row.askKind==='done'?{todo:true}:{}),
   link:appUrl(row.kind==='announcement'?team:row.kind==='ask_result'?`/a/${row.shareToken}`:`/groups/reach/answer/${row.answerToken}`),stopLink:appUrl(`/groups/reach/stop/${row.stopToken}`)};
 };
@@ -220,6 +236,7 @@ export async function drainReach(db:Db,carrier:Carrier):Promise<DrainResult> {
  if(!result.on)return result;
  const stopAt=Date.now()+SENDING.budgetMs;
  await queueDue(db);
+ const dues=await duesReach(db);
  // Rows of a team that is in its quiet hours are counted and left, so they do not stand in front of other teams' rows.
  const from='from emba_reach_message g left join emba_team_state s on s.org_id=g.org_id and s.loop_id=g.loop_id';
  const {rows:[held]}=await db.query<{n:number}>(`select count(*)::int as n ${from} where ${free()} and ${quiet}`);
@@ -230,7 +247,7 @@ export async function drainReach(db:Db,carrier:Carrier):Promise<DrainResult> {
  const claim=(id:string)=>db.tx(async(q):Promise<Outcome|Row|null>=>{
   // One member's rows are decided one at a time, so two runs cannot both count the day's messages before either sends.
   await q.query('select 1 from person where id=(select person_id from emba_reach_message where id=$1) for update',[id]);
-  const {rows:[row]}=await q.query<Row>(rowSql(),[id]);
+  const {rows:[row]}=await q.query<Row>(rowSql(dues),[id]);
   if(!row)return null;
   const set=async(state:Outcome)=>{await q.query('update emba_reach_message set state=$2,claimed_at=null where id=$1',[id,state]);return state;};
   const why=verdict(row);

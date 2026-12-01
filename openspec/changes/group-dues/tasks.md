@@ -15,7 +15,7 @@
 
 - [x] 3.1 Read `lib/emba/reach-send.ts` to see how a new kind is added (queue, template, email words).
 - [x] 3.2 For now: a "Copy a reminder" pill on the paid list (the amount and the link to pay), to paste in the group chat. Tested on the page.
-- [ ] 3.3 Reminders Loopd sends itself: a `dues_reminder` kind in the reach outbox (a column and a constraint change on `emba_reach_message`, guarded so the scheduled run works before the migration), unpaid only, the member's way respected, once in three days (`group_dues_reminder` is already there for that).
+- [x] 3.3 Reminders Loopd sends itself: a Remind pill on the paid list queues a `dues_reminder` in the reach outbox for each member who has not paid or said they sent it (`lib/dues/remind.ts`, migration 20261201120000). The member's way, quiet hours, limits and stop link hold; still owed is read again at sending; once in three days. Offered only when sending is on and the migration is run.
 
 ## 4. The Money page
 

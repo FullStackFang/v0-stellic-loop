@@ -17,7 +17,7 @@ const looking = vi.hoisted(() => ({ who: null as unknown }));
 vi.mock('./dues-actions', async original => {
   const real = await original<typeof import('./dues-actions')>(), { withPortalTestSession: as } = await import('@/lib/emba/portal-session');
   const wrap = <A extends unknown[], R>(run: (...args: A) => R) => (...args: A) => as(looking.who as Principal, () => run(...args));
-  return { saveDues: wrap(real.saveDues), endDuesRound: wrap(real.endDuesRound), sentOnVenmo: wrap(real.sentOnVenmo), markDuesPaid: wrap(real.markDuesPaid), undoDuesPaid: wrap(real.undoDuesPaid) };
+  return { saveDues: wrap(real.saveDues), endDuesRound: wrap(real.endDuesRound), sentOnVenmo: wrap(real.sentOnVenmo), markDuesPaid: wrap(real.markDuesPaid), undoDuesPaid: wrap(real.undoDuesPaid), remindDues: wrap(real.remindDues) };
 });
 
 // PREVIEW_DIR=… writes each state as a static page for screenshots, with the app's own style sheets and the pictures of a running dev server.
@@ -99,6 +99,19 @@ it('an organizer sets dues, sees who has paid, and confirms', async () => {
   first.unmount();
   await money(maya);
   expect(screen.getByText('3 of 4 · $30')).toBeTruthy();
+});
+
+it('offers Remind only when Loopd is sending, and says how many it reminds', async () => {
+  const { maya, scope } = await crew();
+  await setDues(t.db, maya, { ...scope, ...SPRING });
+  const first = await money(maya);
+  expect(screen.queryByRole('button', { name: 'Remind' })).toBeNull();
+  first.unmount(); cleanup();
+  vi.stubEnv('LOOP_REACH_SENDING', 'on');
+  await money(maya);
+  fireEvent.click(screen.getByRole('button', { name: 'Remind' }));
+  await waitFor(() => expect(screen.getByText('Loopd is reminding 3 members.')).toBeTruthy());
+  preview('money-remind');
 });
 
 it('with no dues, a member is told so and an organizer is offered to set them', async () => {
