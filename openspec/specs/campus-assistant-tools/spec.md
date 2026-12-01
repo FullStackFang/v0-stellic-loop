@@ -4,11 +4,11 @@
 Five assistant tools for going out, at their own address beside the team tools. An assistant may look and may mark interest on its own; joining a group and closing the loop need the person's own press, and nothing an assistant reads holds the code that press sends. Other people are named only when the person knows them.
 ## Requirements
 ### Requirement: Five tools for going out
-The system SHALL offer an assistant connection for the campus side with exactly five tools: `find`, `whos_in`, `interested`, `join` and `close_loop`. It SHALL be separate from the team connection, which SHALL keep its tools unchanged.
+The system SHALL offer an assistant connection for the campus side with exactly six tools: `find`, `whos_in`, `interested`, `join`, `close_loop` and `find_groups`. It SHALL be separate from the team connection, which SHALL keep its tools unchanged.
 
 #### Scenario: Listing the tools
 - **WHEN** an assistant connects to the campus address and lists tools
-- **THEN** it receives those five and no others
+- **THEN** it receives those six and no others
 
 #### Scenario: The team connection
 - **WHEN** an assistant lists the team connection's tools after this change
