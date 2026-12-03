@@ -58,8 +58,8 @@ export default async function HomePage({ params }: { params: Promise<GroupRoute>
     const picks = await pickedFaces(db(), ids).catch(() => new Map<string, number>());
     const made = await customFaces(db(), [...picks].filter(([, pick]) => pick === CUSTOM).map(([id]) => id)).catch(() => new Map<string, { token: string | null }>());
     const pro = await proFor(db(), principal, scope).catch(() => null);
-    // A Pro group with no note yet this week, and the operator's switch on: the model writes it once the page is sent, for the next visit.
-    if (pro?.pro && !pro.note && noteModelOn()) after(() => writeWeekNote(db(), principal, scope, { numbers, needs, wants }, gatewayNote).catch(() => false));
+    // No note yet this week, and the operator's switch on: the model writes it once the page is sent, for the next visit.
+    if (pro && !pro.note && noteModelOn()) after(() => writeWeekNote(db(), principal, scope, { numbers, needs, wants }, gatewayNote).catch(() => false));
     return { numbers, needs, wants, steps, tile, money, picks, made, pro };
   }).catch(() => null);
   if (!opened) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;

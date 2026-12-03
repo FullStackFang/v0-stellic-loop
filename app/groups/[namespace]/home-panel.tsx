@@ -48,8 +48,8 @@ export function ProLine({ scope, pro, asked, written, action }: { scope: { orgId
   const listed = asked || result.status === 'success';
   return <div className="gh-pro">
     <span role={result.status === 'error' ? 'alert' : 'status'}>{result.status !== 'idle' ? result.message
-      : pro ? (written ? 'Written for you this Monday, from your group\u2019s numbers.' : 'Written from your group\u2019s numbers. Pro writes it for you each Monday.')
-      : listed ? 'You\u2019re on the list. We\u2019ll tell you when Pro opens.' : 'Written from your group\u2019s numbers. Pro writes it for you each Monday.'}</span>
+      : pro ? (written ? 'Written for you this week, from your group\u2019s numbers.' : 'Written from your group\u2019s numbers.')
+      : listed ? 'You\u2019re on the list. We\u2019ll tell you when Pro opens.' : 'Pro is $29 a month, with no Loopd fee on card dues.'}</span>
     {pro ? <b className="gs-pill" data-is="pro">Pro</b> : listed ? <b className="gs-pill">On the list</b>
       : <button type="button" className="lp-mb-go" disabled={pending} onClick={() => run(action, scope)}>Get Pro</button>}
   </div>;

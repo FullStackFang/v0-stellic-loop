@@ -8,8 +8,9 @@ import type { HomeNumbers, Need, Want } from './home';
 
 // Organizer Pro (openspec organizer-home, design D6, D7). Pro is shown on every group's Home and asked for with one
 // press: no payment is taken yet, the press puts the person on the list. A group is on Pro when the founder marks it
-// so by hand. For such a group, once the operator has set LOOP_HOME_NOTE_MODEL=on, the week's note is written by a
-// model from the numbers on the page alone. No member's name, email or id is given to the model.
+// so by hand. The week's note is not part of Pro: once the operator has set LOOP_HOME_NOTE_MODEL=on it is written
+// for every group, once a week, by a model from the numbers on the page alone. No member's name, email or id is
+// given to the model.
 
 type Scope = { orgId: string; loopId: string };
 const scopeSchema = z.strictObject({ orgId: z.uuid(), loopId: z.uuid() });
@@ -40,7 +41,7 @@ export async function proFor(db: Db, principal: Principal, input: unknown, now =
     const { rows: [row] } = await q.query<{ pro: boolean; asked: boolean; note: string | null }>(`select exists(select 1 from group_pro where org_id=$1 and loop_id=$2) as pro,
       exists(select 1 from group_pro_ask where org_id=$1 and loop_id=$2 and person_id=$3) as asked,
       (select note from group_week_note where org_id=$1 and loop_id=$2 and week=$4::date) as note`, [scope.orgId, scope.loopId, principal.personId, weekOf(now)]);
-    return { pro: row.pro, asked: row.asked, note: row.pro ? row.note : null };
+    return { pro: row.pro, asked: row.asked, note: row.note };
   });
 }
 
@@ -74,15 +75,16 @@ export function cleanNote(raw: string): string | null {
 
 export type NoteWriter = (input: { instructions: string; prompt: string; model: string }) => Promise<string>;
 /**
- * Writes this week's note for a Pro group if it has none yet, the switch is on, and the caller runs the group.
- * One note a week for each group, whoever opens Home and however often. A failure leaves no note and is tried again
+ * Writes this week's note for a group if it has none yet, the switch is on, and the caller runs the group. The
+ * note is free to every group (the pitch of 2026-12-03: the co-organizer's suggestions are free), and its limit is
+ * one note a week for each group, whoever opens Home and however often. A failure leaves no note and is tried again
  * the next time Home is opened. Answers whether a note was written.
  */
 export async function writeWeekNote(db: Db, principal: Principal, input: unknown, facts: NoteFacts, write: NoteWriter, now = new Date()): Promise<boolean> {
   const scope = scopeSchema.parse(input);
   if (!noteModelOn()) return false;
   const view = await proFor(db, principal, scope, now);
-  if (!view?.pro || view.note) return false;
+  if (!view || view.note) return false;
   const note = cleanNote(await write({ instructions: NOTE_INSTRUCTIONS, prompt: noteInput(facts), model: NOTE_MODEL }));
   if (!note) return false;
   const { rows } = await db.query('insert into group_week_note(org_id,loop_id,week,note,model) values($1,$2,$3::date,$4,$5) on conflict do nothing returning 1', [scope.orgId, scope.loopId, weekOf(now), note, NOTE_MODEL]);

@@ -203,7 +203,7 @@ it('Pro is shown on every group and asked for with one press, which takes nothin
   const { maya } = await started();
   const first = await home(maya);
   const note = screen.getByRole('heading', { name: /This week.s note/ }).closest('section')!;
-  expect(within(note).getByText(/Pro writes it for you each Monday/)).toBeTruthy();
+  expect(within(note).getByText(/Pro is \$29 a month/)).toBeTruthy();
   fireEvent.click(within(note).getByRole('button', { name: 'Get Pro' }));
   await waitFor(() => expect(within(note).getByText(/You.re on the list/)).toBeTruthy());
   expect(within(note).queryByRole('button', { name: 'Get Pro' })).toBeNull();
@@ -213,8 +213,17 @@ it('Pro is shown on every group and asked for with one press, which takes nothin
   expect(screen.getByText('On the list')).toBeTruthy();
 });
 
-it('a Pro group sees the note written for it this week, and the rule-written one until there is one', async () => {
+it('any group sees the note written for it this week, and the rule-written one until there is one', async () => {
   const { maya, scope } = await started();
+  const free = await home(maya);
+  expect(screen.getByText('No event is planned. Plan one and see who is in.')).toBeTruthy();
+  free.unmount(); cleanup();
+  await t.db.query("insert into group_week_note(org_id,loop_id,week,note,model) values($1,$2,date_trunc('week',now() at time zone 'UTC')::date,'Nothing is planned yet. Pick a morning and see who is in.','test')", [scope.orgId, scope.loopId]);
+  const noted = await home(maya);
+  expect(screen.getByText('Nothing is planned yet. Pick a morning and see who is in.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Get Pro' })).toBeTruthy();
+  noted.unmount(); cleanup();
+  await t.db.query('delete from group_week_note');
   await t.db.query('insert into group_pro(org_id,loop_id) values($1,$2)', [scope.orgId, scope.loopId]);
   const first = await home(maya);
   expect(screen.getByText('No event is planned. Plan one and see who is in.')).toBeTruthy();
@@ -223,6 +232,6 @@ it('a Pro group sees the note written for it this week, and the rule-written one
   await t.db.query("insert into group_week_note(org_id,loop_id,week,note,model) values($1,$2,date_trunc('week',now() at time zone 'UTC')::date,'Nothing is planned yet. Pick a morning and see who is in.','test')", [scope.orgId, scope.loopId]);
   await home(maya);
   expect(screen.getByText('Nothing is planned yet. Pick a morning and see who is in.')).toBeTruthy();
-  expect(screen.getByText(/Written for you this Monday/)).toBeTruthy();
+  expect(screen.getByText(/Written for you this week/)).toBeTruthy();
   preview('home-pro');
 });

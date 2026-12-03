@@ -65,22 +65,17 @@ it('Get Pro puts an owner or organizer on the list, once, and takes nothing', as
   expect(await proFor(t.db, f.dev, f.scope)).toBeNull();
 });
 
-it('never reaches the model while the switch is off, or for a group that is not on Pro', async () => {
+it('never reaches the model while the switch is off, or for someone who does not run the group', async () => {
   const f = await crew(), w = writer();
-  await pro(f.scope);
   expect(await writeWeekNote(t.db, f.maya, f.scope, FACTS, w.write, MONDAY)).toBe(false);
   vi.stubEnv('LOOP_HOME_NOTE_MODEL', 'on');
-  await t.db.query('delete from group_pro');
-  expect(await writeWeekNote(t.db, f.maya, f.scope, FACTS, w.write, MONDAY)).toBe(false);
-  await pro(f.scope);
   expect(await writeWeekNote(t.db, f.dev, f.scope, FACTS, w.write, MONDAY)).toBe(false);
   expect(w.asked).toEqual([]);
 });
 
-it('writes one note a week for a Pro group, from the numbers alone', async () => {
+it('writes one note a week for any group, Pro or not, from the numbers alone', async () => {
   vi.stubEnv('LOOP_HOME_NOTE_MODEL', 'on');
   const f = await crew(), w = writer();
-  await pro(f.scope);
   expect(await writeWeekNote(t.db, f.maya, f.scope, FACTS, w.write, MONDAY)).toBe(true);
   expect(w.asked).toHaveLength(1);
   expect(w.asked[0].model).toBe(NOTE_MODEL);
