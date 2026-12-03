@@ -14,6 +14,7 @@ import { meant, pick, type Findable } from '@/lib/campus/search';
 import { isSolo, landOf, rides, sectionAt, walkMinutes, type Point, type Section } from '@/lib/campus/sections';
 import type { SwapCampus } from './swap';
 import { Composer, type Picking, type Soon } from './composer';
+import { WantAsks, Wants, type WantsData } from './wants';
 import { Near } from './near';
 import { AddSchools } from './add-schools';
 import { OwnFace } from './own-face';
@@ -99,9 +100,10 @@ function Seats({ seats }: { seats: Seat[] }) {
 }
 
 type Pane = 'more' | 'invite';
-export type ScreenProps = { screen: Screen; /** The person's groups, for the top bar. */ groups?: BarGroup[]; signInHref: string; /** What the bar's "Sign in" opens over the page. */ door?: Door; openId?: string | null; signOut?: ReactNode; /** The "On you" counter (openspec loop-on-you), read on the server beside the week. */ onYou?: ReactNode; /** The campuses of this school, when it has more than one. */ swap?: SwapCampus[]; /** An event page link to start a plan from: the posting panel opens with it (the browser extension's "Finish in Loopd"). */ postLink?: string | null };
+export type ScreenProps = { screen: Screen; /** The person's groups, for the top bar. */ groups?: BarGroup[]; signInHref: string; /** What the bar's "Sign in" opens over the page. */ door?: Door; openId?: string | null; signOut?: ReactNode; /** The "On you" counter (openspec loop-on-you), read on the server beside the week. */ onYou?: ReactNode; /** The campuses of this school, when it has more than one. */ swap?: SwapCampus[]; /** An event page link to start a plan from: the posting panel opens with it (the browser extension's "Finish in Loopd"). */ postLink?: string | null;
+  /** Wants and the asks on them (openspec conditional-intents), when that migration has run. */ wants?: WantsData | null };
 
-export function CampusScreen({ screen, groups, signInHref, door, openId = null, signOut = null, onYou = null, swap, postLink = null }: ScreenProps) {
+export function CampusScreen({ screen, groups, signInHref, door, openId = null, signOut = null, onYou = null, swap, postLink = null, wants = null }: ScreenProps) {
   const { campus, viewer, tickets, earning, live } = screen;
   const [typed, setTyped] = useState(''), [view, setView] = useState<'best' | 'people' | 'all' | 'near'>('best');
   const [open, setOpen] = useState<{ id: string; pane: Pane; fresh: boolean } | null>(openId ? { id: openId, pane: 'more', fresh: false } : null);
@@ -331,10 +333,12 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
             ? <b>{listBest.length + listRest.length ? `${listBest.length + listRest.length} in ${seenName}` : `Nothing in ${seenName}${typed.trim() ? ` for “${typed.trim()}”` : ' this week'}`}</b>
             : <><b>{picked.line}</b>{shown.length > 0 && <span>{onMap.length === shown.length ? 'All' : onMap.length} on the map</span>}</>}</h2></div>
           <div className="cs-scroll" ref={rail}>
+            {wants && !typed.trim() && <WantAsks data={wants} />}
             <div className="cs-grid">{picked.nothing || (!listBest.length && !listRest.length) ? nothing : <>
               {listBest.map(row)}
               {listRest.length > 0 && <div className="cs-then"><b>{follow ? listRest.length : count}</b><span>{words.join(' ')}</span></div>}
               {listRest.map((id, at) => row(id, listBest.length + 1 + at))}</>}</div>
+            {wants && <Wants data={wants} typed={typed} signIn={viewer ? undefined : signInHref} />}
             {shelf}
           </div>
         </div>
@@ -353,6 +357,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
         <div className="cs-tabs">{([['best', 'Best for you'], ['people', 'People'], ['all', campus.listSource], ...(land ? [['near', 'Near you'] as const] : [])] as const).map(([key, label]) => <button key={key} aria-pressed={view === key} onClick={() => { setView(key); setOpen(null); setEntering(true); }}>{label}</button>)}</div>
         <div className="cs-says"><small>Try</small>{SAY.map(word => <button key={word} className="cs-opt" aria-pressed={typed === word} onClick={() => search(typed === word ? '' : word)}>{word}</button>)}</div></div>
       {message && <p className="cs-alert" role="alert">{message}</p>}
+      {wants && !near && !typed.trim() && <WantAsks data={wants} />}
       {near ? <>{postSheet && <div className="cs-railwrap cs-near-post"><div className="cs-rail">{postSheet}</div></div>}
         <Near swap={swap} land={land} tickets={onMap} me={viewer && { first: viewer.first, photo: viewer.photo, plan: viewer.plan }} asked={meant(typed).length ? typed.trim() : ''} onYou={setYou} placing={placing && { ...placing, onDone: () => setView('best') }} picked={opened?.id ?? null} onPick={id => { setCopied(false); setPosting(false); setOpen(id ? { id, pane: 'more', fresh: true } : null); }}>
           {opened && <div className="cs-rail" ref={rail}>{card(opened, 0)}{sheet}</div>}</Near></>
@@ -366,6 +371,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
             <button className="cs-rgo l" hidden={ends.left} aria-label="Earlier events" onClick={() => rail.current?.scrollBy({ left: -604, behavior: 'smooth' })}><Chevron /></button>
             <button className="cs-rgo r" hidden={ends.right} aria-label="More events" onClick={() => rail.current?.scrollBy({ left: 604, behavior: 'smooth' })}><Chevron /></button></div>}
       </div>}
+      {wants && !near && <Wants data={wants} typed={typed} signIn={viewer ? undefined : signInHref} />}
       {shelf}
     </section></main>
   </div>;

@@ -95,6 +95,8 @@ Changes to the look are mocked first in `public/demo/mockups-conditional-intents
 ### D11. Wants inside a group
 A want with `org_id` and `loop_id` is seen only by that group's members, is posted from the group's Team page with the same panel, and is listed on Team and counted in Home's "What members want". Its plans are group events (`group-events`) rather than campus listings only if that needs no second code path; otherwise they are campus listings hidden from the campus list. This is settled in task 8.1 by reading `lib/emba` events before building.
 
+**Decided (8.1, 2026-12-03):** a group's want plan is a campus listing, like any want plan. Group events (`emba_team_event`) carry their own interest, ideas and dues, and have no outing, check-in or per-person conditions, so storing plans there would be the second code path. One rule hides every want plan from the campus list: it shows there only to the people going (so they check in from it as from any plan), and everyone else finds it on its want (`withoutOthersWantPlans` in `lib/campus/want-plans.ts`). "I'm in" on such a listing is refused; going comes only from the rule. The want itself carries `org_id`/`loop_id`, which already limits who sees, joins and answers it.
+
 ### D12. A person's assistant
 Two tools beside the five campus tools: `want` (a line with optional conditions: returns the read fields and a card with a "Post" or "I'm in" tap, as `interested` and joining do today) and `my_wants` (the person's wants, their conditions, where each plan stands for them). Conditions set this way are stored with `via = 'assistant'`. No tool answers "I can" for the person.
 

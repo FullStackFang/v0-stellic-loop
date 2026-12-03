@@ -7,7 +7,7 @@
 
 - [x] 2.1 Migration `supabase/migrations/<ts>_conditional_intents.sql`, additive and safe to run twice: the seven tables of design D1 with their checks and indexes, rollback note at the top
 - [x] 2.2 `intentsReady(db)` guard, so every page works before the SQL is run
-- [ ] 2.3 Paste the SQL in the reply for the founder to run
+- [x] 2.3 Paste the SQL in the reply for the founder to run
 
 ## 3. The rule
 
@@ -18,7 +18,7 @@
 
 - [x] 4.1 Tests: post (poster in, no poster in the page model, empty refused, ten-open limit), join with conditions and defaults, change conditions, leave, last leave closes, close-want offer by shared activity key
 - [x] 4.2 `activityKeys(text, tags)` in `lib/campus/words.ts` with tests (jogging = running, broad words never count)
-- [ ] 4.3 `postIntent`, `joinIntent`, `setConditions`, `leaveIntent`, `closeIntentFor(line)`, `intentsOn(campus, viewer)`, `intentPage(id, viewer)`; wants in campus search (search waits for the screens, 8.3)
+- [x] 4.3 `postIntent`, `joinIntent`, `setConditions`, `leaveIntent`, `closeIntentFor(line)`, `intentsOn(campus, viewer)`, `intentPage(id, viewer)`; wants in campus search (search waits for the screens, 8.3)
 - [x] 4.4 Tests: add a plan (day, time and place required, members only, 14 days, three-plans limit, no adder in the page model, adder and admin can cancel), a line with everything makes want and plan together
 - [x] 4.5 `addPlan` in one transaction: the listing, the plan row with its outing, the adder's "I can", ask rows for the others
 - [x] 4.6 `answerPlan(planId, 'can' | 'cant')` and `resettle(planId)` with the plan row locked; tests for going, waiting, the standing line, going kept when someone drops, "Stay" / "Drop out", a waiting person filling in, lapse at the start time
@@ -35,7 +35,7 @@
 - [x] 6.2 Rules reader on top of `lib/campus/line.ts`
 - [x] 6.3 Read `node_modules/ai/docs/` for the installed version; model reader through the gateway behind `INTENT_READER_MODEL`, zod check per field, 4-second limit, fall back to rules; a test that the request holds no name, email or id
 - [x] 6.4 `campus_intent_reading` written on read and on Post; corrected and abandoned worked out from it; tests
-- [ ] 6.5 Tell the founder the model, the cost for each line and the switch; leave it off
+- [x] 6.5 Tell the founder the model, the cost for each line and the switch; leave it off
 
 ## 7. Mail and next week
 
@@ -45,12 +45,12 @@
 
 ## 8. Screens (as the approved mockup)
 
-- [ ] 8.1 Read `lib/emba` events and decide how a group's want plan is stored (design D11); write the decision into design.md
-- [ ] 8.2 The "+" panel: one line, the close-want offer, the read-back pills, Post
-- [ ] 8.3 Want rows on the campus page, the want card with plans and the standing line, the ask card above the list, "Same time next week?"
-- [ ] 8.4 Want page `/c/[campus]/i/[id]` with "What Loopd did for you"; signed out sees title, count and sign in
-- [ ] 8.5 Wants on a group's Team page and in Home's "What members want"
-- [ ] 8.6 Check every clickable is a pill, no floating text, fixed-height controls, no scroll bars, at phone and laptop widths by screenshot
+- [x] 8.1 Read `lib/emba` events and decide how a group's want plan is stored (design D11); write the decision into design.md
+- [x] 8.2 The "+" panel: one line, the close-want offer, the read-back pills, Post
+- [x] 8.3 Want rows on the campus page, the want card with plans and the standing line, the ask card above the list, "Same time next week?"
+- [x] 8.4 Want page `/c/[campus]/i/[id]` with "What Loopd did for you"; signed out sees title, count and sign in
+- [x] 8.5 Wants on a group's Team page and in Home's "What members want"
+- [x] 8.6 Check every clickable is a pill, no floating text, fixed-height controls, no scroll bars, at phone and laptop widths by screenshot
 
 ## 9. The trial
 
@@ -65,6 +65,6 @@
 
 ## 11. Verify and land
 
-- [ ] 11.1 Run only the affected tests (`--maxWorkers=3`), `tsc --noEmit`, eslint on changed files
+- [x] 11.1 Run only the affected tests (`--maxWorkers=3`), `tsc --noEmit`, eslint on changed files
 - [ ] 11.2 Drive it in the local browser with two accounts: post with conditions, join, add a plan, answer until it is on, drop one, next week
 - [ ] 11.3 Commit on local main with `git commit -- <paths>`; list for the founder the SQL, the three switches and their order

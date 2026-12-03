@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import type { Db, Q } from '../db';
 import { there } from '../campus/there';
+import { intentsReady } from '../campus/want-plans';
 import { dollars, duesList, duesReady } from '../dues/dues';
 import { canAccessLoop, type Principal } from '../emba/access';
 import { SMALLEST } from '../emba/pilot-metrics';
@@ -151,9 +152,12 @@ export async function membersWant(db: Db, principal: Principal, input: unknown):
     const { rows: kept } = await phrasesReady(q) ? await q.query<Want>(`select min(i.phrase) as title,count(distinct i.person_id)::int as count
       from campus_person_interest i join emba_membership m on m.org_id=$1 and m.person_id=i.person_id and m.revoked_at is null
       where ${posts('m.person_id')} group by lower(i.phrase) having count(distinct i.person_id)>=${FLOOR}`, at) : { rows: [] };
-    // An idea and a phrase with the same words are one want: the larger count stands.
+    // The group's own wants (openspec conditional-intents, D11): each open one with how many are in.
+    const { rows: posted } = await intentsReady(q) ? await q.query<Want>(`select i.title,(select count(*)::int from campus_intent_member m where m.intent_id=i.id and m.left_at is null) as count
+      from campus_intent i where i.org_id=$1 and i.loop_id=$2 and i.closed_at is null`, at) : { rows: [] };
+    // An idea, a want and a phrase with the same words are one want: the larger count stands.
     const wants = new Map<string, Want>();
-    for (const want of [...ideas, ...kept]) { const key = want.title.trim().toLowerCase(), had = wants.get(key); if (!had || want.count > had.count) wants.set(key, want); }
+    for (const want of [...ideas, ...posted, ...kept]) { const key = want.title.trim().toLowerCase(), had = wants.get(key); if (!had || want.count > had.count) wants.set(key, want); }
     return [...wants.values()].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title)).slice(0, MOST.wants);
   });
 }

@@ -18,6 +18,7 @@ import { clockLabel, offeredTimes } from './line';
 import { campusPlaces, placeTag, PLACES_REQUIRED } from './places';
 import { checkInOpen, dayLabel, endOf, localParts, timeLabel } from './time';
 import type { Coupon, Face, Live, Screen, Seat, Spot, Stub, Ticket, Viewer } from './view';
+import { withoutOthersWantPlans } from './want-plans';
 
 // Everything the campus screen shows one viewer (design D16, D19). What a person may see of others is decided here and
 // nowhere else: first names and photos of people they know and of the people in their own outing, a count for the rest,
@@ -70,6 +71,8 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
   const outings = await outingsOn(db, listings.map(listing => listing.id)), outingIds = outings.map(outing => outing.id);
   const on = new Map<string, Outing[]>();
   for (const outing of outings) on.set(outing.listingId, [...(on.get(outing.listingId) ?? []), outing]);
+  // A plan on a want shows here only to the people going; everyone else sees it on its want (openspec conditional-intents, D11).
+  listings = await withoutOthersWantPlans(db, listings, new Set(me ? outings.filter(outing => outing.members.some(member => member.personId === me)).map(outing => outing.listingId) : []));
 
   const openIds = listings.filter(listing => listing.timeOpen).map(listing => listing.id);
   const [known, times, invited, groupUses, used, timePicks] = await Promise.all([

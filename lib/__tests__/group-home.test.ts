@@ -9,6 +9,8 @@ import { proposeIdea } from '@/lib/emba/team-ideas';
 import { saveBrief } from '@/lib/emba/team-read';
 import { markPaid, saidSent, setDues } from '@/lib/dues/dues';
 import { homeNumbers, membersWant, needsYou, setupSteps, streak, weekNote, type HomeNumbers } from '@/lib/home/home';
+import { joinIntent, postIntent } from '@/lib/campus/intents';
+import { findCampus } from '@/lib/campus/listings';
 
 // Spec: openspec/changes/organizer-home/specs/organizer-home.
 let t: TestDb;
@@ -223,6 +225,14 @@ describe('what members want', () => {
     const wants = (await membersWant(t.db, maya, scope))!;
     expect(wants).toHaveLength(5);
     expect(wants.slice(0, 3).map(want => want.count)).toEqual([3, 3, 3]);
+  });
+  it('counts the group\'s own wants with how many are in, and no names (openspec conditional-intents, D11)', async () => {
+    const { maya, dev, noor, scope } = await world(), campus = (await findCampus(t.db, 'cornell'))!;
+    const id = (await postIntent(t.db, dev.personId, campus, { title: 'Hill repeats', group: scope })).id;
+    await joinIntent(t.db, noor.personId, id);
+    await postIntent(t.db, dev.personId, campus, { title: 'Campus-wide swim' });
+    const wants = (await membersWant(t.db, maya, scope))!;
+    expect(wants).toEqual([{ title: 'Hill repeats', count: 2 }]);
   });
   it('before the kept-phrase table exists, the ideas are still listed', async () => {
     const { maya, dev, scope } = await world();

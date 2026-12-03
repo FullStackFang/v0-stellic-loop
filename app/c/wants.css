@@ -1,0 +1,108 @@
+/* Wants (openspec conditional-intents), from public/demo/mockups-conditional-intents.html. They take the campus's colours
+   inside .cs, and the fallbacks on a group's pages. Every press is a pill; every label sits in a bubble. */
+/* The colours are set on every piece that can stand alone (a plan card, the panel), so each draws right wherever it is put. */
+.cs-w, .cs-w-box, .cs-w-plan, .cs-w-want {
+  --w-ink: var(--cs-ink, oklch(25% 0.07 252)); --w-card: var(--cs-paper, oklch(99.3% 0.004 117)); --w-page: var(--cs-page, oklch(96.2% 0.004 230));
+  --w-field: var(--cs-field, oklch(90% 0.08 60)); --w-shadow: var(--cs-field-shadow, oklch(75% 0.09 55)); --w-mute: var(--cs-mute, oklch(46.5% 0.012 245));
+  --w-action: var(--cs-action, oklch(47.6% 0.13 250)); --w-action-h: var(--cs-action-hover, oklch(54% 0.14 250)); --w-line: var(--cs-line, oklch(90.6% 0.008 240));
+  --w-stub: var(--cs-stub, color-mix(in oklch, var(--w-field) 32%, var(--w-card))); --w-warm: oklch(91% 0.09 75); --w-grey: oklch(94% 0.004 245);
+  --w-r: 18px 18px 18px 5px;
+}
+.cs-w {
+  display: grid; gap: 12px; align-content: start; min-width: 0; color: var(--w-ink); font-variant-numeric: tabular-nums;
+}
+.cs-w * { box-sizing: border-box; }
+.cs-w > *, .cs-w-grid > *, .cs-w-box > *, .cs-w-plan > * { min-width: 0; }
+.cs-w-box, .cs-w-plan, .cs-w-want { box-sizing: border-box; color: var(--w-ink); }
+/* One column that never grows past the space it has: a long line ellipses inside it instead of pushing the page open. */
+.cs-w, .cs-w-box, .cs-w-plan { grid-template-columns: minmax(0, 1fr); }
+.cs-w-box *, .cs-w-plan * { box-sizing: border-box; }
+.cs-w :where(button) { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+.cs-w :where(h2, h3, h4, p) { margin: 0; }
+
+.cs-w-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 13px; border-radius: 99px; font-size: 13px; font-weight: 700; white-space: nowrap; flex: none;
+  color: var(--w-ink); background: var(--w-card); box-shadow: inset 0 0 0 1.5px var(--w-ink); text-decoration: none; }
+.cs-w-pill:hover { background: var(--w-field); }
+.cs-w-pill.go { color: var(--w-card); background: var(--w-action); box-shadow: inset 0 0 0 1.5px var(--w-ink), 2.5px 2.5px 0 var(--w-ink); } .cs-w-pill.go:hover { background: var(--w-action-h); }
+.cs-w-pill:disabled { opacity: .55; cursor: default; }
+.cs-w-pill.go:disabled { color: var(--w-mute); background: var(--w-card); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--w-ink) 30%, transparent); opacity: 1; }
+.cs-w-pill.on { background: var(--w-ink); color: var(--w-field); box-shadow: none; }
+.cs-w-pill.sm { height: 28px; padding: 0 11px; font-size: 12px; }
+.cs-w-pill.read { background: var(--w-stub); } .cs-w-pill.read b { font-weight: 820; }
+.cs-w-pill.read.off { color: var(--w-mute); background: var(--w-card); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--w-ink) 30%, transparent); }
+.cs-w-pill.sq { width: 30px; height: 30px; padding: 0; }
+
+.cs-w-st { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 99px; font-size: 12px; font-weight: 800; background: var(--w-field); box-shadow: inset 0 0 0 1.3px var(--w-ink); white-space: nowrap; }
+.cs-w-st.ink { background: var(--w-ink); color: var(--w-field); box-shadow: none; }
+.cs-w-sect { display: flex; align-items: center; gap: 8px; } .cs-w-sect .sp { flex: 1; }
+.cs-w-sp { flex: 1; }
+.cs-w-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* On the campus page: the asks above the list, the wants below it. */
+.cs-w-asks { margin: 6px 0 14px; }
+.cs-w-list { margin-top: 18px; }
+
+/* A box whose label is a bubble overlapping its top edge. */
+.cs-w-box { position: relative; display: grid; gap: 9px; padding: 20px 12px 12px; border-radius: var(--w-r); background: var(--w-card); box-shadow: 0 0 0 1.5px var(--w-ink), 4px 4px 0 var(--w-shadow); }
+.cs-w-box > .cs-w-st:first-child { position: absolute; top: -13px; left: 12px; }
+
+.cs-w-line { width: 100%; height: 48px; padding: 0 13px; border: 0; border-radius: 13px; font: inherit; font-size: 16px; font-weight: 650; color: var(--w-ink); background: var(--w-page); box-shadow: inset 0 0 0 1.5px var(--w-ink); }
+.cs-w-line::placeholder { color: var(--w-mute); font-weight: 500; }
+.cs-w-line:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--w-action); }
+.cs-w-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-w-by { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 12px; font-weight: 700; color: var(--w-mute); }
+.cs-w-by .cs-w-st { color: var(--w-ink); }
+.cs-w-fix { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 6px 0 12px; border-radius: 99px; font-size: 13px; font-weight: 700; background: var(--w-page); box-shadow: inset 0 0 0 1.5px var(--w-ink); }
+.cs-w-fix > b { min-width: 34px; text-align: center; font-size: 15px; }
+.cs-w-fix input { width: 0; flex: 1; height: 30px; padding: 0 10px; border: 0; border-radius: 99px; font: inherit; color: var(--w-ink); background: var(--w-card); box-shadow: inset 0 0 0 1.3px var(--w-ink); }
+.cs-w-close { display: flex; align-items: center; gap: 9px; padding: 8px 8px 8px 12px; border-radius: 14px; background: var(--w-stub); box-shadow: inset 0 0 0 1.5px var(--w-ink); }
+.cs-w-close div { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-w-close small { display: block; font-size: 11.5px; font-weight: 600; color: var(--w-mute); }
+.cs-w-alert { padding: 8px 12px; border-radius: 12px; font-size: 13px; font-weight: 650; background: var(--w-warm); box-shadow: inset 0 0 0 1.3px var(--w-ink); }
+
+/* A want, one row. */
+.cs-w-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.cs-w-want { display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 9px 10px 9px 9px; border-radius: var(--w-r); background: var(--w-card); box-shadow: 0 0 0 1.5px var(--w-ink), 4px 4px 0 var(--w-shadow); color: var(--w-ink); text-decoration: none; }
+.cs-w-want .t { flex: 1; min-width: 0; }
+.cs-w-want h3 { font-size: 14.5px; font-weight: 740; line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-w-meta { display: flex; gap: 5px; align-items: center; margin-top: 4px; font-size: 11.5px; font-weight: 700; color: var(--w-mute); white-space: nowrap; overflow: hidden; }
+.cs-w-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 99px; font-size: 11px; font-weight: 750; color: var(--w-ink); background: var(--w-page); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--w-ink) 45%, transparent); }
+.cs-w-count { display: grid; justify-items: center; align-content: center; flex: none; min-width: 46px; height: 46px; border-radius: 12px 12px 12px 3px; line-height: 1; background: var(--w-field); box-shadow: inset 0 0 0 1.3px var(--w-ink); }
+.cs-w-count b { font-size: 17px; font-weight: 800; } .cs-w-count small { margin-top: 2px; font-size: 10px; font-weight: 700; }
+.cs-w-want.new { background: var(--w-stub); }
+
+/* A plan on a want, and where the viewer stands on it. */
+.cs-w-plan { display: grid; gap: 9px; padding: 11px 12px 12px; border-radius: var(--w-r); background: var(--w-card); box-shadow: 0 0 0 1.5px var(--w-ink), 4px 4px 0 var(--w-shadow); }
+.cs-w-plan.lit { background: var(--w-stub); }
+.cs-w-plan.dim { background: var(--w-grey); box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--w-ink) 40%, transparent); }
+.cs-w-plan.dim .cs-w-when { background: var(--w-card); color: var(--w-mute); }
+.cs-w-top { display: flex; align-items: center; gap: 10px; }
+.cs-w-plan h4 { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 740; line-height: 1.2; }
+.cs-w-plan h4 small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--w-mute); }
+.cs-w-when { display: grid; justify-items: center; align-content: center; flex: none; min-width: 52px; height: 48px; padding: 0 6px; border-radius: 12px 12px 12px 3px; line-height: 1; background: var(--w-field); box-shadow: inset 0 0 0 1.3px var(--w-ink); }
+.cs-w-when small { font-size: 10.5px; font-weight: 650; } .cs-w-when b { margin-top: 3px; font-size: 14px; font-weight: 790; white-space: nowrap; }
+.cs-w-when.met { color: var(--w-card); background: var(--w-action); }
+.cs-w-stand { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 5px 5px 5px 12px; border-radius: 99px; font-size: 13px; font-weight: 760; background: var(--w-page); box-shadow: inset 0 0 0 1.3px var(--w-ink); }
+.cs-w-stand > span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-w-stand.go { color: var(--w-card); background: var(--w-action); } .cs-w-stand.go .cs-w-pill { color: var(--w-ink); }
+.cs-w-stand.wait { background: var(--w-field); }
+.cs-w-stand.ask2 { background: var(--w-warm); }
+.cs-w-stand.no { color: var(--w-mute); background: var(--w-card); box-shadow: inset 0 0 0 1.3px color-mix(in oklab, var(--w-ink) 35%, transparent); }
+
+/* The want page. */
+.cs-w-page { width: min(760px, 100%); margin: 0 auto; padding: 26px 16px 40px; }
+.cs-w-head { display: grid; gap: 10px; padding: 14px 13px 12px; border-radius: var(--w-r); background: var(--w-field); box-shadow: 0 0 0 1.5px var(--w-ink), 4px 4px 0 var(--w-shadow); }
+.cs-w-head h2 { font-size: 22px; font-weight: 780; font-stretch: 108%; letter-spacing: -0.02em; line-height: 1.15; }
+.cs-w-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12.5px; font-weight: 700; }
+.cs-w-terms { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cs-w-add { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 92px auto; gap: 8px; align-items: center; }
+.cs-w-add input { width: 100%; height: 36px; padding: 0 12px; border: 0; border-radius: 99px; font: inherit; font-size: 13.5px; color: var(--w-ink); background: var(--w-page); box-shadow: inset 0 0 0 1.5px var(--w-ink); }
+.cs-w-log { display: grid; }
+.cs-w-log div { display: grid; grid-template-columns: 86px 1fr; gap: 8px; padding: 8px 0; font-size: 12.5px; line-height: 1.35; border-top: 1px solid var(--w-line); }
+.cs-w-log div:first-of-type { border-top: 0; }
+.cs-w-log time { font-size: 11.5px; font-weight: 700; color: var(--w-mute); }
+.cs-w-log em { font-style: normal; font-weight: 750; } .cs-w-log .held em { color: oklch(48% 0.16 30); }
+.cs-w-muted { font-size: 13px; color: var(--w-mute); }
+
+@media (max-width: 640px) { .cs-w-add { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: reduce) { .cs-w *, .cs-w *::before, .cs-w *::after { animation: none !important; transition: none !important; } }

@@ -6,6 +6,7 @@ import { dropInterest } from './interest';
 import { knownTo, timesOut } from './knows';
 import { metres } from './sections';
 import { checkInOpen, endOf } from './time';
+import { wantPlanListings } from './want-plans';
 
 // An outing is one group's visit to one event (design D6). Saying "I'm in" or "Register me" puts a person in one.
 // The people in the same outing are the group a reward counts. A person is in at most one outing per event.
@@ -80,6 +81,8 @@ export async function imInWith(q: Q, personId: string, listingId: string, now: D
   const { rows: invites } = await q.query<{ id: string }>('select outing_id as id from campus_invite where invitee_id=$1 and outing_id=any($2::uuid[])', [personId, outings.map(outing => outing.id)]);
   const picked = pickOuting(outings, personId, await knownTo(q, personId), new Set(invites.map(row => row.id)), await timesOut(q, personId));
   if (picked.mine) return { token: picked.outing!.token, joined: false };
+  // A plan on a want is joined by answering on the want, where each person's conditions are kept (openspec conditional-intents).
+  if ((await wantPlanListings(q, [listingId])).size) throw new CampusError('Answer on the want: you go when enough people can at your terms.');
   const outing = picked.outing ?? (await q.query<{ id: string; listingId: string; token: string }>('insert into campus_outing(listing_id,token,started_by) values($1,$2,$3) returning id,listing_id as "listingId",token', [listingId, newToken(), personId])).rows[0];
   await add(q, outing, personId, listing.origin === 'feed');
   return { token: outing.token, joined: true };

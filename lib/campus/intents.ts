@@ -8,7 +8,7 @@ import { insertListing } from './manage';
 import { MOST_PLANS, placeOfPlan, times } from './plans';
 import { settle, short, type Arm, type Person } from './settle';
 import { tagFor, tagSlug } from './tags';
-import { there } from './there';
+import { intentsReady } from './want-plans';
 import { activityKeys, goodFor } from './words';
 
 // Wants with each person's own conditions (openspec conditional-intents). A want is one line of what people want to do,
@@ -22,9 +22,7 @@ export type Via = 'typed' | 'assistant';
 type Campus = { id: string; tz: string; slug?: string };
 type Who = { personId: string; admin?: boolean };
 
-/** Whether the conditional-intents migration (20261203100000) has been run. Until it has, nothing here is read or written. */
-export const intentsReady = (q: Q) => there(q, 'conditional_intents',
-  "select to_regclass('campus_intent_mail') is not null and exists(select 1 from information_schema.columns where table_name='campus_intent' and column_name='arm') as ok");
+export { intentsReady };
 
 /** The arm a new want goes in (design D4): at random with `INTENT_ARMS=on`, else always the threshold. */
 export const pickArm = (random: () => number = Math.random): Arm => process.env.INTENT_ARMS === 'on' && random() < 0.5 ? 'open' : 'threshold';
@@ -381,12 +379,31 @@ export async function intentPage(q: Q, intentId: string, viewer: string | null, 
   return { ...intent, terms: me ? { minPeople: me.minPeople, maxCents: me.maxCents } : null, plans, asksFewest: arm === 'threshold' };
 }
 
-/** The want's plans from yesterday on, each with where the viewer stands. */
+/** What the viewer is asked on their campus: "Can you?" on each plan ahead they have not answered, and "Same time next week?". */
+export type Ask = { kind: 'ask' | 'again'; intentId: string; title: string; plan: PlanView };
+export async function asksFor(q: Q, campusId: string, viewer: string, now: Date = new Date()): Promise<Ask[]> {
+  if (!await intentsReady(q)) return [];
+  const asks: Ask[] = [];
+  const { rows: again } = await q.query<{ planId: string }>(`select ip.id as "planId" from campus_agent_act x join campus_intent_plan ip on ip.id=x.plan_id join campus_intent i on i.id=ip.intent_id
+    left join campus_plan_answer a on a.plan_id=ip.id and a.person_id=x.person_id
+    where x.person_id=$1 and x.kind='ask_again' and x.outcome='done' and i.campus_id=$2 and i.closed_at is null and a.again is null and x.at>$3::timestamptz-interval '2 days'`, [viewer, campusId, now.toISOString()]);
+  const askedAgain = new Set(again.map(row => row.planId));
+  for (const row of (await intentsOn(q, campusId, viewer, now)).filter(each => each.mine)) {
+    const page = await intentPage(q, row.id, viewer, now);
+    for (const plan of page?.plans ?? []) {
+      if (askedAgain.has(plan.id)) asks.push({ kind: 'again', intentId: row.id, title: row.title, plan });
+      else if (plan.standing.kind === 'unanswered' && Date.parse(plan.startsAt) > now.getTime()) asks.push({ kind: 'ask', intentId: row.id, title: row.title, plan });
+    }
+  }
+  return asks.sort((a, b) => Number(b.kind === 'again') - Number(a.kind === 'again') || a.plan.startsAt.localeCompare(b.plan.startsAt));
+}
+
+/** The want's plans from two days ago on (so "Same time next week?" can show the one that happened), each with where the viewer stands. */
 async function planViews(q: Q, intentId: string, arm: Arm, tz: string, viewer: Person | null, now: Date): Promise<PlanView[]> {
   const { rows } = await q.query<{ id: string; listingId: string; outingId: string; startsAt: string; place: string | null; cost: number; onAt: string | null }>(
     `select ip.id,ip.listing_id as "listingId",ip.outing_id as "outingId",l.starts_at as "startsAt",coalesce(p.name,l.place_text) as place,ip.cost_cents as cost,ip.on_at as "onAt"
      from campus_intent_plan ip join campus_listing l on l.id=ip.listing_id left join campus_place p on p.id=l.place_id
-     where ip.intent_id=$1 and l.cancelled_at is null and l.starts_at>$2::timestamptz-interval '1 day' order by l.starts_at,ip.id`, [intentId, now.toISOString()]);
+     where ip.intent_id=$1 and l.cancelled_at is null and l.starts_at>$2::timestamptz-interval '2 days' order by l.starts_at,ip.id`, [intentId, now.toISOString()]);
   const views: PlanView[] = [];
   for (const plan of rows) {
     const going = (await q.query<{ id: string }>('select person_id as id from campus_outing_member where outing_id=$1', [plan.outingId])).rows.map(each => each.id);

@@ -34,6 +34,9 @@ import { listResources } from '@/lib/emba/team-resources';
 import { groupPolls } from '@/lib/when/groups';
 import type { Described, LinkView, TextView } from '@/lib/emba/team-resources';
 import { ResourceBox } from '@/components/emba/resource-box';
+import { Wants, type WantsData } from '@/components/campus/wants';
+import { intentsOn, intentsReady } from '@/lib/campus/intents';
+import { campusOf } from '@/lib/campus/people';
 import { addResource, removeResource, removeTeamLink, retryResource } from '../../resource-actions';
 
 export const dynamic = 'force-dynamic';
@@ -127,6 +130,9 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   if (!data) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, state, brief, events, manager, mine, history, upcoming, canPost, archived, asks, on, feed, travel, resources, near, feeds, polls, money } = data;
   const href = (to: Tab, record?: number) => `${base}/team?tab=${to}${record ? `#r${record}` : ''}`;
+  // The group's wants (openspec conditional-intents, D11), on Plans: seen and posted by members, on the member's own campus.
+  const wantCampus = tab === 'plans' && await intentsReady(db()) ? await campusOf(db(), principal) : null;
+  const wants: WantsData | null = wantCampus ? { slug: wantCampus.slug, campus: 'this group', rows: await intentsOn(db(), wantCampus.id, principal.personId, new Date(), scope), asks: [], group: scope } : null;
 
   const Act = ({ record, action, label }: { record: RecordView; action: string; label: string }) => <ActionForm action={amendTeamRecord} label={label}>
     <input type="hidden" name="orgId" value={scope.orgId} /><input type="hidden" name="loopId" value={scope.loopId} /><input type="hidden" name="number" value={record.number} /><input type="hidden" name="action" value={action} />
@@ -333,7 +339,8 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
             : <p className="lp-empty">No texts yet.</p>}{more(resources.texts.more)}
         </section>}
 
-        {tab === 'plans' && upcoming && <section id="events" aria-label="Events"><p className="emba-meta">An event is a label under the team, such as a deliverable. Outputs and claims can be filed to it as <strong>@{group.namespace}/event</strong>.</p>
+        {wants && <section id="wants" aria-label="Wants"><Wants data={wants} /></section>}
+      {tab === 'plans' && upcoming && <section id="events" aria-label="Events"><p className="emba-meta">An event is a label under the team, such as a deliverable. Outputs and claims can be filed to it as <strong>@{group.namespace}/event</strong>.</p>
           <h3>Upcoming events</h3><p className="emba-meta">Times are in {state.timezone}.</p>
           {canPost && <div className="lt-editor"><LinkBox action={linkTeamEvent} orgId={scope.orgId} loopId={scope.loopId} timezone={state.timezone} /></div>}
           {upcoming.events.items.length ? <ul className="lp-list">{upcoming.events.items.map(event => <EventCard key={event.slug} event={event as EventWithWho} scope={scope} route="site" canPost={canPost} />)}</ul> : <p className="lp-empty">No upcoming events.</p>}{more(upcoming.events.more)}
