@@ -41,6 +41,13 @@ export default async function TapPage({ params }: { params: Promise<{ code: stri
     tab = 'Keep these for next time?'; title = tap.phrases.join(', ');
     line = 'Loopd keeps these words, in place of any kept before, so it can suggest better things. Change or clear them any time on Find my groups.';
     press = { label: 'Keep', done: 'Kept. Clear them any time on Find my groups.' };
+  } else if (!('done' in tap) && (tap.action === 'want_post' || tap.action === 'want_join')) {
+    // A want an assistant said (openspec conditional-intents, D12): posted or joined only by this press.
+    const { want } = tap, most = want.maxCents === null ? 'any price' : want.maxCents === 0 ? 'free only' : `up to $${want.maxCents / 100}`;
+    tab = tap.action === 'want_post' ? 'Post this want?' : 'Join this want?'; title = want.title;
+    when = `Your terms: at least ${want.minPeople ?? 2}, ${most}. Only you see them.`;
+    line = 'You go only when enough people can at your terms. Change your terms or leave any time.';
+    press = tap.action === 'want_post' ? { label: 'Post', done: 'Posted.' } : { label: 'I\'m in', done: 'You are in.' };
   } else if ('done' in tap || !listing || !campus) line = 'done' in tap ? TAP_SAYS[tap.reason] : TAP_SAYS.unknown;
   else {
     title = listing.title;

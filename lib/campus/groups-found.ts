@@ -144,8 +144,8 @@ export type Want = { title: string; count: number };
  */
 export async function wantsFound(q: Q, campusId: string, left: readonly string[]): Promise<Want[]> {
   if (!left.length || !await intentsReady(q)) return [];
-  const { rows } = await q.query<{ id: string; title: string; words: string[]; count: number }>(`select i.id,i.title,coalesce(i.words,'{}') as words,(select count(*)::int from campus_intent_member m where m.intent_id=i.id) as count
-    from campus_intent i where i.campus_id=$1 and i.closed_at is null`, [campusId]);
+  const { rows } = await q.query<{ id: string; title: string; words: string[]; count: number }>(`select i.id,i.title,coalesce(i.words,'{}') as words,(select count(*)::int from campus_intent_member m where m.intent_id=i.id and m.left_at is null) as count
+    from campus_intent i where i.campus_id=$1 and i.closed_at is null and i.org_id is null`, [campusId]);
   return rows.map(row => ({ row, fits: fitAll(findable(row.id, row.title, row.words), left) })).filter(each => each.fits > 0)
     .sort((a, b) => b.fits - a.fits || b.row.count - a.row.count).slice(0, MOST_WANTS).map(({ row }) => ({ title: row.title, count: row.count }));
 }

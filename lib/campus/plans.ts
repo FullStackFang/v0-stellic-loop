@@ -31,7 +31,7 @@ export type PlanInput = { title: string;
   tags?: string[] | null };
 
 /** The form's local times ('YYYY-MM-DDTHH:mm', on the campus's clock) as instants, checked. */
-function times(tz: string, input: PlanInput, now: Date): { startsAt: string; endsAt: string | null; timeOpen: boolean } {
+export function times(tz: string, input: PlanInput, now: Date): { startsAt: string; endsAt: string | null; timeOpen: boolean } {
   if (!input.starts?.trim() && input.day?.trim()) return openDay(tz, input.day.trim(), now);
   let starts: Date, ends: Date | null;
   try { starts = zoned(tz, input.starts ?? ''); ends = input.ends ? zoned(tz, input.ends) : null; } catch { throw new CampusError('Say when it starts.'); }
@@ -56,7 +56,7 @@ function openDay(tz: string, day: string, now: Date): { startsAt: string; endsAt
  * The plan's place (design D3, D4): the first of its tags that is a place's @name, else a place its place text names.
  * Null when it has none; on a campus that requires places, that is refused.
  */
-async function placeOfPlan(q: Q, campus: { id: string; slug?: string }, tags: string[], placeText: string | null): Promise<{ place: CampusPlace; tag: string | null } | null> {
+export async function placeOfPlan(q: Q, campus: { id: string; slug?: string }, tags: string[], placeText: string | null): Promise<{ place: CampusPlace; tag: string | null } | null> {
   const places = await campusPlaces(q, campus.id);
   for (const tag of tags) { const place = placeFor(places, tag); if (place) return { place, tag }; }
   const named = matchPlace(places, placeText);

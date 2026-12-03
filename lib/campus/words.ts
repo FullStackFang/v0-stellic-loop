@@ -52,6 +52,20 @@ export function tagRow(slug: string): { key: string; activity: boolean } {
   return { key: row ? row[0] : word, activity: !!row };
 }
 
+// Rows too broad to say two wants are the same thing: "exercise" or "food" could be a hundred different plans.
+const BROAD = new Set(['workout', 'eat', 'party', 'drinks', 'music']);
+/**
+ * The activities a line and its tags name, by the row each word falls under, so "jogging" and "@running" give the same
+ * key (openspec conditional-intents, "A close want is offered first"). Words the table does not know as something to do,
+ * and the broad rows, give none.
+ */
+export function activityKeys(text: string, tags: readonly string[] = []): string[] {
+  const words = [...plain(text).split(/[^a-z0-9]+/), ...tags.map(tag => tag.replace(/^@/, '').toLowerCase())].filter(Boolean);
+  const keys = new Set<string>();
+  for (const word of words) { const row = tagRow(word); if (row.activity && !BROAD.has(row.key)) keys.add(row.key); }
+  return [...keys];
+}
+
 const plain = (text: string | null | undefined) => (text ?? '').toLowerCase().replace(/[^a-z0-9é\s-]+/g, ' ');
 
 /** Up to twelve "good for" words. Words from the title come first, then the host's, then the about text's. */

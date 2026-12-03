@@ -144,14 +144,12 @@ describe('wants', () => {
   });
   it('returns up to two open intents that fit what no group fitted, with how many want each', async () => {
     const campus = await cornell(), [a, b, c] = [await makePerson(t.db), await makePerson(t.db), await makePerson(t.db)];
-    await t.db.query('create table campus_intent(id uuid primary key default gen_random_uuid(),campus_id uuid not null,title text not null,words text[],closed_at timestamptz)');
-    await t.db.query('create table campus_intent_member(intent_id uuid not null,person_id uuid not null)');
-    try {
-      const { rows: [design] } = await t.db.query<{ id: string }>("insert into campus_intent(campus_id,title,words) values($1,'Product design crit','{design}') returning id", [campus.id]);
-      await t.db.query("insert into campus_intent(campus_id,title,words,closed_at) values($1,'Design jam','{design}',now())", [campus.id]);
-      for (const who of [a, b, c]) await t.db.query('insert into campus_intent_member(intent_id,person_id) values($1,$2)', [design.id, who.id]);
-      expect(await wantsFound(t.db, campus.id, ['product design'])).toEqual([{ title: 'Product design crit', count: 3 }]);
-      expect(await wantsFound(t.db, campus.id, [])).toEqual([]);
-    } finally { await t.db.query('drop table campus_intent_member'); await t.db.query('drop table campus_intent'); }
+    const { rows: [design] } = await t.db.query<{ id: string }>("insert into campus_intent(campus_id,title,words) values($1,'Product design crit','{design}') returning id", [campus.id]);
+    await t.db.query("insert into campus_intent(campus_id,title,words,closed_at) values($1,'Design jam','{design}',now())", [campus.id]);
+    for (const who of [a, b, c]) await t.db.query('insert into campus_intent_member(intent_id,person_id) values($1,$2)', [design.id, who.id]);
+    // A person who left is not counted.
+    await t.db.query('update campus_intent_member set left_at=now() where intent_id=$1 and person_id=$2', [design.id, c.id]);
+    expect(await wantsFound(t.db, campus.id, ['product design'])).toEqual([{ title: 'Product design crit', count: 2 }]);
+    expect(await wantsFound(t.db, campus.id, [])).toEqual([]);
   });
 });

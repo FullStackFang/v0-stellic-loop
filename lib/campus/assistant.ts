@@ -17,7 +17,9 @@ import { campusOf, firstNames } from './people';
 import { campusScreen } from './screen';
 import { pick } from './search';
 import { landOf, walkMinutes } from './sections';
-import { closable, makeGroupTap, makeKeepTap, makeTap, readTap, TAP_MINUTES, pressTap, wouldBeWith, checkedInOf, type TapAction, type TapRefusal } from './tap';
+import { closable, makeGroupTap, makeKeepTap, makeTap, makeWantTap, readTap, TAP_MINUTES, pressTap, wouldBeWith, checkedInOf, type TapAction, type TapRefusal } from './tap';
+import { readByRules } from './intent-reader';
+import { closeIntentFor, intentPage, intentsOn, intentsReady, type Standing } from './intents';
 import { dayLabel, localParts, timeLabel } from './time';
 import type { Ticket } from './view';
 
@@ -28,7 +30,7 @@ import type { Ticket } from './view';
 // page accepts. What an assistant is told about other people follows the app: first names of people the person knows,
 // a count for everyone else.
 
-export const CAMPUS_TOOLS: ReadonlySet<string> = new Set(['close_loop', 'find', 'find_groups', 'interested', 'join', 'whos_in']);
+export const CAMPUS_TOOLS: ReadonlySet<string> = new Set(['close_loop', 'find', 'find_groups', 'interested', 'join', 'my_wants', 'want', 'whos_in']);
 const SHOWN = 8;
 const WHEN = ['today', 'tonight', 'tomorrow', 'week'] as const;
 type When = typeof WHEN[number];
@@ -248,6 +250,62 @@ export function createCampusMcpServer(db: Db, p: Principal, options: { now?: () 
     return { text: [said, ...(done.outcome === 'joined' && group.next ? [`Next: ${group.next.title}, ${group.next.day} ${group.next.time}${group.next.place ? ` at ${group.next.place}` : ''}.`] : []), `Open it in Loopd: ${href}`].join('\n'),
       data: { saved: true, action: 'group_join', outcome: done.outcome, group, href } };
   };
+  // Wants (openspec conditional-intents, design D12): saying one is free. Nothing is posted or joined until the user's
+  // press; no tool answers a plan, adds one, or changes the terms of a want the user is already in.
+  const money = (cents: number | null) => cents === null ? 'any' : cents === 0 ? 'free' : `$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
+  server.registerTool('want', { description: [
+    'Say something the user wants to do with other people at their campus, in one line in their words, with their own terms: the fewest people they would go with, and the most they would pay.',
+    `Nothing is posted: it returns what Loopd read from the line and a button for the user to press (Post, or I'm in on a close want already open), and a link to the same step in Loopd. ${button}`].join(' '),
+    inputSchema: z.object({ line: z.string().min(1).max(300).optional().describe('What the user wants to do, in their words.'),
+      fewest: z.number().int().min(2).max(50).optional().describe('The fewest people the user would go with, counting themselves, if they said.'),
+      most: z.number().min(0).max(10000).optional().describe('The most the user would pay, in dollars, if they said.'), code }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }, _meta: card },
+  input => reply(async campus => {
+    if (!await intentsReady(db)) return { text: 'Wants are not set up yet.', data: { reason: 'not_set_up' } };
+    if (input.code !== undefined) return pressWant(input.code);
+    if (!input.line?.trim()) throw new CampusError('Say what the user wants to do.');
+    const at = now(), read = readByRules(input.line, campus.tz, at);
+    const minPeople = input.fewest ?? read.minPeople, maxCents = input.most !== undefined ? Math.round(input.most * 100) : read.maxCents;
+    const want = { campusId: campus.id, title: read.title || input.line.trim().slice(0, 200), tags: read.tags, minPeople, maxCents };
+    const close = await closeIntentFor(db, campus.id, p.personId, input.line, read.tags);
+    const post = await makeWantTap(db, p.personId, want, null, at), postLink = appUrl(`/c/tap/${post.link}`);
+    const join = close ? await makeWantTap(db, p.personId, want, close.id, at) : null, joinLink = join ? appUrl(`/c/tap/${join.link}`) : null;
+    const terms = `with at least ${minPeople ?? 2}, up to ${money(maxCents)}`;
+    const text = [`Nothing is posted yet. Read as: "${want.title}"${want.tags.length ? ` ${want.tags.map(tag => `@${tag}`).join(' ')}` : ''}, ${terms}. Only the user sees their terms.`,
+      ...(close ? [`Close to it: "${close.title}", ${plural(close.count, 'person', 'people')} in. I'm in (the user's press, good for ${TAP_MINUTES} minutes): ${joinLink}`] : []),
+      `Post it as a new want (the user's press, good for ${TAP_MINUTES} minutes): ${postLink}`].join('\n');
+    return { text, data: { pending: true, read: { title: want.title, tags: want.tags, minPeople, maxCents }, close: close ? { title: close.title, count: close.count, link: joinLink } : null, link: postLink, minutes: TAP_MINUTES },
+      meta: { tap: post.card, ...join ? { join: join.card } : {} } };
+  }, true));
+  const pressWant = async (given: string): Promise<Reply> => {
+    const tap = await readTap(db, p.personId, given, 'card', now());
+    if ('done' in tap) return { text: refusalText(tap), data: { saved: false, reason: tap.reason } };
+    if (tap.action !== 'want_post' && tap.action !== 'want_join') return { text: refusalText({ done: false, reason: 'unknown' }), data: { saved: false, reason: 'unknown' } };
+    const done = await pressTap(db, p.personId, given, 'card', now());
+    if (!done.done) return { text: refusalText(done), data: { saved: false, reason: done.reason } };
+    if (done.action !== 'want_post' && done.action !== 'want_join') return { text: refusalText({ done: false, reason: 'unknown' }), data: { saved: false, reason: 'unknown' } };
+    const campus = (await campusOf(db, p))!, href = appUrl(`/c/${campus.slug}/i/${done.intentId}`);
+    return { text: `${done.action === 'want_post' ? 'Posted.' : 'You are in.'} You go only when enough people can at your terms. Open it in Loopd: ${href}`, data: { saved: true, action: done.action, href } };
+  };
+
+  server.registerTool('my_wants', { description: 'Read the wants the user is in: each with the user\'s own terms and, for each plan ahead, its day, time, place, cost and where the user stands. Never anyone else\'s terms.',
+    inputSchema: z.object({}), annotations: reads, _meta: card },
+  () => reply(async campus => {
+    if (!await intentsReady(db)) return { text: 'Wants are not set up yet.', data: { reason: 'not_set_up' } };
+    const at = now(), rows = (await intentsOn(db, campus.id, p.personId, at)).filter(row => row.mine);
+    const wants = [];
+    for (const row of rows) {
+      const page = await intentPage(db, row.id, p.personId, at);
+      if (!page) continue;
+      wants.push({ title: page.title, in: page.count, terms: page.terms && { fewest: page.asksFewest ? page.terms.minPeople : null, most: money(page.terms.maxCents) }, link: appUrl(`/c/${campus.slug}/i/${page.id}`),
+        plans: page.plans.filter(plan => !plan.lapsed).map(plan => ({ when: plan.when, place: plan.place, cost: plan.cost, going: plan.going, on: plan.on, you: standingWords(plan.standing) })) });
+    }
+    if (!wants.length) return { text: `The user is in no wants at ${campus.name}. Use want to say one.`, data: { wants: [] } };
+    const text = wants.map(want => [`${want.title} (${plural(want.in, 'person', 'people')} in; your terms: ${want.terms?.fewest ? `at least ${want.terms.fewest}, ` : ''}up to ${want.terms?.most}). ${want.link}`,
+      ...want.plans.map(plan => `  ${plan.when}${plan.place ? ` at ${plan.place}` : ''}, ${plan.cost}: ${plan.you}${plan.on ? `; it's on, ${plan.going} going` : ''}.`)].join('\n')).join('\n');
+    return { text, data: { wants } };
+  }, true));
+
   /** The group as the "You're in" card shows it: its name and next meet-up. */
   const groupAfter = async (orgId: string, loopId: string, tz: string) => {
     const { rows: [row] } = await db.query<{ name: string }>('select coalesce(l.name,o.name) as name from emba_loop l join emba_organization o on o.id=l.org_id where l.org_id=$1 and l.id=$2', [orgId, loopId]);
@@ -256,6 +314,19 @@ export function createCampusMcpServer(db: Db, p: Principal, options: { now?: () 
     return { name: row?.name ?? 'the group', next: next ? { title: next.title, day: dayLabel(tz, next.startsAt, now()), time: timeLabel(tz, next.startsAt), place: next.place } : null };
   };
   return server;
+}
+
+/** Where the user stands on a plan, in words. */
+function standingWords(standing: Standing): string {
+  switch (standing.kind) {
+    case 'going': return 'you are going';
+    case 'fewer': return `you are going; now ${standing.going} going and you said ${standing.said}`;
+    case 'waiting': return `on for you with ${standing.more} more`;
+    case 'too_dear': return 'it costs more than you said you would pay';
+    case 'cant': return 'you said you can\'t';
+    case 'unanswered': return 'you have not answered';
+    case 'outside': return 'you are not in it';
+  }
 }
 
 /** One group on one line for the text form: never a score or a reason. */

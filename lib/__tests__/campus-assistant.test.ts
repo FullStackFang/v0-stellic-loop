@@ -57,8 +57,8 @@ describe('the connection',()=>{
   const s=await connect(await student('Ana'));
   try{
    const tools=(await s.client.listTools()).tools;
-   expect(tools.map(tool=>tool.name).sort()).toEqual(['close_loop','find','find_groups','interested','join','whos_in']);
-   expect([...CAMPUS_TOOLS].sort()).toEqual(['close_loop','find','find_groups','interested','join','whos_in']);
+   expect(tools.map(tool=>tool.name).sort()).toEqual(['close_loop','find','find_groups','interested','join','my_wants','want','whos_in']);
+   expect([...CAMPUS_TOOLS].sort()).toEqual(['close_loop','find','find_groups','interested','join','my_wants','want','whos_in']);
    for(const tool of tools)expect(tool._meta,tool.name).toEqual({ui:{resourceUri:CAMPUS_CARD_URI}});
    for(const name of ['find','whos_in'])expect(tools.find(tool=>tool.name===name)!.annotations?.readOnlyHint).toBe(true);
    for(const name of ['join','close_loop'])expect(tools.find(tool=>tool.name===name)!.description).toContain('never completes on its own');
