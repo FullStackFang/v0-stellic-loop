@@ -24,4 +24,4 @@
 ## 5. Hand-over
 
 - [x] 5.1 Commit on local main, only these files; paste the migration SQL in the reply for the founder to run
-- [ ] 5.2 Add to the thesis doc's "Applying it to Loopd" table that changes of mind, drop-outs and decision-time snapshots are recorded from the day the migration runs
+- [x] 5.2 (dropped by the founder) Add to the thesis doc's "Applying it to Loopd" table that changes of mind, drop-outs and decision-time snapshots are recorded from the day the migration runs
