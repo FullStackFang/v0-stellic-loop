@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loopd</title>
+<!-- The side panel (openspec events-across-cornell, design D9). In the campus look: paper, ink outlines, the school's
+     colours, and every control a pill. Text is set as text by panel.js, never as markup. -->
+<style>
+:root { --field: oklch(96.4% 0.19 117); --ink: oklch(25% 0.07 252); --action: oklch(47.6% 0.13 250); --paper: oklch(99% 0.008 100);
+  --mute: color-mix(in oklab, var(--ink) 64%, white); --line: color-mix(in oklab, var(--ink) 18%, white); color-scheme: light; }
+* { box-sizing: border-box; margin: 0; }
+html { scrollbar-width: none; } html::-webkit-scrollbar { display: none; }
+body { padding: 14px 14px 22px; font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
+main { display: grid; gap: 16px; }
+.top { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 820; letter-spacing: -0.02em; } .top svg { width: 24px; height: 15px; } .top .sp { flex: 1; }
+section { display: grid; gap: 8px; }
+/* A section's name sits on a filled tab that overlaps its first row: never a bare heading. */
+h2 { justify-self: start; position: relative; z-index: 1; margin-bottom: -14px; margin-left: 10px; padding: 3px 11px; border-radius: 9px 9px 9px 3px; font-size: 12.5px; font-weight: 800; letter-spacing: -0.01em; background: var(--field); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.box { display: grid; gap: 0; padding: 16px 0 2px; border-radius: 16px; background: oklch(100% 0 0); box-shadow: inset 0 0 0 1.5px var(--ink), 3px 3px 0 var(--field); }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 99px; cursor: pointer;
+  font: inherit; font-size: 12.5px; font-weight: 740; white-space: nowrap; text-decoration: none; color: var(--paper); background: var(--action); box-shadow: inset 0 0 0 1.5px var(--ink), 2px 2px 0 var(--ink); }
+.btn.plain { color: var(--ink); background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.btn.on { color: var(--paper); background: var(--ink); }
+.btn.sm { height: 26px; padding: 0 10px; font-size: 12px; }
+.btn:disabled { opacity: .55; cursor: default; } .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.filters { display: grid; gap: 6px; }
+.row { display: grid; gap: 5px; padding: 10px 12px; border-top: 1px solid var(--line); } .row:first-child { border-top: 0; }
+.row .head { display: flex; gap: 8px; align-items: baseline; } .row time { flex: none; min-width: 74px; font-size: 12px; font-weight: 750; color: var(--mute); font-variant-numeric: tabular-nums; }
+.row b { font-size: 13.5px; font-weight: 760; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.row .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--mute); }
+.tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 99px; font-size: 11px; font-weight: 760; color: var(--ink); background: var(--field); }
+.guess { font-style: italic; }
+.who { display: flex; align-items: center; gap: 8px; font-size: 12px; } .who strong { color: var(--ink); }
+.seats { display: inline-flex; padding-right: 5px; } .seat { width: 24px; height: 24px; margin-right: -5px; border-radius: 50%; overflow: hidden; background: var(--field); box-shadow: 0 0 0 1.5px var(--paper), 0 0 0 2.5px var(--ink); } .seat img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.step { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 12px; background: color-mix(in oklab, var(--field) 55%, white); font-size: 12px; font-weight: 700; }
+.step output { min-width: 2ch; text-align: center; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.why { display: inline-flex; align-self: start; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; background: color-mix(in oklab, var(--field) 70%, white); }
+.note { padding: 9px 12px; font-size: 12.5px; color: var(--mute); }
+.said { padding: 8px 11px; border-radius: 11px; font-size: 12.5px; color: var(--paper); background: var(--ink); }
+textarea, input[type=time], input[type=number] { font: inherit; color: var(--ink); background: var(--paper); border: 0; border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--ink); padding: 7px 10px; }
+textarea { width: 100%; height: 36px; resize: none; overflow: hidden; }
+.edit { display: grid; gap: 7px; padding: 10px 12px; }
+.edit .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; font-size: 12px; color: var(--mute); box-shadow: inset 0 0 0 1px var(--line); } .foot span { flex: 1 1 200px; }
+</style>
+</head>
+<body>
+<main id="panel" aria-live="polite"></main>
+<script src="stub.js"></script>
+<script src="rules.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
