@@ -5,6 +5,7 @@ import { act, money, planWhen } from './agent-acts';
 import { CampusError } from './errors';
 import { MOST_TAGS } from './line';
 import { insertListing } from './manage';
+import { logStep } from './plan-steps';
 import { MOST_PLANS, placeOfPlan, times } from './plans';
 import { settle, short, type Arm, type Person } from './settle';
 import { tagFor, tagSlug } from './tags';
@@ -33,6 +34,8 @@ function conditions(input: Conditions): { minPeople: number; maxCents: number | 
   if (maxCents !== null && (!Number.isInteger(maxCents) || maxCents < 0 || maxCents > 1000000)) throw new CampusError('Say what you would pay, like $20.');
   return { minPeople, maxCents };
 }
+/** Who took a step, for the plan step log. */
+const by = (via: Via | undefined) => via === 'assistant' ? 'assistant' as const : 'person' as const;
 
 /** Whether the person may see a want: anyone for a campus want, its members for a group's want. */
 const SEES = `(i.org_id is null or exists(select 1 from emba_role r where r.org_id=i.org_id and r.loop_id=i.loop_id and r.person_id=$VIEWER and r.revoked_at is null))`;
@@ -89,6 +92,7 @@ export async function postIntentIn(q: Q, personId: string, campus: Campus, input
     [campus.id, input.group?.orgId ?? null, input.group?.loopId ?? null, title, words, pickArm(), personId, now.toISOString()]);
   for (const [position, slug] of tags.entries())
     await q.query('insert into campus_intent_tag(intent_id,tag_id,position) values($1,$2,$3)', [want.id, await tagFor(q, campus.id, slug, personId), position]);
+  await logStep(q, { intentId: want.id, ahead: [], personId, kind: 'joined', by: by(input.via) }, now);
   await q.query('insert into campus_intent_member(intent_id,person_id,min_people,max_cents,via,joined_at) values($1,$2,$3,$4,$5,$6)',
     [want.id, personId, terms.minPeople, terms.maxCents, input.via ?? 'typed', now.toISOString()]);
   if (input.reading) await q.query('update campus_intent_reading set intent_id=$2,confirmed=$3 where id=$1 and person_id=$4 and intent_id is null', [input.reading.id, want.id, JSON.stringify(input.reading.confirmed), personId]);
@@ -103,10 +107,13 @@ export async function joinIntentIn(q: Q, personId: string, intentId: string, inp
   const terms = conditions(input);
   const want = await intentRow(q, intentId, true);
   if (want.closed || !await canSee(q, intentId, personId)) throw new CampusError('That want is not there any more.');
+  const ahead = await plansAhead(q, intentId, now);
+  // Joining a want one is already in only changes one's terms.
+  await logStep(q, { intentId, ahead, personId, kind: await isIn(q, intentId, personId) ? 'terms' : 'joined', by: by(via) }, now);
   await q.query(`insert into campus_intent_member(intent_id,person_id,min_people,max_cents,via,joined_at) values($1,$2,$3,$4,$5,$6)
     on conflict(intent_id,person_id) do update set min_people=excluded.min_people,max_cents=excluded.max_cents,via=excluded.via,left_at=null,joined_at=case when campus_intent_member.left_at is null then campus_intent_member.joined_at else excluded.joined_at end`,
     [intentId, personId, terms.minPeople, terms.maxCents, via, now.toISOString()]);
-  for (const plan of await plansAhead(q, intentId, now)) await resettle(q, plan, now);
+  for (const plan of ahead) await resettle(q, plan, now);
 }
 
 /** Changes a person's own conditions, and settles every plan ahead on the want again. */
@@ -114,9 +121,12 @@ export async function setConditions(db: Db, personId: string, intentId: string, 
   const terms = conditions(input);
   await db.tx(async q => {
     await intentRow(q, intentId, true);
+    const ahead = await plansAhead(q, intentId, now);
+    // Logged first, so it holds the old terms; a refusal below rolls it back with the rest.
+    await logStep(q, { intentId, ahead, personId, kind: 'terms', by: by(via) }, now);
     const { rows } = await q.query('update campus_intent_member set min_people=$3,max_cents=$4,via=$5 where intent_id=$1 and person_id=$2 and left_at is null returning 1', [intentId, personId, terms.minPeople, terms.maxCents, via]);
     if (!rows.length) throw new CampusError('You are not in that want.');
-    for (const plan of await plansAhead(q, intentId, now)) await resettle(q, plan, now);
+    for (const plan of ahead) await resettle(q, plan, now);
   });
 }
 
@@ -124,10 +134,16 @@ export async function setConditions(db: Db, personId: string, intentId: string, 
 export async function leaveIntent(db: Db, personId: string, intentId: string, now: Date = new Date()): Promise<void> {
   await db.tx(async q => {
     await intentRow(q, intentId, true);
-    const { rows } = await q.query('update campus_intent_member set left_at=$3 where intent_id=$1 and person_id=$2 and left_at is null returning 1', [intentId, personId, now.toISOString()]);
-    if (!rows.length) return;
+    if (!await isIn(q, intentId, personId)) return;
     const ahead = await plansAhead(q, intentId, now);
-    for (const plan of ahead) await q.query('delete from campus_outing_member where listing_id=(select listing_id from campus_intent_plan where id=$1) and person_id=$2', [plan, personId]);
+    await logStep(q, { intentId, ahead, personId, kind: 'left', by: 'person' }, now);
+    await q.query('update campus_intent_member set left_at=$3 where intent_id=$1 and person_id=$2 and left_at is null', [intentId, personId, now.toISOString()]);
+    for (const plan of ahead) {
+      const { rows: [going] } = await q.query('select 1 from campus_outing_member where listing_id=(select listing_id from campus_intent_plan where id=$1) and person_id=$2', [plan, personId]);
+      if (!going) continue;
+      await logStep(q, { planId: plan, personId, kind: 'dropped', by: 'person' }, now);
+      await q.query('delete from campus_outing_member where listing_id=(select listing_id from campus_intent_plan where id=$1) and person_id=$2', [plan, personId]);
+    }
     const { rows: [{ left }] } = await q.query<{ left: number }>('select count(*)::int as left from campus_intent_member where intent_id=$1 and left_at is null', [intentId]);
     if (!left) await q.query('update campus_intent set closed_at=$2 where id=$1 and closed_at is null', [intentId, now.toISOString()]);
     else for (const plan of ahead) await resettle(q, plan, now);
@@ -181,6 +197,7 @@ async function addPlanIn(q: Q, personId: string, intentId: string, input: PlanFi
   const { rows: [outing] } = await q.query<{ id: string }>('insert into campus_outing(listing_id,token,started_by,open_to_anyone) values($1,$2,null,false) returning id', [listing.id, randomBytes(12).toString('base64url')]);
   const { rows: [plan] } = await q.query<{ id: string }>('insert into campus_intent_plan(intent_id,listing_id,outing_id,cost_cents,added_by,created_at) values($1,$2,$3,$4,$5,$6) returning id',
     [intentId, listing.id, outing.id, cost, personId, now.toISOString()]);
+  await logStep(q, { planId: plan.id, personId, kind: 'can', by: 'person' }, now);
   await q.query('insert into campus_plan_answer(plan_id,person_id,answer,at) values($1,$2,$3,$4)', [plan.id, personId, 'can', now.toISOString()]);
   // Everyone else in the want is asked once, by the card and, when sending is on, by email.
   const { rows: others } = await q.query<{ id: string }>('select person_id as id from campus_intent_member where intent_id=$1 and left_at is null and person_id<>$2', [intentId, personId]);
@@ -225,6 +242,7 @@ export async function resettle(q: Q, planId: string, now: Date = new Date()): Pr
   for (const person of settled) {
     if (going.has(person.id)) continue;
     const done = await act(q, { personId: person.id, intentId: plan.intentId, planId, kind: 'confirm' }, { answer: 'can', cost: plan.cost, count, sent: false }, async () => {
+      await logStep(q, { planId, personId: person.id, kind: 'going', by: 'rule' }, now);
       // A person is in one outing per listing; a plan's listing has only this one.
       await q.query('insert into campus_outing_member(outing_id,listing_id,person_id,joined_at) values($1,$2,$3,$4) on conflict do nothing', [plan.outingId, plan.listingId, person.id, now.toISOString()]);
     }, now);
@@ -247,16 +265,25 @@ export async function answerPlan(db: Db, personId: string, planId: string, answe
     const plan = await planRow(q, planId, true);
     if (plan.cancelled || Date.parse(plan.startsAt) <= now.getTime()) throw new CampusError('This plan has started.');
     if (!await isIn(q, plan.intentId, personId)) throw new CampusError('You are not in that want.');
+    await logStep(q, { planId, personId, kind: answer, by: 'person' }, now);
     await q.query(`insert into campus_plan_answer(plan_id,person_id,answer,at) values($1,$2,$3,$4)
       on conflict(plan_id,person_id) do update set answer=excluded.answer,at=excluded.at,stayed_at=null`, [planId, personId, answer, now.toISOString()]);
-    if (answer === 'cant') await q.query('delete from campus_outing_member where outing_id=$1 and person_id=$2', [plan.outingId, personId]);
+    if (answer === 'cant' && (await q.query('select 1 from campus_outing_member where outing_id=$1 and person_id=$2', [plan.outingId, personId])).rows.length) {
+      await logStep(q, { planId, personId, kind: 'dropped', by: 'person' }, now);
+      await q.query('delete from campus_outing_member where outing_id=$1 and person_id=$2', [plan.outingId, personId]);
+    }
     await resettle(q, planId, now);
   });
 }
 
 /** "Stay": the person keeps going although fewer are going than they said. Asked once; this answers it. */
 export async function stayOnPlan(db: Db, personId: string, planId: string, now: Date = new Date()): Promise<void> {
-  await db.query('update campus_plan_answer set stayed_at=$3 where plan_id=$1 and person_id=$2 and answer=$4', [planId, personId, now.toISOString(), 'can']);
+  await db.tx(async q => {
+    const { rows } = await q.query("select 1 from campus_plan_answer where plan_id=$1 and person_id=$2 and answer='can' for update", [planId, personId]);
+    if (!rows.length) return;
+    await logStep(q, { planId, personId, kind: 'stay', by: 'person' }, now);
+    await q.query('update campus_plan_answer set stayed_at=$3 where plan_id=$1 and person_id=$2', [planId, personId, now.toISOString()]);
+  });
 }
 
 // ---- Same time next week (design D8) ----
@@ -295,6 +322,7 @@ export async function answerAgain(db: Db, personId: string, planId: string, yes:
     const plan = await planRow(q, planId, true);
     const { rows: [went] } = await q.query('select 1 from campus_outing_member where outing_id=$1 and person_id=$2', [plan.outingId, personId]);
     if (!went || !await isIn(q, plan.intentId, personId)) throw new CampusError('Only people who went can answer this.');
+    await logStep(q, { planId, personId, kind: yes ? 'again_yes' : 'again_no', by: 'person' }, now);
     await q.query(`insert into campus_plan_answer(plan_id,person_id,answer,at,again) values($1,$2,'can',$3,$4) on conflict(plan_id,person_id) do update set again=excluded.again`, [planId, personId, now.toISOString(), yes]);
     if (!yes) return (await q.query<{ id: string }>('select id from campus_intent_plan where repeat_of=$1', [planId])).rows[0]?.id ?? null;
     let next = (await q.query<{ id: string }>('select id from campus_intent_plan where repeat_of=$1', [planId])).rows[0]?.id;
@@ -311,6 +339,7 @@ export async function answerAgain(db: Db, personId: string, planId: string, yes:
       for (const other of others) await act(q, { personId: other.id, intentId: plan.intentId, planId: next, kind: 'ask' }, { answer: null, cost: plan.cost, count: 0, sent: false },
         async () => { await q.query("insert into campus_intent_mail(person_id,plan_id,kind,created_at) values($1,$2,'asked',$3) on conflict do nothing", [other.id, next, now.toISOString()]); }, now);
     }
+    await logStep(q, { planId: next, personId, kind: 'can', by: 'person' }, now);
     await q.query(`insert into campus_plan_answer(plan_id,person_id,answer,at) values($1,$2,'can',$3) on conflict(plan_id,person_id) do update set answer='can',at=excluded.at,stayed_at=null`, [next, personId, now.toISOString()]);
     await resettle(q, next, now);
     return next;

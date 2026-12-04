@@ -4,6 +4,7 @@ import type { Db, Q } from '../db';
 import { CampusError } from './errors';
 import { dropInterest } from './interest';
 import { knownTo, timesOut } from './knows';
+import { logStep } from './plan-steps';
 import { metres } from './sections';
 import { checkInOpen, endOf } from './time';
 import { wantPlanListings } from './want-plans';
@@ -106,26 +107,32 @@ export async function joinByToken(db: Db, personId: string, token: string, now: 
     if (current?.outingId === outing.id) return { listingId: outing.listingId, joined: false };
     if (current?.here) throw new CampusError('You have already checked in with another group.');
     if (current) {
+      // Logged only when the listing is a plan on a want (lib/campus/plan-steps.ts).
+      await logStep(q, { listingId: outing.listingId, personId, kind: 'dropped', by: 'person' }, now);
       await q.query('delete from campus_outing_member where outing_id=$1 and person_id=$2', [current.outingId, personId]);
       await q.query('delete from campus_invite where outing_id=$1 and inviter_id=$2', [current.outingId, personId]);
       await sweep(q, current.outingId);
     }
+    await logStep(q, { listingId: outing.listingId, personId, kind: 'going', by: 'person' }, now);
     await add(q, outing, personId, listing.origin === 'feed');
     return { listingId: outing.listingId, joined: true };
   });
 }
 
 /** Leaving, which is possible until the person has checked in. */
-export async function leave(db: Db, personId: string, listingId: string): Promise<void> {
+export async function leave(db: Db, personId: string, listingId: string, now: Date = new Date()): Promise<void> {
   await db.tx(async q => {
     // The same hold joining takes, so a group is never removed under someone who is joining it.
     await q.query('select id from campus_listing where id=$1 for update', [listingId]);
-    const { rows: [gone] } = await q.query<{ outingId: string }>('delete from campus_outing_member where listing_id=$1 and person_id=$2 and checked_in_at is null returning outing_id as "outingId"', [listingId, personId]);
+    const { rows: [gone] } = await q.query<{ outingId: string }>('select outing_id as "outingId" from campus_outing_member where listing_id=$1 and person_id=$2 and checked_in_at is null for update', [listingId, personId]);
     if (!gone) {
       const { rows } = await q.query('select 1 from campus_outing_member where listing_id=$1 and person_id=$2', [listingId, personId]);
       if (rows.length) throw new CampusError('You have checked in, so you are staying in.');
       return;
     }
+    // Logged only when the listing is a plan on a want (lib/campus/plan-steps.ts).
+    await logStep(q, { listingId, personId, kind: 'dropped', by: 'person' }, now);
+    await q.query('delete from campus_outing_member where outing_id=$1 and person_id=$2', [gone.outingId, personId]);
     await q.query('delete from campus_invite where outing_id=$1 and inviter_id=$2', [gone.outingId, personId]);
     await sweep(q, gone.outingId);
   });
@@ -155,6 +162,8 @@ export async function checkIn(db: Db, personId: string, listingId: string, now: 
       const away = metres([at.lon, at.lat], [row.lon, row.lat]);
       if (away - Math.min(Math.max(at.accuracy, 0) || 0, ROUGH) > NEAR) throw new CampusError(`You look about ${Math.round(away / 50) * 50} m from ${row.placeName}. Check in when you get there.`);
     }
+    // The first press only; a second keeps the first time. Logged only when the listing is a plan on a want.
+    if (!row.here) await logStep(q, { listingId, personId, kind: 'checked_in', by: 'person' }, now);
     const { rows: [saved] } = await q.query<{ at: string }>('update campus_outing_member set checked_in_at=coalesce(checked_in_at,$3) where outing_id=$1 and person_id=$2 returning checked_in_at as at', [row.outingId, personId, now.toISOString()]);
     return saved;
   });
