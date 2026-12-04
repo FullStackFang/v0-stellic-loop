@@ -38,7 +38,7 @@
 - [x] 3.2 Leave event wants out of the Wants list; `askAgain` skips them; the daily cron closes them when their event ends
 - [x] 3.3 Split event wants from typed wants on the trial counts page
 - [x] 3.4 Campus page: feed events show Go with with the stepper, and the link out (D10)
-- [ ] 3.5 `POST /api/ext/go` (Go with, Can't) with the token; the card's feed-event button calls it
+- [x] 3.5 `POST /api/ext/go` (Go with, Can't) with the token; the card's feed-event button calls it
 
 ## 4. Picks (server)
 
