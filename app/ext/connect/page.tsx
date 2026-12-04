@@ -26,7 +26,7 @@ export default async function ExtConnectPage() {
   const campus = await lookingAt() ?? viewer.campus ?? await findCampus(db(), DEFAULT_CAMPUS), { bar, foot } = campus ? await siteBar({ campus, viewer, back: '/ext/connect' }) : { bar: null, foot: null };
   return <>
     <div className="cs">{bar}
-      <div className="cs-ns"><div className="cs-ns-two">
+      <div className="cs-ns"><div className="cs-ns-two cs-tap">
         <section className="cs-ns-tk cs-ns-wide">
           <span className="cs-ns-tab">Browser extension</span>
           <div className="cs-ns-me"><span><b>See who you know on event pages</b><small>On Luma, Posh, Eventbrite and CampusGroups</small></span></div>
