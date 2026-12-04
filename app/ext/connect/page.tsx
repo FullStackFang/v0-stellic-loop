@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { extConnected, extReady } from '@/lib/campus/ext';
-import { campusViewer, signInHref } from '@/lib/campus/session';
+import { findCampus } from '@/lib/campus/listings';
+import { DEFAULT_CAMPUS } from '@/lib/campus/schools';
+import { campusViewer, lookingAt, signInHref } from '@/lib/campus/session';
 import { siteBar } from '../../c/site-bar';
 import { ConnectButton } from './connect-button';
 import '../../c/no-school.css';
@@ -20,7 +22,8 @@ export default async function ExtConnectPage() {
   const viewer = await campusViewer();
   if (!viewer) redirect(signInHref('/ext/connect'));
   const ready = await extReady(db()), connected = ready && await extConnected(db(), viewer.personId);
-  const campus = viewer.campus, { bar, foot } = campus ? await siteBar({ campus, viewer, back: '/ext/connect' }) : { bar: null, foot: null };
+  // The bar, as on Doodles and Ink: from the campus last looked at, else their own, else the default one.
+  const campus = await lookingAt() ?? viewer.campus ?? await findCampus(db(), DEFAULT_CAMPUS), { bar, foot } = campus ? await siteBar({ campus, viewer, back: '/ext/connect' }) : { bar: null, foot: null };
   return <>
     <div className="cs">{bar}
       <div className="cs-ns"><div className="cs-ns-two">
