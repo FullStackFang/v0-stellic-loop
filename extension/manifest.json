@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Loopd",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "This week across your campus, who you know is going, and Go with on event pages of Luma, Posh, Eventbrite and CampusGroups.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -36,7 +36,7 @@
     "default_path": "panel.html"
   },
   "oauth2": {
-    "client_id": "REPLACE_WITH_CHROME_EXTENSION_CLIENT_ID.apps.googleusercontent.com",
+    "client_id": "429771147970-pnegsh8e5vk72ua0uqc28pjtnsc9if05.apps.googleusercontent.com",
     "scopes": [
       "https://www.googleapis.com/auth/calendar.freebusy"
     ]
