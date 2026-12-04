@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loopd extension · how it looks in Chrome</title>
+<!-- The extension as it renders on a laptop: a CampusGroups event page with the Loopd card on it (card.js, a copy of
+     extension/card.js), and the side panel beside it (panel.html, the real panel.js with stub.js's sample week).
+     After changing the extension, copy card.js, panel.js and rules.js here again. -->
+<style>
+@font-face { font-family: LoopdArchivo; src: url(/fonts/Archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { display: grid; place-items: center; padding: 20px; background: oklch(90% 0.01 250); font-family: system-ui, "Segoe UI", sans-serif; }
+.win { width: min(100%, 1400px); height: min(100%, 860px); display: grid; grid-template-rows: auto 1fr; border-radius: 12px; overflow: hidden; background: white; box-shadow: 0 0 0 1px oklch(75% 0.01 250), 0 24px 50px -24px oklch(25% 0.03 250 / .5); }
+.chrome { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; background: oklch(94% 0.006 250); border-bottom: 1px solid oklch(86% 0.008 250); font-size: 12.5px; color: oklch(35% 0.01 250); }
+.dots { display: flex; gap: 7px; } .dots i { width: 12px; height: 12px; border-radius: 50%; background: oklch(80% 0.01 250); }
+.url { flex: 1; height: 30px; display: flex; align-items: center; padding: 0 14px; border-radius: 99px; background: white; }
+.ext { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: oklch(88% 0.02 250); }
+.ext img { width: 18px; height: 18px; }
+.body { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+/* the event page (a stand-in for CampusGroups) */
+.site { position: relative; overflow: hidden; display: grid; grid-template-rows: auto 1fr; color: oklch(30% 0.02 250); }
+.cg { height: 48px; display: flex; align-items: center; padding: 0 22px; background: oklch(42% 0.12 255); color: white; font-weight: 700; }
+.page { overflow: auto; padding: 0 0 40px; }
+.banner { height: 230px; } .banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ev { max-width: 620px; padding: 22px 28px; display: grid; gap: 12px; }
+.ev h1 { font-size: 26px; font-weight: 700; }
+.ev dl { display: grid; grid-template-columns: 80px 1fr; gap: 6px 12px; font-size: 14px; } .ev dt { color: oklch(50% 0.02 250); }
+.ev p { font-size: 14px; line-height: 1.55; color: oklch(42% 0.02 250); }
+.rsvp { justify-self: start; height: 38px; padding: 0 18px; display: inline-flex; align-items: center; border-radius: 6px; background: oklch(42% 0.12 255); color: white; font-weight: 600; font-size: 14px; }
+/* the Loopd card sits over the page, as on a real one */
+#card { position: absolute; inset: 0; pointer-events: none; } #card > * { pointer-events: auto; }
+/* Chrome's side panel */
+.side { display: grid; grid-template-rows: 36px 1fr; border-left: 1px solid oklch(82% 0.01 250); min-height: 0; }
+.side header { display: flex; align-items: center; gap: 8px; padding: 0 12px; background: oklch(96% 0.005 250); border-bottom: 1px solid oklch(88% 0.008 250); font-size: 12.5px; }
+.side header img { width: 16px; height: 16px; }
+.side iframe { width: 100%; height: 100%; border: 0; display: block; }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">cornell.campusgroups.com/rsvp?id=2310172</span><span class="ext" title="Loopd"><img src="/icon.svg" alt=""></span></div>
+  <div class="body">
+    <div class="site">
+      <div class="cg">CampusGroups</div>
+      <div class="page">
+        <div class="banner"><img src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&h=460&fit=crop&auto=format&q=70" alt=""></div>
+        <div class="ev"><h1>Founders Night: pitch practice</h1>
+          <dl><dt>When</dt><dd>Tue, Dec 8 · 6:00 – 8:00 PM</dd><dt>Where</dt><dd>Gates Hall G01</dd><dt>Host</dt><dd>eLab</dd></dl>
+          <p>Bring a two-minute pitch and get feedback from founders and fellow students. Pizza after.</p><span class="rsvp">RSVP</span></div>
+      </div>
+      <div id="card"></div>
+    </div>
+    <div class="side"><header><img src="/icon.svg" alt="">Loopd</header><iframe src="panel.html" title="The Loopd side panel"></iframe></div>
+  </div>
+</div>
+<script src="card.js"></script>
+<script>
+  // The card as content.js draws it, in a shadow root, on this page instead of fixed to the window.
+  const kit = { field: 'oklch(82% 0.12 38)', ink: 'oklch(24% 0.035 30)', action: 'oklch(48.5% 0.185 27)' };
+  const face = (n, first) => ({ first, photo: `/animals/${String(n).padStart(2, '0')}.webp` });
+  let answer = { state: 'known', campus: 'Cornell', kit, known: [face(3, 'Priya'), face(7, 'Sam')], others: 4, go: { listing: 'x', would: 6, mine: null, going: false } };
+  let stepping = false, min = 3;
+  const host = document.getElementById('card'), root = host.attachShadow({ mode: 'open' });
+  function render() {
+    const style = document.createElement('style');
+    style.textContent = LoopdCard.CSS + '.card { position: absolute; }';
+    const on = { in() {}, leave() {}, copy() {}, close() { host.hidden = true; }, stepper() { stepping = true; render(); }, step(by) { min = Math.min(50, Math.max(2, min + by)); render(); },
+      go(n) { answer = { ...answer, go: { ...answer.go, mine: n, would: answer.go.would + 1 } }; stepping = false; render(); }, cant() { answer = { ...answer, go: { ...answer.go, mine: null } }; render(); } };
+    root.replaceChildren(style, LoopdCard.draw(answer, on, { stepping, min }));
+  }
+  render();
+</script>
+</body>
+</html>
