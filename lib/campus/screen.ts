@@ -19,6 +19,9 @@ import { campusPlaces, placeTag, PLACES_REQUIRED } from './places';
 import { checkInOpen, dayLabel, endOf, localParts, timeLabel } from './time';
 import type { Coupon, Face, Live, Screen, Seat, Spot, Stub, Ticket, Viewer } from './view';
 import { withoutOthersWantPlans } from './want-plans';
+import { extReady } from './ext-page';
+import { familyReady } from './family';
+import { goStates } from './intents';
 
 // Everything the campus screen shows one viewer (design D16, D19). What a person may see of others is decided here and
 // nowhere else: first names and photos of people they know and of the people in their own outing, a count for the rest,
@@ -74,6 +77,11 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
   // A plan on a want shows here only to the people going; everyone else sees it on its want (openspec conditional-intents, D11).
   listings = await withoutOthersWantPlans(db, listings, new Set(me ? outings.filter(outing => outing.members.some(member => member.personId === me)).map(outing => outing.listingId) : []));
 
+  // Feed events: their own page to link out to (design D10), and Go with (design D5) once that migration is in.
+  const feedIds = listings.filter(listing => listing.origin === 'feed').map(listing => listing.id);
+  const [pages, goes, goReady] = await Promise.all([
+    feedIds.length && await extReady(db) ? db.query<{ id: string; url: string }>('select id,source_url as url from campus_listing where id=any($1::uuid[]) and source_url is not null', [feedIds]).then(result => new Map(result.rows.map(row => [row.id, row.url]))) : new Map<string, string>(),
+    goStates(db, me, feedIds), familyReady(db)]);
   const openIds = listings.filter(listing => listing.timeOpen).map(listing => listing.id);
   const [known, times, invited, groupUses, used, timePicks] = await Promise.all([
     me ? knownTo(db, me) : new Map<string, string>(),
@@ -173,12 +181,15 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
       }
     }
 
+    // A feed event is gone with, at each person's own number (openspec events-across-cornell, design D6).
+    const held = goes.get(listing.id), going = !!held?.going, go: NonNullable<Ticket['go']> | null = feed && goReady ? { would: held?.would.length ?? 0, mine: held?.mine ?? null, going } : null;
     let action: Ticket['action'] = null, status: string | null = null;
-    if (!mine) action = joinToken ? 'join' : feed ? 'register' : 'in';
+    if (!mine) action = joinToken ? 'join' : go ? 'go' : feed ? 'register' : 'in';
+    else if (go && !going) action = 'go';
     else if (usedAt) status = `Used ${timeLabel(tz, usedAt)}`;
     else if (open && !iAmHere) action = 'checkin';
     else if (got) action = 'use';
-    else status = iAmHere ? 'Checked in' : feed ? 'Registered' : "You're in";
+    else status = iAmHere ? 'Checked in' : go ? 'Going' : feed ? 'Registered' : "You're in";
 
     const at = localParts(tz, new Date(listing.startsAt)), today = at.date === localParts(tz, now).date;
     const short = stub.kind === 'group' && stub.state === 'near';
@@ -210,7 +221,8 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
       going: listing.going, stub, how,
       known: knownGoing.map(member => ({ ...face(member.personId, { here: member.here }), why: known.get(member.personId)! })),
       mine: mine && self ? {
-        token: mine.token, registered: self.registered, here: iAmHere, canLeave: !iAmHere,
+        // Off an event's plan is "Can't", not Leave: the rule would put them back.
+        token: mine.token, registered: self.registered, here: iAmHere, canLeave: !iAmHere && !go,
         canEdit: listing.origin === 'member' && listing.postedBy === me && Date.parse(listing.timeOpen ? listing.endsAt ?? listing.startsAt : listing.startsAt) > now.getTime(),
         canCancel: listing.origin === 'member' && listing.postedBy === me && endOf(listing.startsAt, listing.endsAt) > now.getTime(),
         members: mine.members.map(member => face(member.personId, { here: member.here, me: member.personId === me })),
@@ -218,7 +230,7 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
       } : null,
       // Only the line, the size and the end: what the deal really is stays on the admin page.
       deal: listing.dealId && found ? { line: found.text, need: found.reward.headCount!, until: listing.endsAt ? `until ${timeLabel(tz, listing.endsAt)}` : null } : null,
-      action, status, joinToken,
+      action, status, joinToken, go, page: pages.get(listing.id) ?? null,
       member, byFace: member && me && listing.postedBy ? face(listing.postedBy) : null, timeOpen, setBy,
     };
   });

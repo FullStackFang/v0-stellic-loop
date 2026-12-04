@@ -7,6 +7,8 @@ Publishing is the founder's step. Nothing here has been submitted.
 - Icons: the store needs a 128×128 icon (and the manifest should list 16, 48 and 128). None are in the folder yet.
 - Screenshots: 1280×800, at least one. The four states of `public/demo/mockups-six-adds.html` section 3, on real pages.
 - Remove `http://localhost:3000/*` from `host_permissions` and from the connect content script's `matches` in `manifest.json` for the store build.
+- Visibility: publish as **Unlisted** for the pilot (openspec events-across-cornell); students get the link from Loopd.
+- Google Calendar: the OAuth client for the extension's id (`key` in `manifest.json`) replaces `REPLACE_WITH_CHROME_EXTENSION_CLIENT_ID` in `oauth2.client_id`, with the pilot's students as test users.
 - Luma's and Eventbrite's terms on extensions that draw over their pages have not been read (design, Open Questions).
 
 ## Listing
@@ -22,8 +24,11 @@ Found an event on Luma, Posh, Eventbrite or CampusGroups? Loopd shows you, on th
 - Press I'm in to join the group of people you know, the same as in Loopd.
 - Copy the group's link, or open Loopd to invite people.
 - New event? I'm in adds it to your campus's list in Loopd.
+- Open the side panel for this week across your school's campuses, three picks for you, and Go with: you go once enough people are in at your own number.
+- Standing rules ("talks on Tuesdays if 3 go, when I'm free") are read by Chrome's built-in model, on your laptop.
+- Connect Google Calendar and busy times drop out of your picks. The calendar is read on your laptop only.
 
-Loopd never registers you on the other site, and never reads the page. It runs only on single event pages of those four sites, and the only thing it sends Loopd is the address of the page you are on.
+Loopd never registers you on the other site. It sends Loopd only the address of event pages you open, a room for events open to everyone, what you press (Go with, Can’t, Not for me) and which events match your rules. Never your calendar, your rules, members-only events or anything from other pages. On a CampusGroups event page you are signed in to, it reads the room; members-only events stay in the extension, for you alone.
 
 Needs a Loopd account with a school email.
 
@@ -34,7 +39,10 @@ Needs a Loopd account with a school email.
 **Single purpose:** Show, on event pages of Luma, Posh, Eventbrite and CampusGroups, which people the user knows on Loopd are going, and let them join.
 
 **Permissions, and why:**
-- `storage`: keeps the extension's own Loopd token on this computer.
+- `storage`: keeps the extension's own Loopd token, your rules and the members-only events you saw, on this computer.
+- `sidePanel`: the week, picks and rules open beside the page from the toolbar button.
+- `identity`: asks Google for read-only free/busy on your calendar when you press Connect calendar.
+- Host access to `www.googleapis.com`: to ask Google Calendar for free/busy, from the extension only.
 - Host access to `lu.ma`, `luma.com`, `posh.vip`, `eventbrite.com` and `*.campusgroups.com`: to draw the card on their event pages.
 - Host access to `getloopdin.social`: to ask Loopd about the event page, and to receive the token when the user presses Connect.
 
@@ -42,8 +50,10 @@ Needs a Loopd account with a school email.
 
 **Data collected (Chrome's form):**
 - Web history: **yes, limited**: the address of the event page the user is on, only on single event pages of the four sites, sent to Loopd to look the event up. It is not stored by the lookup.
+- Website content: **yes, limited**: the room shown on a CampusGroups event page, sent only when Loopd lists the event as open to everyone.
+- User activity: **yes, limited**: Go with, Can't and Not for me presses, and the ids of events matching the user's rules (never the rules).
 - Authentication information: **yes**: the extension's own token, issued by Loopd, kept in extension storage. It can only look up an event, say I'm in, and leave.
-- Personally identifiable information, health, financial, personal communications, location, user activity, website content: **no**.
+- Personally identifiable information, health, financial, personal communications, location: **no**. Calendar free/busy is read on the laptop and never leaves it.
 
 **Certifications:** Data is not sold to third parties; not used or transferred for purposes unrelated to the single purpose; not used to determine creditworthiness or for lending.
 

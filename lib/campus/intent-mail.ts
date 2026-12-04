@@ -6,7 +6,7 @@ import { sessionSecret } from '../session';
 import { appUrl } from '../url';
 import { money, planWhen } from './agent-acts';
 import { CampusError } from './errors';
-import { answerAgain, answerPlan, askAgain, lapsePlans, leaveIntent } from './intents';
+import { answerAgain, answerPlan, askAgain, closeEventWants, lapsePlans, leaveIntent } from './intents';
 
 // The want emails (openspec conditional-intents, design D7), in the shape of Loopd When's outbox: rows are queued as
 // things happen, and this run (app/api/cron/intent-mail, every 15 minutes) claims and sends them, each once, trying
@@ -90,10 +90,12 @@ export async function pressLink(db: Db, token: string, now: Date = new Date()): 
   }
 }
 
-/** Lapses plans that started without being on, asks "Same time next week?", and sends what is queued. */
+/** Lapses plans that started without being on, closes the wants of events that ended, asks "Same time next week?", and sends what is queued. */
 export async function drainIntentMail(db: Db, carrier: Carrier, o: { now?: Date; budgetMs?: number } = {}): Promise<MailRun> {
   const now = o.now ?? new Date(), at = now.toISOString(), stopAt = Date.now() + (o.budgetMs ?? 45_000);
   const run: MailRun = { lapsed: await lapsePlans(db, now), asked: await db.tx(q => askAgain(q, now)), sent: 0, failed: 0, retrying: 0 };
+  // An event's want closes when its event ends (openspec events-across-cornell, design D5).
+  await closeEventWants(db, now);
   const from = carrier.from ?? process.env.INTENT_MAIL_FROM ?? process.env.WHEN_FROM;
   // Without the site's address every link in an email would lead nowhere.
   if (!carrier.email || !from || !appUrl('/').startsWith('https://')) return run;

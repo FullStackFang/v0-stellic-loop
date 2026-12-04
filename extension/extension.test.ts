@@ -83,3 +83,125 @@ describe('the card',()=>{
   expect(node.querySelector('b')!.textContent).toBe('<img src=x onerror=alert(1)>');
  });
 });
+
+// Spec: openspec/changes/events-across-cornell (design D5, D8, D11, D12, D13): standing rules on the laptop, free/busy,
+// the CampusGroups room, members-only events kept local, and Go with on the card.
+type Rule={text:string;tags:string[];days:string[];from:string|null;to:string|null;min:number;free:boolean};
+type Rules={parseRule(text:string,tags:string[]):Rule;readRule(text:string,tags:string[],lm?:unknown):Promise<{rule:Rule;by:string}>;matches(rule:Rule,event:object,busy:object[]|null):boolean;
+ ruleMatches(rules:Rule[],events:object[],busy:object[]|null):{event:{id:string};min:number}[];topPicks(c:{id:string;why:string}[],events:object[],busy:object[]|null):{id:string}[];
+ freeBusy(token:string,from:number,to:number,fetchFn:unknown):Promise<object[]|null>;icsFor(item:object,now?:Date):string|null};
+type Reading={readCampusGroups(doc:Document):{title:string;room:string;address:string;when:{starts:string;ends:string|null}|null};pageAction(answer:object|null,href:string):string};
+let rules:Rules,reading:Reading;
+beforeAll(()=>{
+ (0,eval)(readFileSync(join(__dirname,'rules.js'),'utf8'));
+ rules=(globalThis as unknown as {LoopdRules:Rules}).LoopdRules;reading=pages as unknown as Reading;
+});
+const TAGS=['talks','games','music','food'];
+// Tuesday 8 December 2026, 6pm in Ithaca.
+const talk={id:'a',startsAt:'2026-12-08T23:00:00Z',endsAt:'2026-12-09T00:30:00Z',tz:'America/New_York',tags:['talks'],mine:null};
+
+describe('standing rules',()=>{
+ it('the plain reading, when Chrome has no built-in model, fills the pills',async()=>{
+  const {rule,by}=await rules.readRule('Talks on Tuesdays if 3 go, when I’m free',TAGS,undefined);
+  expect(by).toBe('form');
+  expect(rule).toMatchObject({tags:['talks'],days:['Tuesday'],min:3,free:true,from:null});
+  expect(rules.parseRule('games on weekends evenings',TAGS)).toMatchObject({tags:['games'],days:['Sunday','Saturday'].sort((a,b)=>['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].indexOf(a)-['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].indexOf(b)),from:'17:00',min:2,free:false});
+ });
+ it('the built-in model is held to the family’s tags; a tag not on the list is dropped',async()=>{
+  const prompt=vi.fn(async()=>JSON.stringify({tags:['talks','karaoke'],days:['Tuesday'],from:'17:00',to:'22:00',min_people:4,only_if_free:false}));
+  const lm={availability:async()=>'available',create:async()=>({prompt,destroy(){}})};
+  const {rule,by}=await rules.readRule('talks tuesday nights if 4 go',TAGS,lm);
+  expect(by).toBe('model');
+  expect(rule).toMatchObject({tags:['talks'],days:['Tuesday'],from:'17:00',to:'22:00',min:4,free:false});
+  expect((prompt.mock.calls[0] as unknown[])[1]).toMatchObject({responseConstraint:{properties:{tags:{items:{enum:TAGS}}}}});
+ });
+ it('a model that fails falls back to the plain reading',async()=>{
+  const lm={availability:async()=>'available',create:async()=>({prompt:async()=>'not json',destroy(){}})};
+  expect((await rules.readRule('music if 5 go',TAGS,lm))).toMatchObject({by:'form',rule:{tags:['music'],min:5}});
+ });
+ it('matches on tag, day and hours; an event already pressed does not match again',()=>{
+  const rule=rules.parseRule('talks on tuesdays after 5pm if 3 go',TAGS);
+  expect(rules.matches(rule,talk,null)).toBe(true);
+  expect(rules.matches(rule,{...talk,tags:['games']},null)).toBe(false);
+  expect(rules.matches(rule,{...talk,startsAt:'2026-12-09T23:00:00Z'},null)).toBe(false);
+  expect(rules.matches(rule,{...talk,startsAt:'2026-12-08T15:00:00Z'},null)).toBe(false);
+  expect(rules.ruleMatches([rule],[talk,{...talk,id:'b',mine:3}],null)).toEqual([{event:talk,min:3}]);
+ });
+});
+
+describe('free/busy',()=>{
+ const busy=[{start:'2026-12-08T22:30:00Z',end:'2026-12-08T23:30:00Z'}];
+ it('a “when I’m free” rule matches only with a calendar that says free',()=>{
+  const rule=rules.parseRule('talks when I’m free',TAGS);
+  expect(rules.matches(rule,talk,null)).toBe(false);
+  expect(rules.matches(rule,talk,busy)).toBe(false);
+  expect(rules.matches(rule,talk,[])).toBe(true);
+ });
+ it('busy picks drop out, and three are shown at most',()=>{
+  const events=['a','b','c','d','e'].map((id,n)=>({...talk,id,startsAt:n?`2026-12-1${n}T23:00:00Z`:talk.startsAt}));
+  const shown=rules.topPicks(events.map(event=>({id:event.id,why:'x'})),events,busy);
+  expect(shown.map(pick=>pick.id)).toEqual(['b','c','d']);
+ });
+ it('asks Google only, without cookies, and gives null when it fails',async()=>{
+  const fetchFn=vi.fn(async()=>new Response(JSON.stringify({calendars:{primary:{busy}}})));
+  expect(await rules.freeBusy('tok',0,86400000,fetchFn)).toEqual(busy);
+  const [url,init]=fetchFn.mock.calls[0] as unknown as [string,RequestInit];
+  expect(url).toBe('https://www.googleapis.com/calendar/v3/freeBusy');
+  expect(init).toMatchObject({credentials:'omit',headers:{authorization:'Bearer tok'}});
+  expect(await rules.freeBusy('tok',0,1,async()=>new Response('',{status:401}))).toBeNull();
+  expect(await rules.freeBusy('tok',0,1,async()=>{throw new Error('offline');})).toBeNull();
+ });
+});
+
+const doc=(html:string)=>new DOMParser().parseFromString(html,'text/html');
+describe('a CampusGroups page',()=>{
+ it('the room, title and time a signed-in student sees',()=>{
+  const seen=reading.readCampusGroups(doc('<h1>Resume Drop-in</h1><div itemprop="location"><span itemprop="name">Gates Hall G01</span><span itemprop="address">Ithaca, NY</span></div><div class="rsvp__event-date">Tuesday, December 8, 2026 6:00 PM - 7:30 PM</div>'));
+  expect(seen).toMatchObject({title:'Resume Drop-in',room:'Gates Hall G01',address:'Ithaca, NY'});
+  expect(seen.when?.starts).toBe(new Date('December 8 2026 6:00 PM').toISOString());
+  expect(seen.when?.ends).toBe(new Date('December 8 2026 7:30 PM').toISOString());
+ });
+ it('a label before the value works; a public page’s “Sign in to” is no room',()=>{
+  expect(reading.readCampusGroups(doc('<h1>X</h1><dl><dt>Location</dt><dd>Statler Hall 196</dd></dl>')).room).toBe('Statler Hall 196');
+  expect(reading.readCampusGroups(doc('<h1>X</h1><div class="event-location">Sign in to see the location</div>')).room).toBe('');
+ });
+ it('the room goes only for an event listed as open; an unlisted one is kept on the laptop; nothing elsewhere',()=>{
+  const cg='https://cornell.campusgroups.com/rsvp?id=7';
+  expect(reading.pageAction({state:'none',listed:true,room:'x'},cg)).toBe('room');
+  expect(reading.pageAction({state:'none',listed:true},cg)).toBe('none');
+  expect(reading.pageAction({state:'new'},cg)).toBe('keep');
+  expect(reading.pageAction({state:'out'},cg)).toBe('none');
+  expect(reading.pageAction({state:'refused'},cg)).toBe('none');
+  expect(reading.pageAction({state:'new'},'https://lu.ma/x')).toBe('none');
+ });
+ it('a kept event can go to the calendar as a file made here',()=>{
+  const ics=rules.icsFor({url:'https://cornell.campusgroups.com/rsvp?id=9',title:'Board, dinner; members',starts:'2026-12-08T23:00:00.000Z',ends:null,room:'Willard Straight'},new Date('2026-12-04T12:00:00Z'))!;
+  expect(ics).toContain('DTSTART:20261208T230000Z');
+  expect(ics).toContain('DTEND:20261209T010000Z');
+  expect(ics).toContain('SUMMARY:Board\\, dinner\\; members');
+  expect(ics).toContain('LOCATION:Willard Straight');
+  expect(rules.icsFor({title:'No time'})).toBeNull();
+ });
+});
+
+describe('Go with on the card',()=>{
+ const go={listing:'00000000-0000-4000-8000-000000000001',would:2,mine:null};
+ it('a feed event shows Go with in place of I’m in, then the stepper',()=>{
+  const act={...on(),stepper:vi.fn(),step:vi.fn(),go:vi.fn(),cant:vi.fn()};
+  const first=card.draw({state:'none',campus:'Cornell',kit,others:0,invite:null,seen:true,go},act);
+  expect(buttons(first)).toContain('Go with');
+  expect(buttons(first)).not.toContain('I’m in');
+  const stepper=(card.draw as (a:object,o:object,s:object)=>HTMLElement)({state:'none',campus:'Cornell',kit,others:0,invite:null,go},act,{stepping:true,min:3});
+  expect(stepper.textContent).toContain('I’d go if at least−3+');
+  (stepper.querySelector('[aria-label="One more"]') as HTMLButtonElement).click();
+  expect(act.step).toHaveBeenCalledWith(1);
+  [...stepper.querySelectorAll('button')].find(each=>each.textContent==='Count me in')!.click();
+  expect(act.go).toHaveBeenCalledWith(3);
+ });
+ it('once pressed: the person’s own number, the count, and Can’t',()=>{
+  const act={...on(),cant:vi.fn()},node=card.draw({state:'none',campus:'Cornell',kit,others:0,invite:null,go:{...go,mine:4}},act);
+  expect(node.textContent).toContain('You’d go if at least 4 go. 2 would go.');
+  [...node.querySelectorAll('button')].find(each=>each.textContent==='Can’t')!.click();
+  expect(act.cant).toHaveBeenCalled();
+ });
+});

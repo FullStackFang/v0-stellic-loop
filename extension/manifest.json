@@ -1,17 +1,36 @@
 {
   "manifest_version": 3,
   "name": "Loopd",
-  "version": "0.1.0",
-  "description": "See who you know is going, on Luma, Posh, Eventbrite and CampusGroups event pages.",
+  "version": "0.2.0",
+  "description": "This week across your campus, who you know is going, and Go with on event pages of Luma, Posh, Eventbrite and CampusGroups.",
   "minimum_chrome_version": "116",
-  "permissions": ["storage"],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx2OAV8x5PEDhfhrPnoDq7HTttY9yg1/9piXNYJqTKRL2Ruw1Mq6Hb1I/IEetIvsfzHpaDfGSpssApu+GdcpmGQEltSI2M1PS3vACrY+kKvdrvSgR6DU1RMajoAD64LjRdby7DPB1t01VaGGaEi9dhvXwJV7x4Eh6vA8CsiBbi36An7u49voB+WcKgP6plL1jQrD/3zhjDnI5PJuEI25fQLhw63KBx2/dchFoTMsHCYi4XD3HSvK7N/NHfU6baL5Wc4Kqo9GEtLsZagsjWK2+ovSqyv/3I7icmH21Uu5pLfZgnN85zX9NWIhkUgi4S5JU5f02wGmEzmXTMhroRibGvQIDAQAB",
+  "permissions": [
+    "storage",
+    "sidePanel",
+    "identity"
+  ],
   "host_permissions": [
     "https://www.getloopdin.social/*",
     "https://getloopdin.social/*",
-    "http://localhost:3000/*"
+    "http://localhost:3000/*",
+    "https://www.googleapis.com/*"
   ],
-  "background": { "service_worker": "worker.js" },
-  "action": { "default_title": "Show the Loopd card" },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "Open Loopd"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "oauth2": {
+    "client_id": "REPLACE_WITH_CHROME_EXTENSION_CLIENT_ID.apps.googleusercontent.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/calendar.freebusy"
+    ]
+  },
   "content_scripts": [
     {
       "matches": [
@@ -22,7 +41,11 @@
         "https://www.eventbrite.com/*",
         "https://*.campusgroups.com/*"
       ],
-      "js": ["pages.js", "card.js", "content.js"],
+      "js": [
+        "pages.js",
+        "card.js",
+        "content.js"
+      ],
       "run_at": "document_idle"
     },
     {
@@ -31,7 +54,9 @@
         "https://getloopdin.social/ext/connect*",
         "http://localhost:3000/ext/connect*"
       ],
-      "js": ["connect.js"],
+      "js": [
+        "connect.js"
+      ],
       "run_at": "document_start"
     }
   ]

@@ -34,7 +34,7 @@ export default async function MetricsPage() {
 const ARM_WORDS = { threshold: 'With the threshold', open: 'Without (open)' } as const;
 /** The wants trial (openspec conditional-intents, design D9): counts by arm, since the start, wants marked as test left out. */
 function TrialTable({ trial }: { trial: TrialCounts }) {
-  const arm = (key: 'threshold' | 'open') => trial.arms.find(row => row.arm === key)!;
+  const arm = (key: 'threshold' | 'open', arms = trial.arms) => arms.find(row => row.arm === key)!;
   const rows: [string, keyof Omit<TrialCounts['arms'][number], 'arm'>][] = [['Wants posted', 'wants'], ['Wants with a plan', 'withPlan'], ['Plans on', 'plansOn'], ['People going', 'going'],
     ['People who checked in', 'checkedIn'], ['Wants met again', 'metAgain'], ['Acts done', 'actsDone'], ['Acts refused (each one is a defect)', 'actsRefused']];
   const read = (reader: 'model' | 'rules', key: 'readings' | 'corrected' | 'abandoned') => trial.readings.filter(row => row.reader === reader).reduce((sum, row) => sum + row[key], 0);
@@ -42,6 +42,10 @@ function TrialTable({ trial }: { trial: TrialCounts }) {
     <p className="emba-meta">Since the start, by arm. Counts only. Wants marked as test are left out: {trial.leftOut}.</p>
     <table><thead><tr><th scope="col">Count</th><th scope="col">{ARM_WORDS.threshold}</th><th scope="col">{ARM_WORDS.open}</th></tr></thead>
       <tbody>{rows.map(([label, key]) => <tr key={key}><th scope="row">{label}</th><td>{arm('threshold')[key]}</td><td>{arm('open')[key]}</td></tr>)}</tbody></table>
+    {trial.eventArms && <><p className="emba-meta">Events people pressed Go with on, apart from the wants they typed.</p>
+      <table><thead><tr><th scope="col">Event wants</th><th scope="col">{ARM_WORDS.threshold}</th><th scope="col">{ARM_WORDS.open}</th></tr></thead>
+        <tbody>{rows.map(([label, key]) => <tr key={key}><th scope="row">{label.replace(/^Wants/, 'Events')}</th><td>{arm('threshold', trial.eventArms!)[key]}</td><td>{arm('open', trial.eventArms!)[key]}</td></tr>)}</tbody></table></>}
+    {trial.ruleMatches && <p className="emba-meta">Rule matches shown in the extension: {trial.ruleMatches.shown}, pressed: {trial.ruleMatches.tapped}.</p>}
     <table><thead><tr><th scope="col">Reading the line</th><th scope="col">By the model</th><th scope="col">By the rules</th></tr></thead>
       <tbody>{(['readings', 'corrected', 'abandoned'] as const).map(key => <tr key={key}><th scope="row">{key[0].toUpperCase() + key.slice(1)}</th><td>{read('model', key)}</td><td>{read('rules', key)}</td></tr>)}</tbody></table>
     <form action={markTrialAction}><label>A want’s id or link <input name="want" required /></label> <button name="back" value="no">Mark as test</button> <button name="back" value="yes">Count it again</button></form>

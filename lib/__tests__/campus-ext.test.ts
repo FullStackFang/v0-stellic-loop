@@ -111,8 +111,9 @@ describe('what the card shows',()=>{
   expect(card).toEqual({state:'none',campus:'Cornell',kit:expect.any(Object),seen:true,others:1});
   expect(said(card)).not.toContain('Sam');
  });
- it('is new to Loopd when no event on their campus has that page',async()=>{
-  const ana=await person('Ana Lopez');await event('https://luma.com/fall-founders-mixer','cornell-tech');
+ it('is new to Loopd when no event on their campuses has that page',async()=>{
+  // Cornell Tech's events are Ithaca's too (openspec events-across-cornell, design D1); another school's are not.
+  const ana=await person('Ana Lopez');await event('https://luma.com/fall-founders-mixer','nyu');
   expect(await lookUp(t.db,ana,LUMA,NOW,options)).toMatchObject({state:'none',seen:false,others:0});
  });
  it('shows nothing for a page that is not one event',async()=>{

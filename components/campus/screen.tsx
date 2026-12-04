@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { SignInHere, type Door } from './sign-in-here';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { changeCampusAction, checkInAction, faceAction, cancelPlanAction, imInAction, inviteAction, pickTimeAction, setTimeAction, joinAction, leaveAction, ownFaceAction, useCouponAction as markCouponUsed, useRewardAction as markRewardUsed, type ActResult } from '@/app/c/actions';
+import { cantGoWithAction, changeCampusAction, checkInAction, faceAction, cancelPlanAction, goWithAction, imInAction, inviteAction, pickTimeAction, setTimeAction, joinAction, leaveAction, ownFaceAction, useCouponAction as markCouponUsed, useRewardAction as markRewardUsed, type ActResult } from '@/app/c/actions';
 import type { BarGroup } from '@/lib/campus/bar-groups';
 import { GroupLinks, TopBar } from './top-bar';
 import { animal, CUSTOM, NAMES, PHOTO } from '@/lib/campus/animals';
@@ -127,6 +127,8 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
   const [draft, setDraft] = useState(postLink ? `${postLink} ` : '');
   const keep = useCallback((text: string) => setDraft(text), []);
   // The time a poster pressed in "Pick a time", by plan, over the one most marked.
+  // The number on each event's Go with stepper, before it is pressed (openspec events-across-cornell, design D5).
+  const [fewest, setFewest] = useState<Record<string, number>>({});
   const [chosen, setChosen] = useState<Record<string, string | undefined>>({}), [cancelling, setCancelling] = useState<string | null>(null);
   const pickSpot = useCallback((tag: string) => setMapPick(was => ({ tag, n: (was?.n ?? 0) + 1 })), []);
   const byId = useMemo(() => new Map(tickets.map(ticket => [ticket.id, ticket])), [tickets]);
@@ -195,11 +197,12 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
 
   const action = (ticket: Ticket) => {
     if (flipped === `in ${ticket.id}` || flipped === `join ${ticket.id}`) return <span className="cs-pill hot">You&rsquo;re in</span>;
-    if (!viewer) return ticket.action ? <Link className="cs-btn sm go" href={signInHref}>{ticket.action === 'register' ? 'Register' : ticket.action === 'join' ? 'Join' : "I'm in"}</Link> : null;
+    if (!viewer) return ticket.action ? <Link className="cs-btn sm go" href={signInHref}>{ticket.action === 'register' ? 'Register' : ticket.action === 'go' ? 'Go with' : ticket.action === 'join' ? 'Join' : "I'm in"}</Link> : null;
     switch (ticket.action) {
       case 'in': return <button className="cs-btn sm go" disabled={busy} aria-busy={busy && pressed === `in ${ticket.id}`} onClick={() => run(`in ${ticket.id}`, () => imInAction(ticket.id), ticket.timeOpen ? undefined : () => setOpen({ id: ticket.id, pane: 'invite', fresh: true }), true)}>I&rsquo;m in</button>;
       case 'join': return <button className="cs-btn sm go" disabled={busy} aria-busy={busy && pressed === `join ${ticket.id}`} onClick={() => run(`join ${ticket.id}`, () => joinAction(ticket.joinToken!), undefined, true)}>Join</button>;
       case 'register': return <button className="cs-btn sm go" onClick={() => setOpen({ id: ticket.id, pane: 'more', fresh: open?.id !== ticket.id })}>Register</button>;
+      case 'go': return <button className="cs-btn sm go" onClick={() => setOpen({ id: ticket.id, pane: 'more', fresh: open?.id !== ticket.id })}>{ticket.go?.mine != null ? `If ${ticket.go.mine} go` : 'Go with'}</button>;
       case 'checkin': return <button className="cs-btn sm go" disabled={busy} aria-busy={busy && pressed === `checkin ${ticket.id}`} onClick={() => run(`checkin ${ticket.id}`, async () => checkInAction(ticket.id, ticket.map ? await whereNow() : null))}>{say(`checkin ${ticket.id}`, 'Check in')}</button>;
       case 'use': return <button className="cs-btn sm go" disabled={busy} aria-busy={busy && pressed === `use ${ticket.id}`} onClick={() => run(`use ${ticket.id}`, () => markRewardUsed(ticket.id))}>{say(`use ${ticket.id}`, 'Mark as used')}</button>;
       default: return ticket.status ? <span className={`cs-pill ${ticket.status.startsWith('Used') ? 'yes' : 'hot'}`}>{ticket.status}</span> : null;
@@ -260,20 +263,38 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
       <ul className="cs-facts"><li><b>{ticket.day}, {ticket.time}</b>{ticket.ends ?? 'No end time given'}</li>
         {ticket.by && <li><b>{ticket.by}</b>{ticket.source ? `Listed on ${ticket.source}` : ticket.going ? `${ticket.going} going` : 'Nobody is in yet'}</li>}
         {!map && ticket.place && <li><b>{ticket.place}</b>Where</li>}
+        {ticket.page && <li><b><a className="cs-btn sm" href={ticket.page} target="_blank" rel="noopener noreferrer nofollow">Open on {ticket.source ?? 'its page'}</a></b>Register there</li>}
         {ticket.link && <li><b><a href={ticket.link} target="_blank" rel="noopener noreferrer nofollow">{ticket.link.slice('https://'.length).split('/')[0]}</a></b>Event page</li>}
         {people.map((face, at) => <li className="who" key={at}><FaceDot face={face} /><span><b>{face.first}</b>{face.why}</span></li>)}</ul></div>
       {map && <figure className="cs-map"><FrameWait key={box} title={`Map of ${map.name}`} loading="lazy" src={`https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${map.lat}%2C${map.lon}`} /><figcaption><b>{map.name}</b>{ticket.place !== map.name ? ticket.place : ''}</figcaption></figure>}
-      <div className="cs-regact">{ticket.mine ? <>
+      <div className="cs-regact">{ticket.mine && ticket.action !== 'go' ? <>
           <small>{ticket.mine.registered ? 'You are registered, in Loopd. ' : 'You are in. '}A reward only unlocks for people who check in together, so bring them.{' '}
             {ticket.mine.canEdit && <Link className="quiet" href={`/c/${campus.slug}/post?plan=${ticket.id}`}>Change this plan</Link>}{' '}
             {/* The poster takes their plan back rather than leaving it: a second press says yes, and it leaves the list for everyone. */}
             {ticket.mine.canCancel ? <button className="quiet" disabled={busy} aria-busy={busy && pressed === `cancel ${ticket.id}`} onClick={() => cancelling === ticket.id ? run(`cancel ${ticket.id}`, () => cancelPlanAction(ticket.id), () => { setCancelling(null); setOpen(null); }) : setCancelling(ticket.id)}>
               {say(`cancel ${ticket.id}`, cancelling === ticket.id ? (ticket.mine.members.length > 1 ? `Yes, cancel it for all ${ticket.mine.members.length}` : 'Yes, cancel it') : 'Cancel this plan', false)}</button>
+            : ticket.go ? <button className="cs-btn sm" disabled={busy} aria-busy={busy && pressed === `cant ${ticket.id}`} onClick={() => run(`cant ${ticket.id}`, () => cantGoWithAction(ticket.id))}>{say(`cant ${ticket.id}`, 'Can’t', false)}</button>
             : ticket.mine.canLeave && <button className="quiet" disabled={busy} aria-busy={busy && pressed === `leave ${ticket.id}`} onClick={() => run(`leave ${ticket.id}`, () => leaveAction(ticket.id))}>{say(`leave ${ticket.id}`, 'Leave', false)}</button>}</small>
           <button className="cs-btn go" onClick={() => show(ticket.id, 'invite')}>Invite people</button></>
+        : ticket.action === 'go' && ticket.go ? goWith(ticket, ticket.go)
         : ticket.action === 'register' ? <><small>Loopd keeps your registration here, so the people you know can see you are going. {ticket.source ?? 'The organizer'} is not told: if the event asks you to register with them, do that too.</small>
           {viewer ? <button className="cs-btn go" disabled={busy} aria-busy={busy && pressed === `in ${ticket.id}`} onClick={() => run(`in ${ticket.id}`, () => imInAction(ticket.id), () => setOpen({ id: ticket.id, pane: 'invite', fresh: false }))}>{say(`in ${ticket.id}`, 'Register me')}</button> : <Link className="cs-btn go" href={signInHref}>Register me</Link>}</>
         : ticket.action === 'join' ? <><small>You were sent a link to a group going to this.</small>{action(ticket)}</> : null}</div></div>;
+  };
+
+  /**
+   * Go with people (openspec events-across-cornell, design D5): "I'd go if at least N" and Count me in. Only the viewer
+   * sees their number; everyone sees how many would go.
+   */
+  const goWith = (ticket: Ticket, go: NonNullable<Ticket['go']>) => {
+    const n = fewest[ticket.id] ?? go.mine ?? 2, set = (to: number) => setFewest(was => ({ ...was, [ticket.id]: Math.min(50, Math.max(2, to)) }));
+    return <><small>{go.mine != null ? `You’d go if at least ${go.mine} go. ` : ''}{go.would ? `${go.would} would go.` : 'Nobody has pressed it yet.'} You go once enough are in at your number, which only you see.</small>
+      {viewer ? <div className="cs-step"><span>I’d go if at least</span>
+          <button className="cs-btn sm" aria-label="One fewer" disabled={busy || n <= 2} onClick={() => set(n - 1)}>−</button><b aria-live="polite">{n}</b>
+          <button className="cs-btn sm" aria-label="One more" disabled={busy || n >= 50} onClick={() => set(n + 1)}>+</button>
+          <button className="cs-btn go" disabled={busy} aria-busy={busy && pressed === `go ${ticket.id}`} onClick={() => run(`go ${ticket.id}`, () => goWithAction(ticket.id, n))}>{say(`go ${ticket.id}`, go.mine != null ? 'Change' : 'Count me in')}</button>
+          {go.mine != null && <button className="cs-btn sm" disabled={busy} aria-busy={busy && pressed === `cant ${ticket.id}`} onClick={() => run(`cant ${ticket.id}`, () => cantGoWithAction(ticket.id))}>{say(`cant ${ticket.id}`, 'Can’t', false)}</button>}</div>
+        : <Link className="cs-btn go" href={signInHref}>Go with people</Link>}</>;
   };
 
   const invite = (ticket: Ticket) => {

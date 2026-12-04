@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import type { Db, Q } from '../db';
 import { act, money, planWhen } from './agent-acts';
 import { CampusError } from './errors';
+import { familyOf, familyReady } from './family';
 import { MOST_TAGS } from './line';
 import { insertListing } from './manage';
 import { logStep } from './plan-steps';
@@ -260,20 +261,19 @@ async function mailed(q: Q, personId: string, planId: string, kind: 'asked' | 'o
 }
 
 /** "I can" or "Can't" on a plan of a want the person is in, until it starts. "Can't" takes them off the plan. */
-export async function answerPlan(db: Db, personId: string, planId: string, answer: 'can' | 'cant', now: Date = new Date()): Promise<void> {
-  await db.tx(async q => {
-    const plan = await planRow(q, planId, true);
-    if (plan.cancelled || Date.parse(plan.startsAt) <= now.getTime()) throw new CampusError('This plan has started.');
-    if (!await isIn(q, plan.intentId, personId)) throw new CampusError('You are not in that want.');
-    await logStep(q, { planId, personId, kind: answer, by: 'person' }, now);
-    await q.query(`insert into campus_plan_answer(plan_id,person_id,answer,at) values($1,$2,$3,$4)
-      on conflict(plan_id,person_id) do update set answer=excluded.answer,at=excluded.at,stayed_at=null`, [planId, personId, answer, now.toISOString()]);
-    if (answer === 'cant' && (await q.query('select 1 from campus_outing_member where outing_id=$1 and person_id=$2', [plan.outingId, personId])).rows.length) {
-      await logStep(q, { planId, personId, kind: 'dropped', by: 'person' }, now);
-      await q.query('delete from campus_outing_member where outing_id=$1 and person_id=$2', [plan.outingId, personId]);
-    }
-    await resettle(q, planId, now);
-  });
+export const answerPlan = (db: Db, personId: string, planId: string, answer: 'can' | 'cant', now: Date = new Date()) => db.tx(q => answerPlanIn(q, personId, planId, answer, now));
+async function answerPlanIn(q: Q, personId: string, planId: string, answer: 'can' | 'cant', now: Date): Promise<void> {
+  const plan = await planRow(q, planId, true);
+  if (plan.cancelled || Date.parse(plan.startsAt) <= now.getTime()) throw new CampusError('This plan has started.');
+  if (!await isIn(q, plan.intentId, personId)) throw new CampusError('You are not in that want.');
+  await logStep(q, { planId, personId, kind: answer, by: 'person' }, now);
+  await q.query(`insert into campus_plan_answer(plan_id,person_id,answer,at) values($1,$2,$3,$4)
+    on conflict(plan_id,person_id) do update set answer=excluded.answer,at=excluded.at,stayed_at=null`, [planId, personId, answer, now.toISOString()]);
+  if (answer === 'cant' && (await q.query('select 1 from campus_outing_member where outing_id=$1 and person_id=$2', [plan.outingId, personId])).rows.length) {
+    await logStep(q, { planId, personId, kind: 'dropped', by: 'person' }, now);
+    await q.query('delete from campus_outing_member where outing_id=$1 and person_id=$2', [plan.outingId, personId]);
+  }
+  await resettle(q, planId, now);
 }
 
 /** "Stay": the person keeps going although fewer are going than they said. Asked once; this answers it. */
@@ -290,10 +290,12 @@ export async function stayOnPlan(db: Db, personId: string, planId: string, now: 
 
 /** Plans that happened between 6 and 30 hours ago and were on: whom to ask "Same time next week?". */
 async function happened(q: Q, now: Date): Promise<{ planId: string; intentId: string; cost: number; people: string[] }[]> {
+  // An event's want is never asked "Same time next week?" (openspec events-across-cornell, go-with-people).
+  const events = await familyReady(q) ? ' and i.from_listing is null' : '';
   const { rows } = await q.query<{ planId: string; intentId: string; cost: number; going: string[]; here: string[] }>(`select ip.id as "planId",ip.intent_id as "intentId",ip.cost_cents as cost,
       coalesce(array_agg(m.person_id) filter (where m.person_id is not null),'{}') as going,
       coalesce(array_agg(m.person_id) filter (where m.checked_in_at is not null),'{}') as here
-    from campus_intent_plan ip join campus_listing l on l.id=ip.listing_id join campus_intent i on i.id=ip.intent_id and i.closed_at is null
+    from campus_intent_plan ip join campus_listing l on l.id=ip.listing_id join campus_intent i on i.id=ip.intent_id and i.closed_at is null${events}
     left join campus_outing_member m on m.outing_id=ip.outing_id
     where ip.on_at is not null and l.cancelled_at is null and l.starts_at<=$1::timestamptz-interval '6 hours' and l.starts_at>$1::timestamptz-interval '30 hours'
       and not exists(select 1 from campus_intent_plan n where n.repeat_of=ip.id)
@@ -390,7 +392,8 @@ const ROW = `i.id,i.title,i.org_id is not null as "group",
 /** The open wants on a campus that the viewer can see, the busiest first. A group's want shows only to its members. */
 export async function intentsOn(q: Q, campusId: string, viewer: string | null, now: Date = new Date(), group?: { orgId: string; loopId: string }): Promise<IntentRow[]> {
   if (!await intentsReady(q)) return [];
-  const scope = group ? 'and i.org_id=$4 and i.loop_id=$5' : '';
+  // An event's want lives with its event, not on the Wants list (openspec events-across-cornell).
+  const scope = `${group ? 'and i.org_id=$4 and i.loop_id=$5' : ''}${await familyReady(q) ? ' and i.from_listing is null' : ''}`;
   const { rows } = await q.query<IntentRow>(`select ${ROW} from campus_intent i where i.campus_id=$1 and i.closed_at is null and ${viewer ? sees('$2') : 'i.org_id is null'} ${scope}
     order by "count" desc,i.created_at desc,i.id`, [campusId, viewer ?? '00000000-0000-0000-0000-000000000000', now.toISOString(), ...group ? [group.orgId, group.loopId] : []]);
   return rows;
@@ -453,4 +456,91 @@ async function standing(q: Q, plan: { id: string; cost: number }, arm: Arm, view
     where a.plan_id=$1 and a.answer='can'`, [plan.id]);
   const more = short(viewer, can, plan.cost, arm);
   return more === null ? { kind: 'too_dear', said: viewer.maxCents } : { kind: 'waiting', more };
+}
+
+// ---- Go with people (openspec events-across-cornell, design D5, D6) ----
+
+/** The feed event a person may go with: live, not started, on a campus of their family. Locked for the caller. */
+async function eventFor(q: Q, personId: string, listingId: string, now: Date): Promise<{ id: string; campusId: string; title: string; words: string[] }> {
+  const family = await familyOf(q, personId);
+  if (!family) throw new CampusError('Going with people needs a school email.');
+  const { rows: [event] } = await q.query<{ id: string; campusId: string; title: string; words: string[]; startsAt: string }>(`select id,campus_id as "campusId",title,words,starts_at as "startsAt" from campus_listing
+    where id=$1 and origin='feed' and hidden_at is null and cancelled_at is null and left_feed_at is null for update`, [listingId]);
+  if (!event || !family.campuses.some(campus => campus.id === event.campusId)) throw new CampusError('That event is not there any more.');
+  if (Date.parse(event.startsAt) <= now.getTime()) throw new CampusError('This event has started.');
+  return event;
+}
+
+/** The event's want and its one plan, or null before anyone pressed Go with on it. */
+async function eventWant(q: Q, listingId: string, lock = false): Promise<{ intentId: string; planId: string; closed: boolean } | null> {
+  const { rows: [row] } = await q.query<{ intentId: string; planId: string; closed: boolean }>(`select i.id as "intentId",ip.id as "planId",i.closed_at is not null as closed
+    from campus_intent i join campus_intent_plan ip on ip.intent_id=i.id and ip.listing_id=i.from_listing where i.from_listing=$1${lock ? ' for update of i' : ''}`, [listingId]);
+  return row ?? null;
+}
+
+/**
+ * Go with people (design D5): the person is in the event's want with their own fewest number (2 unless they say), and
+ * says "I can" on its plan, in one step. The first press makes the want and its plan on the event's own listing: the
+ * want takes the event's title and tags, its arm is drawn as for any want, and it is nobody's, so it counts against no
+ * one's limit. Someone in an older outing on the event is moved out of it (design D6); the rule puts them in the plan's.
+ */
+export async function goWith(db: Db, personId: string, listingId: string, minPeople: number | null = null, now: Date = new Date()): Promise<{ intentId: string; planId: string }> {
+  if (!await familyReady(db) || !await intentsReady(db)) throw new CampusError('Going with people is not open yet.');
+  const terms = conditions({ minPeople });
+  return db.tx(async q => {
+    const event = await eventFor(q, personId, listingId, now);
+    let held = await eventWant(q, listingId, true);
+    if (!held) {
+      const { rows: tagRows } = await q.query<{ slug: string }>(`select slug from (
+          select t.slug,lt.position as at from campus_listing_tag lt join campus_tag t on t.id=lt.tag_id where lt.listing_id=$1
+          union all select unnest(r.tags),100 from campus_listing_reading r where r.listing_id=$1) x group by slug order by min(at),slug`, [listingId]);
+      const tags = tagRows.map(row => row.slug).slice(0, MOST_TAGS);
+      const words = [...new Set([...event.words, ...activityKeys(event.title, tags)])].slice(0, 12);
+      const { rows: [want] } = await q.query<{ id: string }>('insert into campus_intent(campus_id,title,words,arm,created_by,from_listing,created_at) values($1,$2,$3,$4,null,$5,$6) returning id',
+        [event.campusId, event.title.slice(0, 200), words, pickArm(), listingId, now.toISOString()]);
+      for (const [position, slug] of tags.entries())
+        await q.query('insert into campus_intent_tag(intent_id,tag_id,position) values($1,$2,$3)', [want.id, await tagFor(q, event.campusId, slug, personId), position]);
+      const { rows: [outing] } = await q.query<{ id: string }>('insert into campus_outing(listing_id,token,started_by,open_to_anyone) values($1,$2,null,false) returning id', [listingId, randomBytes(12).toString('base64url')]);
+      const { rows: [plan] } = await q.query<{ id: string }>('insert into campus_intent_plan(intent_id,listing_id,outing_id,cost_cents,added_by,created_at) values($1,$2,$3,0,null,$4) returning id',
+        [want.id, listingId, outing.id, now.toISOString()]);
+      held = { intentId: want.id, planId: plan.id, closed: false };
+    } else if (held.closed) await q.query('update campus_intent set closed_at=null where id=$1', [held.intentId]);
+    await q.query('delete from campus_outing_member where listing_id=$1 and person_id=$2 and outing_id<>(select outing_id from campus_intent_plan where id=$3) and checked_in_at is null', [listingId, personId, held.planId]);
+    await joinIntentIn(q, personId, held.intentId, { minPeople: terms.minPeople }, 'typed', now);
+    await answerPlanIn(q, personId, held.planId, 'can', now);
+    return { intentId: held.intentId, planId: held.planId };
+  });
+}
+
+/** "Can't" on an event the person pressed Go with on: off its plan, still in its want, as for any plan. */
+export async function cantGoWith(db: Db, personId: string, listingId: string, now: Date = new Date()): Promise<void> {
+  const held = await familyReady(db) ? await eventWant(db, listingId) : null;
+  if (!held) throw new CampusError('You have not said you would go to that event.');
+  await answerPlan(db, personId, held.planId, 'cant', now);
+}
+
+/** Closes the want of each event that has ended (design D5). Run by the daily job. */
+export async function closeEventWants(q: Q, now: Date = new Date()): Promise<number> {
+  if (!await familyReady(q)) return 0;
+  const { rows } = await q.query(`update campus_intent i set closed_at=$1 from campus_listing l where l.id=i.from_listing and i.closed_at is null
+    and coalesce(l.ends_at,l.starts_at+interval '2 hours')<=$1::timestamptz returning i.id`, [now.toISOString()]);
+  return rows.length;
+}
+
+/**
+ * Who would go with people to each of these events, as the viewer may see it: how many said "I can", the people who
+ * did (for faces, never shown with a number), and the viewer's own fewest number when they pressed. Nobody's number
+ * but the viewer's own is read out.
+ */
+export type GoState = { would: string[]; mine: number | null; going: boolean };
+export async function goStates(q: Q, viewer: string | null, listingIds: readonly string[]): Promise<Map<string, GoState>> {
+  if (!listingIds.length || !await familyReady(q) || !await intentsReady(q)) return new Map();
+  const { rows } = await q.query<{ listingId: string; would: string[]; mine: number | null; going: boolean }>(`select i.from_listing as "listingId",
+      coalesce((select array_agg(a.person_id order by a.at) from campus_plan_answer a join campus_intent_member m on m.intent_id=i.id and m.person_id=a.person_id and m.left_at is null
+        where a.plan_id=ip.id and a.answer='can'),'{}') as would,
+      (select m.min_people from campus_intent_member m join campus_plan_answer a on a.plan_id=ip.id and a.person_id=m.person_id and a.answer='can' where m.intent_id=i.id and m.person_id=$2 and m.left_at is null) as mine,
+      exists(select 1 from campus_outing_member o where o.outing_id=ip.outing_id and o.person_id=$2) as going
+    from campus_intent i join campus_intent_plan ip on ip.intent_id=i.id and ip.listing_id=i.from_listing where i.from_listing=any($1::uuid[])`,
+    [listingIds, viewer ?? '00000000-0000-0000-0000-000000000000']);
+  return new Map(rows.map(({ listingId, ...state }) => [listingId, state]));
 }

@@ -12,7 +12,9 @@ export const intentsReady = (q: Q) => there(q, 'conditional_intents',
 /** Of these listings, the ones that are plans on wants. */
 export async function wantPlanListings(q: Q, listingIds: readonly string[]): Promise<Set<string>> {
   if (!listingIds.length || !await intentsReady(q)) return new Set();
-  const { rows } = await q.query<{ id: string }>('select listing_id as id from campus_intent_plan where listing_id=any($1::uuid[])', [listingIds]);
+  // An event's own plan (openspec events-across-cornell, design D5) stays on the list as its event.
+  const events = await there(q, 'events_across_cornell_from_listing', "select exists(select 1 from information_schema.columns where table_name='campus_intent' and column_name='from_listing') as ok");
+  const { rows } = await q.query<{ id: string }>(`select ip.listing_id as id from campus_intent_plan ip${events ? ' join campus_intent i on i.id=ip.intent_id and i.from_listing is null' : ''} where ip.listing_id=any($1::uuid[])`, [listingIds]);
   return new Set(rows.map(row => row.id));
 }
 
@@ -23,4 +25,11 @@ export async function wantPlanListings(q: Q, listingIds: readonly string[]): Pro
 export async function withoutOthersWantPlans<T extends { id: string }>(q: Q, listings: T[], going: ReadonlySet<string>): Promise<T[]> {
   const plans = await wantPlanListings(q, listings.map(listing => listing.id));
   return plans.size ? listings.filter(listing => !plans.has(listing.id) || going.has(listing.id)) : listings;
+}
+
+/** Of these listings, the events someone pressed Go with on (openspec events-across-cornell, design D5): each has its own want. */
+export async function eventWantListings(q: Q, listingIds: readonly string[]): Promise<Set<string>> {
+  if (!listingIds.length || !await there(q, 'events_across_cornell_from_listing', "select exists(select 1 from information_schema.columns where table_name='campus_intent' and column_name='from_listing') as ok")) return new Set();
+  const { rows } = await q.query<{ id: string }>('select from_listing as id from campus_intent where from_listing=any($1::uuid[])', [listingIds]);
+  return new Set(rows.map(row => row.id));
 }

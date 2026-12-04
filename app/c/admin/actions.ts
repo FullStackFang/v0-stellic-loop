@@ -12,6 +12,8 @@ import { readFeeds } from '@/lib/campus/import';
 import { approveLinkedin, removeLinkedin } from '@/lib/campus/linkedin';
 import { removeAskedSchool } from '@/lib/campus/school-ask';
 import { findCampus, type Campus } from '@/lib/campus/listings';
+import { clearSeen } from '@/lib/campus/event-reader';
+import { gatewayEventReader } from '@/lib/campus/intent-reader-gateway';
 import { addCampus, addFeed, addHandListing, reviewListing, setCampus, setFeedOn, setHidden, setWords } from '@/lib/campus/manage';
 import { campusPlaces, savePlace } from '@/lib/campus/places';
 import { recordLink, recordPath, renewRecordLink, setRecordPublic } from '@/lib/campus/record';
@@ -107,11 +109,15 @@ export async function reviewListingAction(data: FormData): Promise<void> {
     return show ? 'Shown on the campus page.' : 'Hidden. It stays hidden when the feed is read again.';
   });
 }
+/** "Clear seen" (openspec events-across-cornell, design D11): forgets the room seen on a page, so the next report counts. */
+export async function clearSeenAction(data: FormData): Promise<void> {
+  await admin(data, async () => { await clearSeen(db(), uuid(text(data, 'listing'))); return 'Cleared. The next room a student’s page shows counts.'; });
+}
 export async function setFeedOnAction(data: FormData): Promise<void> {
   await admin(data, async () => { const on = text(data, 'on') === 'true'; await setFeedOn(db(), uuid(text(data, 'feed')), on); return on ? 'Feed on.' : 'Feed off. Its events stay as they are.'; });
 }
 export async function readFeedAction(data: FormData): Promise<void> {
-  await admin(data, async () => { const { failed } = await readFeeds(db(), { feedId: uuid(text(data, 'feed')) }); return failed ? 'The feed could not be read. Its events are as they were.' : 'Feed read.'; });
+  await admin(data, async () => { const { failed } = await readFeeds(db(), { feedId: uuid(text(data, 'feed')), read: gatewayEventReader }); return failed ? 'The feed could not be read. Its events are as they were.' : 'Feed read.'; });
 }
 
 export async function savePlaceAction(data: FormData): Promise<void> {

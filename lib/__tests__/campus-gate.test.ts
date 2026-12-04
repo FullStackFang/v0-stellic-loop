@@ -113,7 +113,9 @@ describe('a person belongs to the school of their email', () => {
     const all = await listCampuses(t.db), tech = all.find(campus => campus.slug === 'cornell-tech')!, nyu = all.find(campus => campus.slug === 'nyu')!;
     expect(schoolOfEmail(all, 'sam@cornell.edu')?.slug).toBe('cornell');
     const viewer = (await withPortalTestSession(sam, () => campusViewer()))!;
-    expect(viewer).toMatchObject({ campus: { slug: 'cornell' }, kit: 'cornell', visits: [tech.id] });
+    // Weill Cornell is a campus of Cornell too (openspec events-across-cornell, design D1).
+    const weill = all.find(campus => campus.slug === 'weill-cornell')!;
+    expect(viewer).toMatchObject({ campus: { slug: 'cornell' }, kit: 'cornell', visits: [tech.id, weill.id] });
     expect(mayUse(viewer, tech)).toBe(true);
     expect(mayUse(viewer, nyu)).toBe(false);
     // Opening the other campus does not move them.
@@ -133,7 +135,7 @@ describe('a person belongs to the school of their email', () => {
     await placeAt(t.db, id, tech.id);
     // New York is now their own, Ithaca is the one they visit, and the kit is still Cornell's.
     const viewer = (await withPortalTestSession(sam, () => campusViewer()))!;
-    expect(viewer).toMatchObject({ campus: { slug: 'cornell-tech' }, kit: 'cornell', visits: [ithaca.id] });
+    expect(viewer).toMatchObject({ campus: { slug: 'cornell-tech' }, kit: 'cornell', visits: [ithaca.id, all.find(campus => campus.slug === 'weill-cornell')!.id] });
     expect(mayUse(viewer, ithaca)).toBe(true);
     await placeAt(t.db, id, ithaca.id);
     expect((await campusOf(t.db, sam))?.slug).toBe('cornell');

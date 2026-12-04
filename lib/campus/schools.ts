@@ -18,7 +18,7 @@ export const frontIsCampus = () => process.env.LOOP_FRONT !== 'groups';
  * Nobody is placed at a part by their email: a person's own campus is the school's first, and a part is somewhere
  * they may look at and join things (the swap on the map).
  */
-const PART_OF: Record<string, string> = { 'cornell-tech': 'cornell' };
+const PART_OF: Record<string, string> = { 'cornell-tech': 'cornell', 'weill-cornell': 'cornell' };
 /** The school a campus belongs to: its parent, or itself. */
 export const schoolOf = (slug: string) => PART_OF[slug] ?? slug;
 /** What a campus's ticket says in the swap, for the campuses of a school with more than one. */

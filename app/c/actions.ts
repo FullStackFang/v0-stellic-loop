@@ -8,6 +8,7 @@ import { CampusError } from '@/lib/campus/errors';
 import { readLine } from '@/lib/campus/line';
 import { findCampus, findListing } from '@/lib/campus/listings';
 import { checkIn, imIn, invite, joinByToken, leave, outingByToken, uninvite } from '@/lib/campus/outings';
+import { cantGoWith, goWith } from '@/lib/campus/intents';
 import { customFace } from '@/lib/campus/animals';
 import { keepPicture, makeCustomFace, makeFromBase, retryCustomFace, useCustomFace } from '@/lib/campus/custom-face';
 import { planOf as inkPlan } from '@/lib/campus/ink';
@@ -51,6 +52,14 @@ async function onMyCampus(viewer: CampusViewer, listingId: string) {
 /** "I'm in", and "Register me" on a feed event. */
 export async function imInAction(listingId: string): Promise<ActResult> {
   return act(async viewer => { await onMyCampus(viewer, listingId); await imIn(db(), viewer.personId, listingId); });
+}
+/** Go with people on a feed event, at the person's own number (openspec events-across-cornell, design D5); its family is checked there. */
+export async function goWithAction(listingId: string, min: number): Promise<ActResult> {
+  return act(async viewer => { await goWith(db(), viewer.personId, String(listingId), Number(min)); });
+}
+/** "Can't" on an event the person pressed Go with on. */
+export async function cantGoWithAction(listingId: string): Promise<ActResult> {
+  return act(async viewer => { await cantGoWith(db(), viewer.personId, String(listingId)); });
 }
 /** "Join" from a share link. */
 export async function joinAction(token: string): Promise<ActResult> {

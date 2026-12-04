@@ -45,10 +45,17 @@ export type Ticket = {
    */
   deal: { line: string; need: number; until: string | null } | null;
   /** The one next step. `join` is the share link's. `register` opens the panel, where "Register me" is. */
-  action: 'in' | 'register' | 'join' | 'checkin' | 'use' | null;
+  action: 'in' | 'register' | 'join' | 'go' | 'checkin' | 'use' | null;
   status: string | null;
   /** The share link's token, when the screen was opened from one and the viewer is not in that outing. */
   joinToken: string | null;
+  /**
+   * Go with people on a feed event (openspec events-across-cornell, design D5): how many would go, the viewer's own number
+   * when they pressed (no one else's), and whether they are going. Null for everything else.
+   */
+  go?: null | { would: number; mine: number | null; going: boolean };
+  /** A feed event's own page at its source, to register there (design D10). */
+  page?: string | null;
 };
 
 /** One animal in the picker. `face` is its number, or null for an animal a person had made, which is picked by its address (`src`). */

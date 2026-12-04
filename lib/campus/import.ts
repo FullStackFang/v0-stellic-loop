@@ -1,7 +1,9 @@
 import 'server-only';
 import ICAL from 'ical.js';
 import type { Db } from '../db';
+import { readFeedEvents } from './event-reader';
 import { extReady, sourceUrlOf } from './ext-page';
+import type { ModelCall } from './intent-reader';
 import { reviewReady } from './listings';
 import { campusPlaces, matchPlace } from './places';
 import { zoned } from './time';
@@ -76,7 +78,7 @@ async function download(url: string): Promise<string> {
  * Reads every feed that is on, or the one named. A feed that fails leaves its events as they were, has the failure
  * recorded on it, and does not stop the others.
  */
-export async function readFeeds(db: Db, options: { fetch?: Fetcher; now?: Date; feedId?: string } = {}): Promise<{ feeds: number; failed: number }> {
+export async function readFeeds(db: Db, options: { fetch?: Fetcher; now?: Date; feedId?: string; /** The event reader's model (openspec events-across-cornell, design D3); asked only with EVENT_READER_MODEL=on. */ read?: ModelCall } = {}): Promise<{ feeds: number; failed: number }> {
   const read = options.fetch ?? download, now = options.now ?? new Date(), ready = await reviewReady(db), sources = await extReady(db);
   const { rows: feeds } = await db.query<{ id: string; campusId: string; url: string; tz: string; review: boolean }>(
     `select f.id,f.campus_id as "campusId",f.url,c.tz,${ready ? 'f.review' : 'false'} as review from campus_feed f join campus c on c.id=f.campus_id where ${options.feedId ? 'f.id=$1' : 'f.is_on'} order by f.created_at,f.id`, options.feedId ? [options.feedId] : []);
@@ -115,6 +117,8 @@ export async function readFeeds(db: Db, options: { fetch?: Fetcher; now?: Date; 
         if (gone.length) await q.query('update campus_listing set left_feed_at=$2 where id=any($1::uuid[]) and left_feed_at is null', [gone, now.toISOString()]);
         return inWindow;
       });
+      // The reader runs after the read, once per new or changed event; its failure leaves the feed read and the events waiting.
+      await readFeedEvents(db, feed.id, now, options.read).catch(() => {});
       await db.query('update campus_feed set last_read_at=$2,last_ok=true,last_result=$3 where id=$1', [feed.id, now.toISOString(), `Read ${items.length} ${items.length === 1 ? 'event' : 'events'}, ${soon} in the next 30 days`]);
     } catch (error) {
       failed++;

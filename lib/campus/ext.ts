@@ -4,6 +4,8 @@ import type { Db, Q } from '../db';
 import { readEventPage, type PageReader } from '../emba/event-link';
 import { customFaces } from './custom-face';
 import { CampusError } from './errors';
+import { familyOf, familyReady } from './family';
+import { goStates } from './intents';
 import { knownTo, timesOut } from './knows';
 import type { Campus } from './listings';
 import { imIn, leave, outingsOn, pickOuting } from './outings';
@@ -54,7 +56,16 @@ export async function extConnected(q: Q, personId: string): Promise<boolean> {
 export type ExtFace = { first: string; photo: string; me?: true };
 /** The campus's colours, as CSS. */
 export type ExtKit = { field: string; ink: string; action: string };
-export type ExtAnswer =
+/**
+ * What a connected card knows besides its state (openspec events-across-cornell). `go`: the event is a feed event people
+ * go with (design D5): how many would go, and the person's own number when they pressed. `listed`: Loopd lists the
+ * page's event as open to everyone; `room`: send the room the page shows (design D11). An event not listed as open is
+ * kept on the laptop only (design D13).
+ */
+export type ExtGo = { listing: string; would: number; mine: number | null; going: boolean };
+export type ExtPage = { go?: ExtGo; listed?: boolean; room?: boolean };
+export type ExtAnswer = ExtCard & ExtPage;
+type ExtCard =
   /** Not connected, or connected with no school (`say` is what Loopd says then). A count only for a public event. */
   | { state: 'out'; going: number | null; connect: string; say: string | null }
   /** People the person knows are in (state 1). */
@@ -73,15 +84,42 @@ type Options = { base: string; photos?: Photos };
 
 const live = `l.hidden_at is null and l.cancelled_at is null and l.left_feed_at is null and coalesce(l.ends_at,l.starts_at+interval '2 hours')>$3::timestamptz`;
 /** The event on this campus whose page this is, or null. */
-async function recognised(q: Q, campusId: string, page: PageKey, now: Date): Promise<{ id: string } | null> {
-  const { rows: [row] } = await q.query<{ id: string }>(`select l.id from campus_listing l where l.campus_id=$1 and (l.link=any($2::text[]) or l.source_url=any($2::text[])) and ${live}
-    order by l.starts_at,l.created_at limit 1`, [campusId, page.forms, now.toISOString()]);
+async function recognised(q: Q, campusIds: string[], page: PageKey, now: Date): Promise<{ id: string } | null> {
+  const { rows: [row] } = await q.query<{ id: string }>(`select l.id from campus_listing l where l.campus_id=any($1::uuid[]) and (l.link=any($2::text[]) or l.source_url=any($2::text[])) and ${live}
+    order by l.starts_at,l.created_at limit 1`, [campusIds, page.forms, now.toISOString()]);
   return row ?? null;
 }
-const kitOf = (campus: Campus): ExtKit => {
+export const kitOf = (campus: Pick<Campus, 'slug'>): ExtKit => {
   const kit = KIT[schoolOf(campus.slug)] ?? KIT.loop, css = ([l, c, h]: readonly number[]) => `oklch(${Math.round(l * 1000) / 10}% ${c} ${h})`;
   return { field: css(kit.field), ink: css(kit.ink), action: css(kit.action) };
 };
+
+/** The campuses whose events the person's card recognises: their family (design D1), else their own campus. */
+async function seenCampuses(q: Q, personId: string, campus: Campus): Promise<string[]> {
+  const family = await familyReady(q) ? await familyOf(q, personId) : null;
+  return family ? family.campuses.map(each => each.id) : [campus.id];
+}
+
+/**
+ * The page's event, when it is a feed event Loopd lists as open to everyone: shown, or waiting with a reading of open
+ * (design D11). `room` says to send the room the page shows: no place is set by hand or seen yet. Null otherwise.
+ */
+async function openFeedEvent(q: Q, campusIds: string[], page: PageKey, now: Date): Promise<{ id: string; room: boolean } | null> {
+  if (page.site !== 'campusgroups' || !await familyReady(q)) return null;
+  const { rows: [row] } = await q.query<{ id: string; room: boolean }>(`select l.id,(not l.place_by_hand and l.place_seen_id is null) as room from campus_listing l left join campus_listing_reading r on r.listing_id=l.id
+    where l.campus_id=any($1::uuid[]) and l.source_url=any($2::text[]) and l.origin='feed' and l.cancelled_at is null and l.left_feed_at is null and coalesce(l.ends_at,l.starts_at+interval '2 hours')>$3::timestamptz
+      and ((l.hidden_at is null and not l.waiting) or (l.waiting and r.open)) order by l.starts_at limit 1`, [campusIds, page.forms, now.toISOString()]);
+  return row ?? null;
+}
+/** Said only of a listed event: no word means not listed, and the extension keeps the page on the laptop (design D13). */
+const pageFacts = async (q: Q, campusIds: string[], page: PageKey, now: Date): Promise<ExtPage> => { const event = await openFeedEvent(q, campusIds, page, now); return event ? { listed: true, room: event.room } : {}; };
+/** The listing a room from this page is for, or null when the page's event is not open or its place is settled. */
+export async function roomListing(db: Db, personId: string, url: unknown, now: Date): Promise<string | null> {
+  const page = normalPage(url), campus = page ? await campusOf(db, { personId, verifiedEmail: null }) : null;
+  if (!page || !campus) return null;
+  const event = await openFeedEvent(db, await seenCampuses(db, personId, campus), page, now);
+  return event?.room ? event.id : null;
+}
 
 /** The card for someone not connected (state 4): a count only for a public event (feed or hand-entered), never for a posted plan. */
 async function signedOut(q: Q, page: PageKey, now: Date, base: string, say: string | null = null): Promise<ExtAnswer> {
@@ -102,13 +140,17 @@ export async function lookUp(db: Db, personId: string | null, url: unknown, now:
   if (!personId) return signedOut(db, page, now, options.base);
   const campus = await campusOf(db, { personId, verifiedEmail: null });
   if (!campus) return signedOut(db, page, now, options.base, NO_SCHOOL);
-  const listing = await recognised(db, campus.id, page, now), kit = kitOf(campus);
-  if (!listing) return { state: 'none', campus: campus.name, kit, seen: false, others: 0 };
-  return cardOf(db, personId, campus, listing.id, options);
+  const ids = await seenCampuses(db, personId, campus);
+  const [listing, facts] = await Promise.all([recognised(db, ids, page, now), pageFacts(db, ids, page, now)]), kit = kitOf(campus);
+  if (!listing) return { state: 'none', campus: campus.name, kit, seen: false, others: 0, ...facts };
+  return { ...await cardOf(db, personId, campus, listing.id, options), ...facts };
 }
 
 async function cardOf(db: Db, me: string, campus: Campus, listingId: string, { base, photos = accountPhotos }: Options): Promise<ExtAnswer> {
-  const [outings, known, times] = await Promise.all([outingsOn(db, [listingId]), knownTo(db, me), timesOut(db, me)]);
+  const [outings, known, times, goes, origin] = await Promise.all([outingsOn(db, [listingId]), knownTo(db, me), timesOut(db, me), goStates(db, me, [listingId]),
+    db.query<{ origin: string }>('select origin from campus_listing where id=$1', [listingId]).then(result => result.rows[0]?.origin)]);
+  // A feed event is gone with (design D5, D6): its card says how many would go, and the person's own number.
+  const held = goes.get(listingId), go: ExtPage = origin === 'feed' && await familyReady(db) ? { go: { listing: listingId, would: held?.would.length ?? 0, mine: held?.mine ?? null, going: held?.going ?? false } } : {};
   const { rows: invites } = await db.query<{ id: string }>('select outing_id as id from campus_invite where invitee_id=$1 and outing_id=any($2::uuid[])', [me, outings.map(outing => outing.id)]);
   const picked = pickOuting(outings, me, known, new Set(invites.map(row => row.id)), times), mine = picked.mine ? picked.outing! : null;
   const everyone = [...new Set(outings.flatMap(outing => outing.members.map(member => member.personId)))];
@@ -122,11 +164,11 @@ async function cardOf(db: Db, me: string, campus: Campus, listingId: string, { b
   const kit = kitOf(campus);
   if (mine) {
     const here = mine.members.find(member => member.personId === me)!.here, link = `${base}/o/${mine.token}`;
-    return { state: 'in', campus: campus.name, kit, faces: ids.map(face), others: mine.members.length - ids.length, share: link, invite: link, leave: !here };
+    return { state: 'in', campus: campus.name, kit, faces: ids.map(face), others: mine.members.length - ids.length, share: link, invite: link, leave: !here, ...go };
   }
   const others = everyone.length - shown.length;
-  if (!shown.length) return { state: 'none', campus: campus.name, kit, seen: true, others };
-  return { state: 'known', campus: campus.name, kit, known: shown.map(face), others, invite: picked.outing ? `${base}/o/${picked.outing.token}` : null };
+  if (!shown.length) return { state: 'none', campus: campus.name, kit, seen: true, others, ...go };
+  return { state: 'known', campus: campus.name, kit, known: shown.map(face), others, invite: picked.outing ? `${base}/o/${picked.outing.token}` : null, ...go };
 }
 
 const refusal = (error: unknown): ExtPress => { if (error instanceof CampusError) return { state: 'refused', message: error.message }; throw error; };
@@ -142,7 +184,7 @@ export async function inFromPage(db: Db, personId: string, url: unknown, now: Da
   if (!page) return { state: 'not_event' };
   const campus = await campusOf(db, { personId, verifiedEmail: null });
   if (!campus) return { state: 'refused', message: NO_SCHOOL };
-  const there = await recognised(db, campus.id, page, now);
+  const there = await recognised(db, await seenCampuses(db, personId, campus), page, now);
   try {
     if (there) { await imIn(db, personId, there.id, now); return await cardOf(db, personId, campus, there.id, options); }
     const finish: ExtPress = { state: 'finish', finish: `${options.base}/c/${campus.slug}?post=${encodeURIComponent(page.read)}` };
@@ -162,7 +204,7 @@ export async function leaveFromPage(db: Db, personId: string, url: unknown, now:
   if (!page) return { state: 'not_event' };
   const campus = await campusOf(db, { personId, verifiedEmail: null });
   if (!campus) return { state: 'refused', message: NO_SCHOOL };
-  const there = await recognised(db, campus.id, page, now);
+  const there = await recognised(db, await seenCampuses(db, personId, campus), page, now);
   if (!there) return lookUp(db, personId, url, now, options);
   try { await leave(db, personId, there.id); } catch (error) { return refusal(error); }
   return cardOf(db, personId, campus, there.id, options);
@@ -170,9 +212,9 @@ export async function leaveFromPage(db: Db, personId: string, url: unknown, now:
 
 // ---- The three routes (design D8) ----
 
-const answer = (body: ExtPress, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
+export const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
 /** Where the card's links lead: the app's own address, else the address the request came to. */
-const baseOf = (request: Request) => (process.env.NEXT_PUBLIC_APP_URL ?? '').trim().replace(/\/$/, '') || new URL(request.url).origin;
+export const baseOf = (request: Request) => (process.env.NEXT_PUBLIC_APP_URL ?? '').trim().replace(/\/$/, '') || new URL(request.url).origin;
 
 /**
  * GET /api/ext/event?url=, POST /api/ext/in and POST /api/ext/leave with `{ url }`. Only the extension may call them:

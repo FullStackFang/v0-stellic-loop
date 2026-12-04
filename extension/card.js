@@ -28,6 +28,7 @@
 .link { display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 11px; border-radius: 99px; font-size: 11.5px; box-shadow: inset 0 0 0 1.5px var(--ink); }
 .link span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .said { padding: 8px 10px; border-radius: 11px; font-size: 12px; color: oklch(99% 0.008 100); background: var(--ink); }
+.step { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; } .step b { min-width: 2ch; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; } .step span { flex: 1; }
 `;
   const LOOP = { field: 'oklch(96.4% 0.19 117)', ink: 'oklch(25% 0.07 252)', action: 'oklch(47.6% 0.13 250)' };
 
@@ -54,30 +55,43 @@
   const open = (href, text, plain = true) => el('a', { class: `btn${plain ? ' plain' : ''}`, href, target: '_blank', rel: 'noopener', text });
 
   /**
-   * The card for one answer. `on` holds what the buttons do: in, leave, copy(link), close. `said` is a line to show
-   * above the buttons (a refusal, in Loopd's words). `busy` turns the buttons off while a press is on its way.
+   * The card for one answer. `on` holds what the buttons do: in, leave, copy(link), close, and on a feed event (openspec
+   * events-across-cornell, design D5, D6) go(min), cant(), step(by) and stepper(). `said` is a line to show above the
+   * buttons (a refusal, in Loopd's words). `busy` turns the buttons off while a press is on its way. `stepping` shows
+   * "I'd go if at least" with `min` on it.
    */
-  function draw(answer, on, { said = '', busy = false } = {}) {
-    const kit = answer.kit || LOOP, body = [];
-    const press = (text, act, plain = false, small = false) => el('button', { type: 'button', class: `btn${plain ? ' plain' : ''}${small ? ' sm' : ''}`, disabled: busy, onclick: act, text });
+  function draw(answer, on, { said = '', busy = false, stepping = false, min = 2 } = {}) {
+    const kit = answer.kit || LOOP, body = [], go = answer.go;
+    const press = (text, act, plain = false, small = false, label) => el('button', { type: 'button', class: `btn${plain ? ' plain' : ''}${small ? ' sm' : ''}`, disabled: busy, onclick: act, text, 'aria-label': label });
+    /** Go with on a feed event, in place of I'm in: the stepper, or where the person stands when they pressed. */
+    const goWith = (...more) => {
+      if (go.mine !== null && go.mine !== undefined) {
+        body.push(el('p', { class: 'strip', text: `You’d go if at least ${go.mine} go. ${go.would} would go.` }));
+        return el('div', { class: 'two' }, press('Can’t', on.cant, true), ...more);
+      }
+      if (!stepping) return el('div', { class: 'two' }, press('Go with', on.stepper), ...more);
+      body.push(el('div', { class: 'step' }, el('span', { text: 'I’d go if at least' }), press('−', () => on.step(-1), true, true, 'One fewer'), el('b', { text: String(min) }), press('+', () => on.step(1), true, true, 'One more')));
+      return el('div', { class: 'two' }, press('Count me in', () => on.go(min)));
+    };
     if (answer.state === 'known') {
       const names = answer.known.map(face => face.first), n = answer.known.length;
       body.push(el('p', { class: 'big', text: n === 1 ? `${names[0]} is in` : `${n} people you know are in` }));
       body.push(el('div', { class: 'line' }, el('span', { class: 'seats' }, answer.known.slice(0, 5).map(seat)), el('b', { text: names.join(', ') })));
       if (answer.others) body.push(el('p', { class: 'strip', text: `${answer.others} more from ${answer.campus} ${answer.others === 1 ? 'is' : 'are'} going` }));
-      body.push(el('div', { class: 'two' }, press('I’m in', on.in), answer.invite && open(answer.invite, 'Invite')));
+      body.push(go ? goWith(answer.invite && open(answer.invite, 'Invite')) : el('div', { class: 'two' }, press('I’m in', on.in), answer.invite && open(answer.invite, 'Invite')));
     } else if (answer.state === 'in') {
       const others = answer.faces.filter(face => !face.me).map(face => face.first);
       body.push(el('p', { class: 'big', text: others.length ? `You’re in, with ${list(others)}` : 'You’re in' }));
       body.push(el('div', { class: 'line' }, el('span', { class: 'seats' }, answer.faces.slice(0, 5).map(seat), answer.others > 0 && count(`+${answer.others}`)),
         answer.others > 0 && el('span', { text: `and ${answer.others} more` })));
       body.push(el('div', { class: 'link' }, el('span', { text: answer.share.replace(/^https?:\/\//, '') }), press('Copy link', () => on.copy(answer.share), true, true)));
-      body.push(el('div', { class: 'two' }, open(answer.invite, 'Invite'), answer.leave && press('Leave', on.leave, true)));
+      // Off an event's plan is Can't: the rule would put them back after a Leave.
+      body.push(el('div', { class: 'two' }, open(answer.invite, 'Invite'), go ? answer.leave && press('Can’t', on.cant, true) : answer.leave && press('Leave', on.leave, true)));
     } else if (answer.state === 'none') {
       body.push(el('p', { class: 'big', text: 'Nobody you know yet' }));
       body.push(el('div', { class: 'line' }, count(answer.others), el('span', { text: answer.others ? `${answer.others} going. Be the first you know, then bring someone.` : 'Be the first, then bring someone.' })));
       if (!answer.seen) body.push(el('p', { class: 'strip', text: `New to Loopd. Pressing I’m in adds it to ${answer.campus}’s list.` }));
-      body.push(el('div', { class: 'two' }, press('I’m in', on.in)));
+      body.push(go ? goWith() : el('div', { class: 'two' }, press('I’m in', on.in)));
     } else if (answer.state === 'finish') {
       body.push(el('p', { class: 'big', text: 'Finish it in Loopd' }));
       body.push(el('p', { class: 'line', text: 'Pick where you meet, then post it. Your plan opens with this page’s link in it.' }));

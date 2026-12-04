@@ -15,6 +15,7 @@ import { linkedinPeople, type LinkedinPerson } from '@/lib/campus/linkedin';
 import { dealsReady, listCampuses } from '@/lib/campus/listings';
 import { campusDeals, dealRewardIds, type Deal } from '@/lib/campus/deals';
 import { adminListings, campusFeeds, waitingListings } from '@/lib/campus/manage';
+import { readingsOf, type ReadingView } from '@/lib/campus/event-reader';
 import { campusPlaces } from '@/lib/campus/places';
 import { typedPlaces } from '@/lib/when/places';
 import { campusRewards, type Reward } from '@/lib/campus/rewards';
@@ -32,7 +33,7 @@ import { RECORD_MIGRATION, recordReady, recordStates } from '@/lib/campus/record
 import { WaitButton } from '@/components/campus/wait-button';
 import { campusTags, KINDS } from '@/lib/campus/tags';
 import { dayLabel, localParts, timeLabel } from '@/lib/campus/time';
-import { addCampusAction, addEventAction, addPlaceNameAction, approveLinkedinAction, addFeedAction, decideClubClaimAction, joinTagAction, readFeedAction, removeLinkedinAction, reviewListingAction, removeSchoolAskAction, saveRewardAction, savePlaceAction, setCampusAction, setFeedOnAction, setHiddenAction, setRewardHiddenAction, setTagKindAction, setWordsAction, splitTagAction } from './actions';
+import { addCampusAction, addEventAction, addPlaceNameAction, approveLinkedinAction, clearSeenAction, addFeedAction, decideClubClaimAction, joinTagAction, readFeedAction, removeLinkedinAction, reviewListingAction, removeSchoolAskAction, saveRewardAction, savePlaceAction, setCampusAction, setFeedOnAction, setHiddenAction, setRewardHiddenAction, setTagKindAction, setWordsAction, splitTagAction } from './actions';
 import { Activity, People, SPANS, type Span } from './stats';
 
 export const dynamic = 'force-dynamic';
@@ -64,6 +65,8 @@ export default async function CampusAdminPage({ searchParams }: { searchParams: 
   // Deals, and the rewards made for their days, which the Rewards list leaves out (openspec campus-deals, design D7).
   const [ready, deals, fromDeals, toReview] = await Promise.all([dealsReady(db()), campusDeals(db(), campus.id), dealRewardIds(db(), campus.id), waitingListings(db(), campus.id)]);
   const allRewards = everyReward.filter(reward => !fromDeals.has(reward.id));
+  // What the event reader made of each event, and rooms seen on CampusGroups pages (openspec events-across-cornell, task 2.5).
+  const readings = tab === 'events' ? await readingsOf(db(), [...toReview.map(event => event.id), ...found.rows.map(event => event.id)]) : new Map<string, ReadingView>();
   // The names typed for a poll's place that the list does not have. Read only on the Places tab.
   const typedNames = tab === 'places' ? await typedPlaces(db(), campus.id).catch(() => []) : [];
   // Each place's record link and switch (openspec campus-venue-record). Read only on the Places tab.
@@ -83,6 +86,20 @@ export default async function CampusAdminPage({ searchParams }: { searchParams: 
   /** The head of a section: its name, then what sits beside it (a search, the forms that add to it). */
   const top = (beside?: ReactNode) => <div className="cs-adm-top"><h1>{TABS[tab]}</h1>{beside}</div>;
 
+  /** The reader's guesses as chips, each with its confidence and reason, and a room seen on a page with Clear seen. */
+  function guesses(id: string) {
+    const read = readings.get(id);
+    if (!read) return null;
+    const sure = (conf: number | null) => conf === null ? '' : ` ${Math.round(conf * 100)}%`;
+    return <div className="cs-adm-guess">
+      {read.model && <>{read.kind && <span>{read.kind}</span>}
+        <span title={read.openWhy ?? undefined}>{read.open ? 'Open' : 'Not open'}{sure(read.openConf)}{read.openWhy ? ` · ${read.openWhy}` : ''}</span>
+        {read.place && <span title={read.placeWhy ?? undefined}>Guess: {read.place}{sure(read.placeConf)}{read.placeWhy ? ` · ${read.placeWhy}` : ''}</span>}
+        {read.tags.map(tag => <span key={tag}>@{tag}</span>)}</>}
+      {read.seen && <form action={clearSeenAction}>{keep}<input type="hidden" name="listing" value={id} /><span>Seen on a page: {read.seen}</span> <button className="cs-btn sm">Clear seen</button></form>}
+    </div>;
+  }
+
   function events() {
     return <section>{top(<>
         <form className="find"><input type="hidden" name="campus" value={campus.slug} /><input type="hidden" name="tab" value="events" /><input name="q" type="search" aria-label="Find by title or host" placeholder="Find by title or host" defaultValue={q} /></form>
@@ -96,15 +113,16 @@ export default async function CampusAdminPage({ searchParams }: { searchParams: 
         <ul className="cs-adm-rows">{toReview.map(event => <li key={event.id}><div><b>{event.title}</b>
           <span>{when(event.startsAt)}{event.source ? ` · ${event.source}` : ''}{event.host ? ` · ${event.host}` : ''}{event.placeText ? ` · The feed says: ${event.placeText}` : ' · The feed gives no place'}</span>
           {event.about && <span>{event.about}</span>}
+          {guesses(event.id)}
           <form action={reviewListingAction} className="cs-adm-form">{keep}<input type="hidden" name="listing" value={event.id} />
-            <div className="three"><label>Place on the map<select name="place" defaultValue={event.placeId ?? ''}><option value="">Not on the map</option>{allPlaces.map(place => <option key={place.id} value={place.id}>{place.name}</option>)}</select></label>
+            <div className="three"><label>Place on the map<select name="place" defaultValue={event.placeId ?? readings.get(event.id)?.placeId ?? ''}><option value="">Not on the map</option>{allPlaces.map(place => <option key={place.id} value={place.id}>{place.name}</option>)}</select></label>
               <label>Where, as students read it <small>the place name if empty</small><input name="placeText" maxLength={300} defaultValue={event.placeText ?? ''} /></label>
               <div><button className="cs-btn sm go" name="step" value="show">Show</button> <button className="cs-btn sm" name="step" value="hide">Hide</button></div></div></form></div></li>)}</ul>
         <h2>Shown and hidden</h2></>}
       {found.rows.length < found.total && <p className="cs-adm-lede">The next {found.rows.length} of {found.total}. Search to narrow.</p>}
       <table className="cs-adm-table"><thead><tr><th>When</th><th>Event</th><th>Words a search finds</th><th>Shown</th></tr></thead>
         <tbody>{found.rows.map(event => <tr key={event.id} className={event.hidden ? 'off' : ''}><td>{when(event.startsAt)}</td>
-          <td><b>{event.title}</b><small>{event.origin === 'feed' ? event.source : event.origin === 'member' ? 'Posted plan' : 'Entered by hand'}{event.host ? ` · ${event.host}` : ''}{event.placeText ? ` · ${event.placeText}${event.matched ? ' (on the map)' : ''}` : ''}</small></td>
+          <td><b>{event.title}</b><small>{event.origin === 'feed' ? event.source : event.origin === 'member' ? 'Posted plan' : 'Entered by hand'}{event.host ? ` · ${event.host}` : ''}{event.placeText ? ` · ${event.placeText}${event.matched ? ' (on the map)' : ''}` : ''}</small>{readings.get(event.id)?.seen && guesses(event.id)}</td>
           <td><form action={setWordsAction} className="words">{keep}<input type="hidden" name="listing" value={event.id} /><input name="words" aria-label={`Good-for words of ${event.title}`} defaultValue={event.words.join(' ')} placeholder="up to twelve words" /><button className="b">Save</button></form></td>
           <td><form action={setHiddenAction}>{keep}<input type="hidden" name="listing" value={event.id} /><input type="hidden" name="hidden" value={String(!event.hidden)} /><button className={`cs-adm-sw ${event.hidden ? '' : 'on'}`} aria-pressed={!event.hidden} aria-label={`${event.title} is shown`} /></form></td></tr>)}</tbody></table>
     </section>;

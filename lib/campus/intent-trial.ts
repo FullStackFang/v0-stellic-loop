@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Q } from '../db';
+import { familyReady } from './family';
 import { readingCounts } from './intent-reader';
 import { intentsReady } from './intents';
 import type { Arm } from './settle';
@@ -8,11 +9,16 @@ import type { Arm } from './settle';
 // marked as test (trial = false) are left out.
 
 export type ArmCounts = { arm: Arm; wants: number; withPlan: number; plansOn: number; going: number; checkedIn: number; metAgain: number; actsDone: number; actsRefused: number };
-export type TrialCounts = { arms: ArmCounts[]; readings: { reader: 'model' | 'rules'; arm: string | null; readings: number; corrected: number; abandoned: number }[]; leftOut: number };
+/**
+ * `arms` counts typed wants; `eventArms` counts the wants of events people pressed Go with on (openspec events-across-cornell,
+ * task 3.3), apart, so they do not crowd the typed ones. `ruleMatches`: rule matches shown in the extension and how many
+ * were pressed, how often an automatic commit would have been taken. Both null before that migration.
+ */
+export type TrialCounts = { arms: ArmCounts[]; eventArms: ArmCounts[] | null; ruleMatches: { shown: number; tapped: number } | null; readings: { reader: 'model' | 'rules'; arm: string | null; readings: number; corrected: number; abandoned: number }[]; leftOut: number };
 
-export async function trialCounts(q: Q): Promise<TrialCounts | null> {
-  if (!await intentsReady(q)) return null;
-  const { rows } = await q.query<ArmCounts>(`with w as (select * from campus_intent where trial),
+async function armCounts(q: Q, which: 'all' | 'typed' | 'events'): Promise<ArmCounts[]> {
+  const only = which === 'typed' ? ' and from_listing is null' : which === 'events' ? ' and from_listing is not null' : '';
+  const { rows } = await q.query<ArmCounts>(`with w as (select * from campus_intent where trial${only}),
       p as (select ip.*,w.arm from campus_intent_plan ip join w on w.id=ip.intent_id join campus_listing l on l.id=ip.listing_id and l.cancelled_at is null),
       m as (select p.arm,p.intent_id,p.id as plan_id,om.person_id,om.checked_in_at from p join campus_outing_member om on om.outing_id=p.outing_id),
       again as (select p.arm,p.intent_id from p where p.on_at is not null
@@ -28,8 +34,16 @@ export async function trialCounts(q: Q): Promise<TrialCounts | null> {
       (select count(*)::int from campus_agent_act x join w on w.id=x.intent_id where w.arm=a.arm and x.outcome='done') as "actsDone",
       (select count(*)::int from campus_agent_act x join w on w.id=x.intent_id where w.arm=a.arm and x.outcome='refused') as "actsRefused"
     from (values ('threshold'),('open')) a(arm)`);
+  return rows;
+}
+
+export async function trialCounts(q: Q): Promise<TrialCounts | null> {
+  if (!await intentsReady(q)) return null;
+  const events = await familyReady(q);
+  const [rows, eventArms] = await Promise.all([armCounts(q, events ? 'typed' : 'all'), events ? armCounts(q, 'events') : null]);
+  const ruleMatches = events ? (await q.query<{ shown: number; tapped: number }>('select count(*)::int as shown,count(tapped_at)::int as tapped from campus_rule_match')).rows[0] : null;
   const { rows: [{ leftOut }] } = await q.query<{ leftOut: number }>('select count(*)::int as "leftOut" from campus_intent where not trial');
-  return { arms: rows, readings: await readingCounts(q), leftOut };
+  return { arms: rows, eventArms, ruleMatches, readings: await readingCounts(q), leftOut };
 }
 
 /** Marks a want as test (left out of the counts) or back in. Returns false when there is no such want. */

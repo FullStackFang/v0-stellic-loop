@@ -21,7 +21,7 @@ import { saveReward } from '@/lib/campus/rewards';
 import { campusScreen, type ScreenViewer, type ShareLink } from '@/lib/campus/screen';
 import { approveLinkedin } from '@/lib/campus/linkedin';
 import { askForSchool, OPEN_AT, schoolAsked, schoolsAsked, schoolStanding } from '@/lib/campus/school-ask';
-import { againFaceAction, askSchoolAction, setSchoolsAction, checkInAction, imInAction, joinAction, makeFaceAction, ownFaceAction, useRewardAction as markUsed } from './actions';
+import { againFaceAction, askSchoolAction, setSchoolsAction, checkInAction, goWithAction, imInAction, joinAction, makeFaceAction, ownFaceAction, useRewardAction as markUsed } from './actions';
 import CampusPage from './[campus]/page';
 import DoodlesPage from './doodles/page';
 import { jar } from '@/test/jar';
@@ -720,14 +720,21 @@ describe('the row and its panel', () => {
     expect(document.querySelector('iframe')).toHaveAttribute('title', 'Map of Olin Library');
     expect(document.querySelectorAll('.cs-sheet')).toHaveLength(1);
   });
-  it('"Register" on a feed event opens the panel, which does not claim the organizer was told', async () => {
+  // openspec events-across-cornell, go-with-people and campus-listings ("Source label with a link out").
+  it('"Go with" on a feed event opens the panel with the person’s own number, and a pill to its own page', async () => {
     const { ana } = await world();
     const { rows: [feed] } = await t.db.query<{ id: string }>("insert into campus_feed(campus_id,source,url) values($1,'CampusGroups','https://feeds.test/x.ics') returning id", [cornell.id]);
-    await t.db.query("insert into campus_listing(campus_id,origin,feed_id,feed_item_id,title,starts_at) values($1,'feed',$2,'x1','Resume drop-in',$3)", [cornell.id, feed.id, soon(4)]);
+    const { rows: [drop] } = await t.db.query<{ id: string }>("insert into campus_listing(campus_id,origin,feed_id,feed_item_id,title,starts_at,source_url) values($1,'feed',$2,'x1','Resume drop-in',$3,'https://cornell.campusgroups.com/rsvp?id=7') returning id", [cornell.id, feed.id, soon(4)]);
     await show(as(ana));
-    fireEvent.click(screen.getByRole('button', { name: 'Register' }));
-    expect(screen.getByRole('button', { name: 'Register me' })).toBeInTheDocument();
-    expect(screen.getByText(/CampusGroups is not told/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Go with' }));
+    expect(screen.getByText(/which only you see/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Count me in' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open on CampusGroups' })).toHaveAttribute('href', 'https://cornell.campusgroups.com/rsvp?id=7');
+    fireEvent.click(screen.getByRole('button', { name: 'One more' }));
+    expect(await withPortalTestSession(ana, () => goWithAction(drop.id, 3))).toEqual({ ok: true });
+    cleanup();
+    await show(as(ana));
+    expect(screen.getByRole('button', { name: 'If 3 go' })).toBeInTheDocument();
     await t.db.query('delete from campus_feed');
   });
   it('a share link opens that event with "Join", and joining puts the person in that outing', async () => {
