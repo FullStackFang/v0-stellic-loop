@@ -90,7 +90,7 @@ type Rule={text:string;tags:string[];days:string[];from:string|null;to:string|nu
 type Rules={parseRule(text:string,tags:string[]):Rule;readRule(text:string,tags:string[],lm?:unknown):Promise<{rule:Rule;by:string}>;matches(rule:Rule,event:object,busy:object[]|null):boolean;
  ruleMatches(rules:Rule[],events:object[],busy:object[]|null):{event:{id:string};min:number}[];topPicks(c:{id:string;why:string}[],events:object[],busy:object[]|null):{id:string}[];
  freeBusy(token:string,from:number,to:number,fetchFn:unknown):Promise<object[]|null>;icsFor(item:object,now?:Date):string|null};
-type Reading={readCampusGroups(doc:Document):{title:string;room:string;address:string;when:{starts:string;ends:string|null}|null};pageAction(answer:object|null,href:string):string};
+type Reading={readCampusGroups(doc:Document):{title:string;room:string;address:string;photo:string;when:{starts:string;ends:string|null}|null};pageAction(answer:object|null,href:string):string};
 let rules:Rules,reading:Reading;
 beforeAll(()=>{
  (0,eval)(readFileSync(join(__dirname,'rules.js'),'utf8'));
@@ -173,6 +173,12 @@ describe('a CampusGroups page',()=>{
   expect(reading.pageAction({state:'out'},cg)).toBe('none');
   expect(reading.pageAction({state:'refused'},cg)).toBe('none');
   expect(reading.pageAction({state:'new'},'https://lu.ma/x')).toBe('none');
+ });
+ it('the banner is read only when campusgroups.com serves it, and goes while the open event has no picture',()=>{
+  const page=(html:string)=>{const d=doc(html);const base=d.createElement('base');base.href='https://cornell.campusgroups.com/rsvp?id=7';d.head.append(base);return d;};
+  expect(reading.readCampusGroups(page('<h1>X</h1><div class="event-image"><img src="/upload/cornell/banner.jpg"></div>')).photo).toBe('https://cornell.campusgroups.com/upload/cornell/banner.jpg');
+  expect(reading.readCampusGroups(page('<h1>X</h1><div class="event-image"><img src="https://tracker.test/p.gif"></div>')).photo).toBe('');
+  expect(reading.pageAction({state:'none',listed:true,photo:true},'https://cornell.campusgroups.com/rsvp?id=7')).toBe('room');
  });
  it('a kept event can go to the calendar as a file made here',()=>{
   const ics=rules.icsFor({url:'https://cornell.campusgroups.com/rsvp?id=9',title:'Board, dinner; members',starts:'2026-12-08T23:00:00.000Z',ends:null,room:'Willard Straight'},new Date('2026-12-04T12:00:00Z'))!;

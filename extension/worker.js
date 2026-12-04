@@ -1,6 +1,6 @@
 // The service worker (openspec loopd-browser-extension, design D4, D5, D8; openspec events-across-cornell, design D9,
 // D11, D12, D14). It keeps the token in the extension's own storage, which no page can read, and makes every call to
-// Loopd. What it sends is only what D14 lists: an event page's address, a room for an event open to everyone, Go with,
+// Loopd. What it sends is only what D14 lists: an event page's address, a room and a campusgroups.com picture for an event open to everyone, Go with,
 // Can't and Not for me, and rule-match ids. Loopd is reached at the address the token came from.
 const LOOPD = 'https://www.getloopdin.social';
 /** Loopd addresses the token may come from: the manifest's host permissions. */
@@ -35,7 +35,12 @@ function outgoing(message) {
       const min = Number.isInteger(message.min) && message.min >= 2 && message.min <= 50 ? message.min : null;
       return ['/api/ext/go', { listing, ...message.cant === true ? { cant: true } : { min }, ...url ? { url } : {} }];
     }
-    case 'place': return url && typeof message.place === 'string' && message.place.trim() ? ['/api/ext/place', { url, place: message.place.slice(0, 300) }] : null;
+    case 'place': {
+      const place = typeof message.place === 'string' ? message.place.trim().slice(0, 300) : '';
+      let photo = '';
+      try { const at = new URL(message.photo); if (at.protocol === 'https:' && /(^|.)campusgroups.com$/i.test(at.hostname) && at.href.length <= 1000) photo = at.href; } catch { photo = ''; }
+      return url && (place || photo) ? ['/api/ext/place', { url, place, ...photo ? { photo } : {} }] : null;
+    }
     case 'hide': return listing ? ['/api/ext/hide', { listing }] : null;
     case 'rule-match': return listing ? ['/api/ext/rule-match', { listing, tapped: message.tapped === true }] : null;
     default: return null;

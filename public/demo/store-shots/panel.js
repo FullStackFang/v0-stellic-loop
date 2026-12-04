@@ -1,12 +1,13 @@
-// The side panel (openspec events-across-cornell, design D9, D12, D13). This week across the family's campuses, three
-// picks, the person's standing rules and the events only they see. Loopd is reached only through the service worker,
-// with what D14 lists. Rules, the calendar's answer and the kept members-only events stay in this extension's storage.
-// Every text is set as text, never as markup.
+// The side panel (openspec events-across-cornell, design D9, D12, D13; look: public/demo/mockups-ext-panel.html). The pick
+// for you as a ticket, this week across the family's campuses by day, the person's standing rules and the events only
+// they see. Loopd is reached only through the service worker, with what D14 lists. Rules, the calendar's answer and the
+// kept members-only events stay in this extension's storage. Every text is set as text, never as markup; the only
+// markup parsed is this file's own icons.
 (function () {
   const R = globalThis.LoopdRules, root = document.getElementById('panel');
   const ONLY_YOU = 'onlyYou', RULES = 'rules', CALENDAR = 'calendar', REPORTED = 'ruleReported';
-  let week = null, busy = null, said = '', filter = { school: null, day: null, tag: null }, stepping = null, min = {}, editing = null, reading = false;
-  let rules = [], kept = [], calendarOn = false, reported = [];
+  let week = null, busy = null, said = '', filter = { school: null, day: null, tag: null }, stepping = null, min = {}, editing = null, reading = false, pickAt = 0, menu = false;
+  let rules = [], kept = [], calendarOn = false, reported = [], calendar = null;
 
   function el(tag, props = {}, ...kids) {
     const node = document.createElement(tag);
@@ -17,23 +18,57 @@
       else if (name.startsWith('on')) node.addEventListener(name.slice(2), value);
       else node.setAttribute(name, value === true ? '' : value);
     }
-    for (const kid of kids.flat()) if (kid) node.append(kid);
+    for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false && kid !== '') node.append(kid);
     return node;
   }
-  const pill = (text, act, cls = '', label) => el('button', { type: 'button', class: `btn ${cls}`.trim(), onclick: act, disabled: !!busy, 'aria-label': label, text });
+
+  // ---- Icons: this file's own SVG, one stroke family ----
+  const path = d => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const ICONS = {
+    pin: path('<path d="M8 14.5s4.5-4.1 4.5-7.6a4.5 4.5 0 1 0-9 0c0 3.5 4.5 7.6 4.5 7.6Z"/><circle cx="8" cy="6.9" r="1.6"/>'),
+    out: path('<path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/>'),
+    chev: path('<path d="m4 6 4 4 4-4"/>'), left: path('<path d="m10 3.5-4.5 4.5 4.5 4.5"/>'), right: path('<path d="m6 3.5 4.5 4.5L6 12.5"/>'),
+    check: path('<path d="m3.5 8.5 3 3 6-7"/>'), x: path('<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>'),
+    lock: path('<rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>'),
+    cal: path('<rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 7h11M5.5 2v3M10.5 2v3"/>'),
+    spark: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8l5.1-1.4Z"/></svg>',
+  };
+  // The woven mark, as the app's top bar draws it (components/campus/top-bar.tsx, Rings).
+  const ring = (k, cx, cy) => `<mask id="m${k}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="white"/><path d="M${cx} ${cy}a21 21 0 1 0 42 0a21 21 0 1 0 -42 0" stroke="black" stroke-width="17.1"/></mask>`;
+  const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" aria-hidden="true"><defs>${ring(0, 43.5, 60)}${ring(1, 29, 35)}${ring(2, 14.5, 60)}</defs>`
+    + '<g mask="url(#m0)"><path d="M29 35a21 21 0 1 0 42 0a21 21 0 1 0 -42 0" stroke="var(--lime)" stroke-width="9"/></g>'
+    + '<g mask="url(#m1)"><path d="M14.5 60a21 21 0 1 0 42 0a21 21 0 1 0 -42 0" stroke="currentColor" stroke-width="9"/></g>'
+    + '<g mask="url(#m2)"><path d="M43.5 60a21 21 0 1 0 42 0a21 21 0 1 0 -42 0" stroke="currentColor" stroke-width="9"/></g></svg>';
+  const svg = source => document.importNode(new DOMParser().parseFromString(source, 'image/svg+xml').documentElement, true);
+  const icon = name => svg(ICONS[name]);
+
+  const pill = (text, act, cls = '', label, iconName) => el('button', { type: 'button', class: `btn ${cls}`.trim(), onclick: act, disabled: !!busy, 'aria-label': label, title: label }, iconName && icon(iconName), text);
   const ask = message => chrome.runtime.sendMessage(message).catch(() => ({ state: 'refused', message: 'Loopd could not be reached. Try again.' }));
   /** Opens a page in the tab the panel sits beside. */
   const visit = href => chrome.tabs.update({ url: href }).catch(() => window.open(href, '_blank', 'noopener'));
 
-  const DAY_FMT = new Intl.DateTimeFormat('en-US', { weekday: 'short' }), TIME_FMT = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
-  const dayOf = event => new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: event.tz }).format(new Date(event.startsAt));
-  const whenOf = event => `${dayOf(event)} ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: event.tz }).format(new Date(event.startsAt))}`;
+  // ---- Times, on each event's own campus clock ----
+  const fmt = (tz, options) => new Intl.DateTimeFormat('en-US', { timeZone: tz, ...options });
+  const dayKey = (at, tz) => fmt(tz, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at));
+  const timeOf = event => fmt(event.tz, { hour: 'numeric', minute: '2-digit' }).format(new Date(event.startsAt));
+  const tzOf = () => week.events[0]?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  /** The seven days from today on the home campus's clock: key, short weekday, day of the month, long name, month day. */
+  function sevenDays() {
+    const tz = tzOf(), now = Date.now();
+    return Array.from({ length: 7 }, (_, i) => {
+      const at = now + i * 86400000;
+      return { key: dayKey(at, tz), short: i === 0 ? 'Today' : fmt(tz, { weekday: 'short' }).format(at), date: fmt(tz, { day: 'numeric' }).format(at),
+        long: i === 0 ? 'Today' : fmt(tz, { weekday: 'long' }).format(at), month: fmt(tz, { month: 'short', day: 'numeric' }).format(at) };
+    });
+  }
+  /** A campus's name without the school's ("Cornell Tech" is "Tech" under Cornell). */
+  const short = name => week.school && name.startsWith(`${week.school} `) ? name.slice(week.school.length + 1) : name;
 
   async function load() {
     const stored = await chrome.storage.local.get([ONLY_YOU, RULES, CALENDAR, REPORTED]);
     kept = stored[ONLY_YOU] || []; rules = stored[RULES] || []; calendarOn = !!stored[CALENDAR]; reported = stored[REPORTED] || [];
     const got = await ask({ kind: 'week' });
-    if (got.state === 'refused') { said = got.message; week = week || null; } else week = got;
+    if (got.state === 'refused') said = got.message; else week = got;
     if (week?.state === 'week' && calendarOn) await checkCalendar(false);
     draw();
     reportMatches();
@@ -47,7 +82,6 @@
     if (interactive) { calendarOn = !!answer; await chrome.storage.local.set({ [CALENDAR]: calendarOn }); if (!answer) said = 'The calendar did not answer. Try again.'; }
     return !!answer;
   }
-  let calendar = null;
 
   /** Each matching event is reported once, by id only (design D12): Loopd counts them, it never sees the rule. */
   async function reportMatches() {
@@ -76,35 +110,83 @@
     draw();
   }
 
-  /** Go with: the stepper once pressed, then where the person stands. Their number is theirs alone. */
-  function goWith(event, start = 2) {
-    if (event.mine !== null && event.mine !== undefined) {
-      return el('div', { class: 'acts' }, el('span', { class: 'why', text: event.going ? 'Going' : `You’d go if at least ${event.mine} go` }), pill('Can’t', () => go(event, 0, true), 'plain sm'));
-    }
-    if (stepping !== event.id) return pill('Go with', () => { stepping = event.id; min[event.id] = min[event.id] || start; draw(); }, 'sm');
-    const n = min[event.id] || start, set = to => { min[event.id] = Math.min(50, Math.max(2, to)); draw(); };
-    return el('div', { class: 'step' }, el('span', { text: 'I’d go if at least' }), pill('−', () => set(n - 1), 'plain sm', 'One fewer'), el('output', { text: String(n) }), pill('+', () => set(n + 1), 'plain sm', 'One more'), pill('Count me in', () => go(event, n), 'sm'));
+  // ---- The parts of an event ----
+  /** Its picture, or the school's colour with who hosts it. A picture that fails to load turns into the second. */
+  function picture(event, withCampus = false) {
+    const none = () => el('div', { class: 'ph none' }, el('b', { text: event.host || event.title }));
+    if (!event.photo) return none();
+    const box = el('div', { class: 'ph' });
+    box.append(el('img', { src: event.photo, alt: '', referrerpolicy: 'no-referrer', onerror: () => box.replaceWith(none()) }));
+    if (withCampus) box.append(el('span', { class: 'camp', text: short(event.school.name) }));
+    return box;
   }
-  function row(event, extra = null, start = 2) {
-    const where = event.place ? el('span', { class: event.place.guess ? 'guess' : '', text: event.place.guess ? `${event.place.name} · best guess` : event.place.name }) : null;
-    const who = event.would ? el('div', { class: 'who' }, el('span', { class: 'seats' }, event.faces.map(face => el('span', { class: 'seat' }, el('img', { src: face.photo, alt: face.first })))),
-      el('span', {}, event.known ? el('strong', { text: event.known }) : null, event.known ? (event.would > 1 ? ` and ${event.would - 1} more would go` : ' would go') : `${event.would} would go`)) : null;
-    return el('div', { class: 'row' },
-      el('div', { class: 'head' }, el('time', { text: whenOf(event) }), el('b', { text: event.title })),
-      el('div', { class: 'meta' }, el('span', { text: event.school.name }), where, ...event.tags.slice(0, 2).map(tag => el('span', { class: 'tag', text: `@${tag}` }))),
-      extra, who,
-      el('div', { class: 'acts' }, goWith(event, start), event.link && pill(`Open on ${event.link.source}`, () => visit(event.link.href), 'plain sm')));
+  const place = event => event.place && el('span', { class: 'meta' }, icon('pin'), el('span', { class: event.place.guess ? 'guess' : '', text: event.place.guess ? `${event.place.name} · best guess` : event.place.name }));
+  function who(event) {
+    if (!event.would) return el('span', { class: 'who' }, el('span', { text: 'Be the first to go with' }));
+    return el('span', { class: 'who' }, el('span', { class: 'stack' }, event.faces.map(face => el('span', { class: 'face' }, el('img', { src: face.photo, alt: face.first })))),
+      el('span', {}, event.known ? el('b', { text: event.known }) : null, event.known ? (event.would > 1 ? ` + ${event.would - 1} would go` : ' would go') : `${event.would} would go`));
+  }
+  const openLink = event => event.link && pill('', () => visit(event.link.href), 'sm ic', `Open on ${event.link.source}`, 'out');
+  const pressed = event => stepping === event.id || event.going || (event.mine !== null && event.mine !== undefined);
+  function stepper(event, start) {
+    const n = min[event.id] || start, set = to => { min[event.id] = Math.min(50, Math.max(2, to)); draw(); };
+    return el('div', { class: 'step' }, el('span', { text: 'I’d go if at least' }),
+      el('span', { class: 'n' }, el('button', { type: 'button', onclick: () => set(n - 1), 'aria-label': 'One fewer', text: '−' }), el('output', { text: String(n) }), el('button', { type: 'button', onclick: () => set(n + 1), 'aria-label': 'One more', text: '+' })),
+      el('span', { text: 'go' }), el('span', { class: 'sp' }), pill('Count me in', () => go(event, n), 'sm go'));
+  }
+  /** Go with and its states: the stepper once pressed, then where the person stands. Their number is theirs alone. */
+  function action(event, start = 2) {
+    if (stepping === event.id) return stepper(event, start);
+    if (event.going) return el('div', { class: 'acts' }, el('span', { class: 'state' }, icon('check'), 'You’re going'), el('span', { class: 'sp' }), pill('Can’t', () => go(event, 0, true), 'sm'), openLink(event));
+    if (event.mine !== null && event.mine !== undefined) return el('div', { class: 'acts' }, el('span', { class: 'state wait', text: `You go if ${event.mine} go` }), el('span', { class: 'sp' }),
+      pill('Change', () => { stepping = event.id; min[event.id] = event.mine; draw(); }, 'sm'), pill('Can’t', () => go(event, 0, true), 'sm'));
+    return el('div', { class: 'acts' }, who(event), el('span', { class: 'sp' }), pill('Go with', () => { stepping = event.id; min[event.id] = min[event.id] || start; draw(); }, 'sm go'), openLink(event));
+  }
+  function row(event, note = null, start = 2) {
+    return el('div', { class: 'ev' }, picture(event),
+      el('div', { class: 'main' }, el('span', { class: 'tm' }, timeOf(event), el('span', { text: ` · ${short(event.school.name)}` })), el('h3', { text: event.title }), place(event), note),
+      el('div', { class: 'full' }, pressed(event) && who(event), action(event, start)));
+  }
+  const forNote = text => el('span', { class: 'for' }, icon('spark'), text);
+
+  // ---- Picked for you: one ticket at a time ----
+  function pickTicket(picks) {
+    const at = pickAt % picks.length, pick = picks[at], event = pick.event, tz = event.tz, starts = new Date(event.startsAt);
+    const step = by => () => { pickAt = (at + by + picks.length) % picks.length; stepping = null; draw(); };
+    return el('div', { class: 'sec' }, el('span', { class: 'tab' }, 'Picked for you', picks.length > 1 && el('b', { text: `${at + 1} of ${picks.length}` })),
+      el('div', { class: 'tk' }, picture(event, true),
+        picks.length > 1 && el('div', { class: 'pager' }, pill('', step(-1), '', 'Previous pick', 'left'), pill('', step(1), '', 'Next pick', 'right')),
+        el('div', { class: 'top' }, el('span', { class: 'tile' }, el('small', { text: fmt(tz, { weekday: 'short' }).format(starts) }), el('b', { text: fmt(tz, { day: 'numeric' }).format(starts) }), el('em', { text: timeOf(event) })),
+          el('div', { style: 'display:grid;gap:4px;min-width:0' }, el('h3', { text: event.title }), place(event))),
+        el('div', { class: `stub${pressed(event) ? ' near' : ''}` }, el('span', { class: 'why' }, icon('spark'), pick.why),
+          pressed(event) ? [who(event), action(event)]
+            : [el('div', { class: 'acts' }, who(event)), el('div', { class: 'acts' }, pill('Go with', () => { stepping = event.id; min[event.id] = min[event.id] || 2; draw(); }, 'go grow'), pill('Not for me', () => hide(event)), openLink(event))])));
   }
 
-  function filters() {
-    const days = [...new Set(week.events.map(dayOf))], tags = [...new Set(week.events.flatMap(event => event.tags))].slice(0, 10);
-    const set = (key, value) => () => { filter = { ...filter, [key]: filter[key] === value ? null : value }; draw(); };
-    return el('div', { class: 'filters' },
-      week.schools.length > 1 && el('div', { class: 'pills' }, week.schools.map(school => pill(school.name, set('school', school.slug), `plain sm${filter.school === school.slug ? ' on' : ''}`))),
-      days.length > 1 && el('div', { class: 'pills' }, days.map(day => pill(day, set('day', day), `plain sm${filter.day === day ? ' on' : ''}`))),
-      tags.length > 1 && el('div', { class: 'pills' }, tags.map(tag => pill(`@${tag}`, set('tag', tag), `plain sm${filter.tag === tag ? ' on' : ''}`))));
+  // ---- The week: the days, the campus switch, the topic menu, then a card for each day ----
+  const inFilter = event => (!filter.school || event.school.slug === filter.school) && (!filter.tag || event.tags.includes(filter.tag));
+  function theWeek(picks) {
+    const days = sevenDays(), tags = [...new Set(week.events.flatMap(event => event.tags))].sort().slice(0, 20), why = new Map(picks.map(pick => [pick.event.id, pick.why]));
+    const onDay = key => week.events.filter(event => inFilter(event) && dayKey(event.startsAt, event.tz) === key);
+    const set = (key, value) => () => { filter = { ...filter, [key]: filter[key] === value ? null : value }; menu = false; draw(); };
+    const dd = el('div', { class: `dd${menu ? ' open' : ''}` }, el('button', { type: 'button', class: `btn sm${filter.tag ? ' on' : ''}`, 'aria-expanded': String(menu), onclick: () => { menu = !menu; draw(); } }, filter.tag ? `@${filter.tag}` : 'Any topic', icon('chev')),
+      el('div', { class: 'menu' }, el('button', { type: 'button', class: filter.tag ? '' : 'on', onclick: () => { filter = { ...filter, tag: null }; menu = false; draw(); }, text: 'Any topic' }),
+        tags.map(tag => el('button', { type: 'button', class: filter.tag === tag ? 'on' : '', onclick: set('tag', tag), text: `@${tag}` }))));
+    const groups = days.filter(day => !filter.day || day.key === filter.day).map(day => [day, onDay(day.key)]).filter(([, list]) => list.length);
+    return [
+      el('div', { class: 'days' }, days.map(day => {
+        const n = onDay(day.key).length;
+        return el('button', { type: 'button', class: `day${n ? ' has' : ''}${filter.day === day.key ? ' on' : ''}`, 'aria-pressed': String(filter.day === day.key), 'aria-label': `${day.long}, ${n} ${n === 1 ? 'event' : 'events'}`, onclick: set('day', day.key) },
+          el('small', { text: day.short }), el('b', { text: day.date }), el('i', {}));
+      })),
+      el('div', { class: 'filters' }, week.schools.length > 1 && el('div', { class: 'seg' }, el('button', { type: 'button', class: filter.school ? '' : 'on', onclick: () => { filter = { ...filter, school: null }; draw(); }, text: 'All' }),
+        week.schools.map(school => el('button', { type: 'button', class: filter.school === school.slug ? 'on' : '', onclick: set('school', school.slug), text: short(school.name) }))), el('span', { class: 'sp' }), tags.length > 1 && dd),
+      ...groups.length ? groups.map(([day, list]) => el('div', { class: 'sec' }, el('span', { class: 'tab' }, day.long, el('b', { text: day.month })),
+        el('div', { class: 'card' }, list.map(event => row(event, why.has(event.id) ? forNote(why.get(event.id)) : null)))))
+        : [el('div', { class: 'sec' }, el('span', { class: 'tab', text: 'Nothing here' }), el('div', { class: 'card empty' }, el('span', { text: week.events.length ? 'Nothing this week with these.' : `Nothing on across ${week.school} this week yet.` }),
+          (filter.day || filter.school || filter.tag) && pill('Show the whole week', () => { filter = { school: null, day: null, tag: null }; draw(); }, 'sm')))],
+    ];
   }
-  const shown = () => week.events.filter(event => (!filter.school || event.school.slug === filter.school) && (!filter.day || dayOf(event) === filter.day) && (!filter.tag || event.tags.includes(filter.tag)));
 
   // ---- Rules (design D12) ----
   async function saveRules(next) { rules = next; await chrome.storage.local.set({ [RULES]: rules }); reportMatches(); draw(); }
@@ -122,24 +204,26 @@
     const { rule } = editing, put = change => { editing = { ...editing, rule: { ...rule, ...change } }; draw(); };
     const tags = [...new Set([...rule.tags, ...week.events.flatMap(event => event.tags)])].slice(0, 12);
     return el('div', { class: 'edit' },
-      el('div', { class: 'line' }, tags.map(tag => pill(`@${tag}`, () => put({ tags: rule.tags.includes(tag) ? rule.tags.filter(t => t !== tag) : [...rule.tags, tag].slice(0, 4) }), `plain sm${rule.tags.includes(tag) ? ' on' : ''}`))),
-      el('div', { class: 'line' }, R.DAYS.map(day => pill(day.slice(0, 3), () => put({ days: rule.days.includes(day) ? rule.days.filter(d => d !== day) : R.DAYS.filter(d => d === day || rule.days.includes(d)) }), `plain sm${rule.days.includes(day) ? ' on' : ''}`))),
+      el('div', { class: 'line' }, tags.map(tag => pill(`@${tag}`, () => put({ tags: rule.tags.includes(tag) ? rule.tags.filter(t => t !== tag) : [...rule.tags, tag].slice(0, 4) }), `sm${rule.tags.includes(tag) ? ' on' : ''}`))),
+      el('div', { class: 'line' }, R.DAYS.map(day => pill(day.slice(0, 3), () => put({ days: rule.days.includes(day) ? rule.days.filter(d => d !== day) : R.DAYS.filter(d => d === day || rule.days.includes(d)) }), `sm${rule.days.includes(day) ? ' on' : ''}`))),
       el('div', { class: 'line' }, 'From', el('input', { type: 'time', value: rule.from || '', onchange: e => put({ from: e.target.value || null }), 'aria-label': 'From' }),
         'to', el('input', { type: 'time', value: rule.to || '', onchange: e => put({ to: e.target.value || null }), 'aria-label': 'To' })),
-      el('div', { class: 'line' }, 'If at least', pill('−', () => put({ min: Math.max(2, rule.min - 1) }), 'plain sm', 'One fewer'), el('output', { text: String(rule.min) }), pill('+', () => put({ min: Math.min(50, rule.min + 1) }), 'plain sm', 'One more'), 'go',
-        pill('When I’m free', () => put({ free: !rule.free }), `plain sm${rule.free ? ' on' : ''}`)),
-      el('div', { class: 'acts' }, pill('Save', () => { const next = [...rules]; next[editing.at] = editing.rule; editing = null; saveRules(next); }, 'sm'), pill('Cancel', () => { editing = null; draw(); }, 'plain sm')));
+      el('div', { class: 'line' }, 'If at least', pill('−', () => put({ min: Math.max(2, rule.min - 1) }), 'sm ic', 'One fewer'), el('output', { text: String(rule.min) }), pill('+', () => put({ min: Math.min(50, rule.min + 1) }), 'sm ic', 'One more'), 'go',
+        pill('When I’m free', () => put({ free: !rule.free }), `sm${rule.free ? ' on' : ''}`)),
+      el('div', { class: 'acts' }, pill('Save', () => { const next = [...rules]; next[editing.at] = editing.rule; editing = null; saveRules(next); }, 'sm go'), pill('Cancel', () => { editing = null; draw(); }, 'sm')));
   }
-  function rulesBox() {
+  function rulesCard() {
     const matched = R.ruleMatches(rules, week.events, calendar);
-    return el('div', { class: 'box' },
-      ...rules.map((rule, at) => editing?.at === at ? ruleForm() : el('div', { class: 'row' }, el('div', { class: 'pills' }, ruleLine(rule).map(text => el('span', { class: 'tag', text }))),
-        el('div', { class: 'acts' }, pill('Edit', () => { editing = { at, rule }; draw(); }, 'plain sm'), pill('Delete', () => saveRules(rules.filter((_, i) => i !== at)), 'plain sm')))),
-      editing?.at === rules.length ? ruleForm() : el('div', { class: 'edit' },
-        el('textarea', { id: 'rule', placeholder: 'Talks on Tuesdays if 3 go, when I’m free', 'aria-label': 'A new rule', maxlength: '200' }),
-        el('div', { class: 'acts' }, pill(reading ? 'Reading…' : 'Add rule', () => readTyped(document.getElementById('rule').value), 'sm'))),
-      ...matched.slice(0, 5).map(match => row(match.event, el('span', { class: 'why', text: 'Matches your rule' }), match.min)),
-      rules.some(rule => rule.free) && !calendar && el('p', { class: 'note', text: 'Rules that ask “when I’m free” match once your calendar is connected.' }));
+    return [el('div', { class: 'sec' }, el('span', { class: 'tab', text: 'Your rules' }),
+      el('div', { class: 'card rules' },
+        rules.map((rule, at) => editing?.at === at ? ruleForm() : el('div', { class: 'rule' }, el('div', { class: 'chips' }, ruleLine(rule).map(text => el('span', { class: 'chip', text }))),
+          el('div', { class: 'acts' }, pill('Edit', () => { editing = { at, rule }; draw(); }, 'sm'), pill('Delete', () => saveRules(rules.filter((_, i) => i !== at)), 'sm')))),
+        editing?.at === rules.length ? ruleForm() : el('div', { class: 'ask' },
+          el('textarea', { id: 'rule', rows: '1', placeholder: 'Talks on Tuesdays if 3 go, when I’m free', 'aria-label': 'A new rule', maxlength: '200', onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); readTyped(e.target.value); } } }),
+          pill(reading ? 'Reading…' : 'Add', () => readTyped(document.getElementById('rule').value), 'sm go')),
+        rules.some(rule => rule.free) && !calendar && el('p', { class: 'note', text: 'Rules that ask “when I’m free” match once your calendar is connected.' }))),
+      matched.length > 0 && el('div', { class: 'sec' }, el('span', { class: 'tab' }, 'Matches your rules', el('b', { text: String(matched.length) })),
+        el('div', { class: 'card' }, matched.slice(0, 5).map(match => row(match.event, forNote('Matches your rule'), match.min))))];
   }
 
   // ---- Only you see these (design D13) ----
@@ -151,34 +235,48 @@
   }
   async function forget(item) { kept = kept.filter(each => each.url !== item.url); await chrome.storage.local.set({ [ONLY_YOU]: kept }); draw(); }
   function onlyYou() {
-    return el('div', { class: 'box' }, kept.map(item => el('div', { class: 'row' },
-      el('div', { class: 'head' }, el('time', { text: item.starts ? `${DAY_FMT.format(new Date(item.starts))} ${TIME_FMT.format(new Date(item.starts))}` : item.whenText.slice(0, 20) }), el('b', { text: item.title })),
-      item.room && el('div', { class: 'meta' }, el('span', { text: item.room })),
-      el('div', { class: 'acts' }, pill('Open on CampusGroups', () => visit(item.url), 'plain sm'), item.starts && pill('Add to calendar', () => download(item), 'plain sm'), pill('Remove', () => forget(item), 'plain sm')))));
+    const when = item => item.starts ? new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(item.starts)) : (item.whenText || '').slice(0, 30);
+    return el('div', { class: 'sec' }, el('span', { class: 'tab' }, 'Only you see these', el('b', { text: String(kept.length) })),
+      el('div', { class: 'card' }, kept.map(item => el('div', { class: 'only' }, el('span', { class: 'lk' }, icon('lock')),
+        el('div', {}, el('h4', { text: item.title }), el('span', { class: 'meta' }, el('span', { text: [when(item), item.room].filter(Boolean).join(' · ') }))),
+        el('div', { class: 'acts' }, pill('Open', () => visit(item.url), 'sm', 'Open on CampusGroups', 'out'), item.starts && pill('Add to calendar', () => download(item), 'sm', null, 'cal'), el('span', { class: 'sp' }), pill('', () => forget(item), 'sm ic', 'Remove', 'x'))))));
+  }
+
+  function bar() {
+    const wordmark = el('span', { class: 'wm' }, svg(MARK), 'Loopd');
+    if (week?.state !== 'week') return el('div', { class: 'bar' }, wordmark);
+    return el('div', { class: 'bar' }, wordmark, el('span', { class: 'sp' }),
+      calendar ? el('span', { class: 'btn sm', title: 'Checked on this laptop, never sent' }, icon('check'), 'Calendar')
+        : pill('Connect calendar', async () => { busy = 'calendar'; draw(); await checkCalendar(true); draw(); reportMatches(); }, 'sm', 'Connect your calendar: checked on this laptop, never sent', 'cal'));
   }
 
   function draw() {
-    const top = el('div', { class: 'top' }, el('span', { text: 'Loopd' }), el('span', { class: 'sp' }));
+    const keep = window.scrollY, focus = document.activeElement?.id, typed = document.getElementById('rule')?.value;
     if (!week || week.state !== 'week') {
-      root.replaceChildren(top, said && el('p', { class: 'said', text: said }), el('div', { class: 'foot' },
-        el('span', { text: week?.say || 'Connect Loopd to see this week across your school and who you know is going.' }), week?.connect && pill('Connect Loopd', () => visit(week.connect), 'sm')));
+      root.replaceChildren(bar(), ...[said && el('p', { class: 'said', text: said }),
+        el('div', { class: 'sec' }, el('span', { class: 'tab', text: 'Connect Loopd' }), el('div', { class: 'card out' },
+          el('p', { text: week?.say || 'See this week across your school, and who you know is going.' }), week?.connect && pill('Connect Loopd', () => visit(week.connect), 'go')))].filter(Boolean));
       return;
     }
     for (const [name, value] of Object.entries(week.kit)) document.documentElement.style.setProperty(`--${name}`, value);
-    top.append(calendar ? el('span', { class: 'why', text: 'Calendar on' }) : pill('Connect calendar', async () => { busy = 'calendar'; draw(); await checkCalendar(true); draw(); reportMatches(); }, 'plain sm'));
-    const list = shown(), picks = R.topPicks(week.picks, week.events, calendar);
-    root.replaceChildren(top, said && el('p', { class: 'said', text: said }),
-      el('section', {}, el('h2', { text: `This week across ${week.school}` }), el('div', { class: 'box' }, el('div', { class: 'edit' }, filters()),
-        list.length ? list.map(event => row(event)) : el('p', { class: 'note', text: 'Nothing this week with these.' }))),
-      picks.length > 0 && el('section', {}, el('h2', { text: 'Picked for you' }), el('div', { class: 'box' }, picks.map(pick => row(pick.event, el('div', { class: 'acts' }, el('span', { class: 'why', text: pick.why }), pill('Not for me', () => hide(pick.event), 'plain sm')))))),
-      el('section', {}, el('h2', { text: 'Your rules' }), rulesBox()),
-      kept.length > 0 && el('section', {}, el('h2', { text: 'Only you see these' }), onlyYou()),
-      el('div', { class: 'foot' }, el('span', { text: 'Loopd gets only the event pages you open, a room for events open to everyone, and what you press. Rules, your calendar and members-only events stay on this laptop.' }), pill('Disconnect', () => visit(week.connect), 'plain sm')));
+    const picks = R.topPicks(week.picks, week.events, calendar);
+    root.replaceChildren(...[bar(), said && el('p', { class: 'said', role: 'alert', text: said }),
+      picks.length > 0 && pickTicket(picks),
+      ...theWeek(picks),
+      ...rulesCard(),
+      kept.length > 0 && onlyYou(),
+      el('div', { class: 'foot' }, icon('lock'), el('span', { class: 'sp', text: 'Your calendar, rules and members-only events stay on this laptop. Loopd gets the event pages you open, the room or picture of an open event, and what you press.' }),
+        pill('Disconnect', () => visit(week.connect), 'sm'))].filter(Boolean));
+    if (typed !== undefined && document.getElementById('rule')) document.getElementById('rule').value = typed;
+    if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
+    window.scrollTo(0, keep);
   }
 
   // The panel brings back a card closed on the page beside it (design D10).
   chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => tab?.id && chrome.tabs.sendMessage(tab.id, { kind: 'show' }).catch(() => {})).catch(() => {});
   chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes[ONLY_YOU]) { kept = changes[ONLY_YOU].newValue || []; if (week) draw(); } if (area === 'local' && changes.token) load(); });
+  document.addEventListener('click', event => { if (menu && !event.target.closest('.dd')) { menu = false; draw(); } });
+  document.addEventListener('keydown', event => { if (menu && event.key === 'Escape') { menu = false; draw(); } });
   draw();
   load();
 })();

@@ -10,8 +10,16 @@
   const ONLY_YOU = 'onlyYou', MOST_KEPT = 50;
 
   function remove() { host?.remove(); host = root = null; }
+  /** The app's face, Archivo, from the extension itself: a font is the page's, so it is added once, under a name of its own. */
+  let fontAdded = false;
+  function addFont() {
+    if (fontAdded) return;
+    fontAdded = true;
+    try { const font = new FontFace('LoopdArchivo', `url(${chrome.runtime.getURL('fonts/Archivo.woff2')})`, { weight: '100 900', stretch: '62% 125%' }); document.fonts.add(font); font.load().catch(() => {}); } catch { /* the card falls back to the system face */ }
+  }
   function mount() {
     if (host?.isConnected) return;
+    addFont();
     host = document.createElement('loopd-card');
     root = host.attachShadow({ mode: 'closed' });
     document.documentElement.append(host);
@@ -46,13 +54,18 @@
   function copy(link) { navigator.clipboard.writeText(link).then(() => { said = 'Link copied.'; render(); }, () => { said = 'Copy the link from the card.'; render(); }); }
   function close() { closed = true; render(); }
 
-  /** The room for an open event goes to Loopd; a members-only or unknown event is kept here only. The page may still be drawing. */
+  /** The room and banner an open event still needs go to Loopd; a members-only or unknown event is kept here only. The page may still be drawing. */
   async function campusGroups(asked, got) {
     const act = pageAction(got, asked);
     if (act === 'none') return;
     let seen = readCampusGroups(document);
-    for (let tries = 0; tries < 5 && !(act === 'room' ? seen.room : seen.title); tries++) { await new Promise(done => setTimeout(done, 700)); if (asked !== href) return; seen = readCampusGroups(document); }
-    if (act === 'room') { if (seen.room) chrome.runtime.sendMessage({ kind: 'place', url: asked, place: seen.room }).catch(() => {}); return; }
+    const wanted = s => act === 'room' ? (!got.room || s.room) && (!got.photo || s.photo) : s.title;
+    for (let tries = 0; tries < 5 && !wanted(seen); tries++) { await new Promise(done => setTimeout(done, 700)); if (asked !== href) return; seen = readCampusGroups(document); }
+    if (act === 'room') {
+      const room = got.room ? seen.room : '', photo = got.photo ? seen.photo : '';
+      if (room || photo) chrome.runtime.sendMessage({ kind: 'place', url: asked, place: room, ...photo ? { photo } : {} }).catch(() => {});
+      return;
+    }
     if (!seen.title) return;
     const { [ONLY_YOU]: kept = [] } = await chrome.storage.local.get(ONLY_YOU);
     const now = Date.now(), item = { url: asked, title: seen.title, starts: seen.when?.starts ?? null, ends: seen.when?.ends ?? null, whenText: seen.whenText, room: seen.room, address: seen.address, seenAt: new Date(now).toISOString() };

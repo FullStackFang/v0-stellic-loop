@@ -31,6 +31,8 @@
     when: ['[itemprop="startDate"]', '.rsvp__event-date', '.event-date', '#event_date', 'time'],
     room: ['[itemprop="location"] [itemprop="name"]', '.rsvp__event-location', '.event-location', '#event_location', '[itemprop="location"]'],
     address: ['[itemprop="address"]', '.rsvp__event-address', '.event-address', '#event_address'],
+    // The event's banner (extension 0.3.0). Only a picture served by campusgroups.com is ever taken.
+    photo: ['meta[property="og:image"]', '[itemprop="image"]', '.rsvp__event-image img', '.event-image img', '.event-banner img', 'img[class*="banner" i]', 'img[class*="cover" i]', 'main img[src*="upload" i]'],
   };
   /** A label CampusGroups puts before a value ("Location", "Date"), for pages that mark nothing else. */
   const LABELS = { room: /^(location|where|room)\s*:?$/i, when: /^(date|when|date\s*&\s*time|time)\s*:?$/i, address: /^address\s*:?$/i };
@@ -54,6 +56,18 @@
     }
     return '';
   }
+  /** The first picture the selectors find that campusgroups.com serves over https, as an address; empty when none. */
+  function picture(doc, selectors) {
+    for (const selector of selectors) {
+      for (const node of doc.querySelectorAll(selector)) {
+        const raw = node.tagName === 'META' ? node.getAttribute('content') : node.tagName === 'IMG' ? (node.currentSrc || node.getAttribute('src')) : (node.getAttribute('content') || node.getAttribute('src'));
+        let url;
+        try { url = new URL(raw || '', doc.baseURI); } catch { continue; }
+        if (url.protocol === 'https:' && /(^|.)campusgroups.com$/i.test(url.hostname) && url.href.length <= 1000) return url.href;
+      }
+    }
+    return '';
+  }
   /** "Thursday, December 11, 2026 6:00 PM - 8:00 PM" to two times on this laptop's clock; null when it cannot tell. */
   function parseWhen(text) {
     const found = /([A-Z][a-z]+\.? \d{1,2},? \d{4})\D{0,20}?(\d{1,2}(?::\d{2})?\s*[AP]\.?M\.?)(?:\s*[-–]\s*(\d{1,2}(?::\d{2})?\s*[AP]\.?M\.?))?/i.exec(text || '');
@@ -65,23 +79,23 @@
     if (ends && ends <= starts) ends = null;
     return { starts, ends };
   }
-  /** What a logged-in student's CampusGroups event page shows: title, time, room and address. Empty strings when absent. */
+  /** What a logged-in student's CampusGroups event page shows: title, time, room, address and banner. Empty strings when absent. */
   function readCampusGroups(doc) {
     let room = first(doc, CAMPUSGROUPS.room) || labelled(doc, LABELS.room);
     if (/^sign in to /i.test(room)) room = '';
     const whenText = first(doc, CAMPUSGROUPS.when) || labelled(doc, LABELS.when);
-    return { title: first(doc, CAMPUSGROUPS.title), whenText, when: parseWhen(whenText), room, address: first(doc, CAMPUSGROUPS.address) || labelled(doc, LABELS.address) };
+    return { title: first(doc, CAMPUSGROUPS.title), whenText, when: parseWhen(whenText), room, address: first(doc, CAMPUSGROUPS.address) || labelled(doc, LABELS.address), photo: picture(doc, CAMPUSGROUPS.photo) };
   }
   /**
-   * What the extension does with a CampusGroups page, from Loopd's answer about it (design D11, D13): send the room of an
-   * event Loopd lists as open ('room'), keep a members-only or unknown event on the laptop ('keep'), or nothing. Never
+   * What the extension does with a CampusGroups page, from Loopd's answer about it (design D11, D13): send the room or the
+   * banner an event Loopd lists as open still needs ('room'), keep a members-only or unknown event on the laptop ('keep'), or nothing. Never
    * anything for another site, or for someone not connected.
    */
   function pageAction(answer, href) {
     let host = '';
     try { host = new URL(href).hostname.toLowerCase(); } catch { return 'none'; }
     if (!/\.campusgroups\.com$/.test(host) || !answer || answer.state === 'out' || answer.state === 'not_event' || answer.state === 'refused') return 'none';
-    if (answer.listed) return answer.room ? 'room' : 'none';
+    if (answer.listed) return answer.room || answer.photo ? 'room' : 'none';
     return 'keep';
   }
 

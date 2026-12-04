@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 /** What the extension sends, in one line (design, "Students worry it tracks their browsing"). */
 /** openspec events-across-cornell, design D14. */
-const SENDS = 'It sends Loopd only the address of event pages you open, a room for events open to everyone, what you press (Go with, Can’t, Not for me) and which events match your rules. Never your calendar, your rules, members-only events or anything from other pages.';
+const SENDS = 'It sends Loopd only the address of event pages you open, the room and picture of events open to everyone, what you press (Go with, Can’t, Not for me) and which events match your rules. Never your calendar, your rules, members-only events or anything from other pages.';
 
 /**
  * Connecting the Loopd extension in this browser (openspec loopd-browser-extension, design D4): the person, signed in,

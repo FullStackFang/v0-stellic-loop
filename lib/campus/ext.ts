@@ -17,6 +17,7 @@ import { KIT } from './save-shapes';
 import { schoolOf } from './schools';
 import { facesOf } from './screen';
 import { extReady, normalPage, type PageKey } from './ext-page';
+import { photoReady } from './event-photo';
 
 // The Loopd browser extension (openspec loopd-browser-extension). On another site's event page it shows who the person
 // knows that is going, and "I'm in". It sends the page's address and its own token, nothing else. The address is the
@@ -63,7 +64,7 @@ export type ExtKit = { field: string; ink: string; action: string };
  * kept on the laptop only (design D13).
  */
 export type ExtGo = { listing: string; would: number; mine: number | null; going: boolean };
-export type ExtPage = { go?: ExtGo; listed?: boolean; room?: boolean };
+export type ExtPage = { go?: ExtGo; listed?: boolean; room?: boolean; /** The listed event has no picture yet: the extension may send the page's banner. */ photo?: boolean };
 export type ExtAnswer = ExtCard & ExtPage;
 type ExtCard =
   /** Not connected, or connected with no school (`say` is what Loopd says then). A count only for a public event. */
@@ -104,21 +105,21 @@ async function seenCampuses(q: Q, personId: string, campus: Campus): Promise<str
  * The page's event, when it is a feed event Loopd lists as open to everyone: shown, or waiting with a reading of open
  * (design D11). `room` says to send the room the page shows: no place is set by hand or seen yet. Null otherwise.
  */
-async function openFeedEvent(q: Q, campusIds: string[], page: PageKey, now: Date): Promise<{ id: string; room: boolean } | null> {
+async function openFeedEvent(q: Q, campusIds: string[], page: PageKey, now: Date): Promise<{ id: string; room: boolean; photo: boolean } | null> {
   if (page.site !== 'campusgroups' || !await familyReady(q)) return null;
-  const { rows: [row] } = await q.query<{ id: string; room: boolean }>(`select l.id,(not l.place_by_hand and l.place_seen_id is null) as room from campus_listing l left join campus_listing_reading r on r.listing_id=l.id
+  const photos = await photoReady(q);
+  const { rows: [row] } = await q.query<{ id: string; room: boolean; photo: boolean }>(`select l.id,(not l.place_by_hand and l.place_seen_id is null) as room,${photos ? 'l.photo_url is null' : 'false'} as photo from campus_listing l left join campus_listing_reading r on r.listing_id=l.id
     where l.campus_id=any($1::uuid[]) and l.source_url=any($2::text[]) and l.origin='feed' and l.cancelled_at is null and l.left_feed_at is null and coalesce(l.ends_at,l.starts_at+interval '2 hours')>$3::timestamptz
       and ((l.hidden_at is null and not l.waiting) or (l.waiting and r.open)) order by l.starts_at limit 1`, [campusIds, page.forms, now.toISOString()]);
   return row ?? null;
 }
 /** Said only of a listed event: no word means not listed, and the extension keeps the page on the laptop (design D13). */
-const pageFacts = async (q: Q, campusIds: string[], page: PageKey, now: Date): Promise<ExtPage> => { const event = await openFeedEvent(q, campusIds, page, now); return event ? { listed: true, room: event.room } : {}; };
-/** The listing a room from this page is for, or null when the page's event is not open or its place is settled. */
-export async function roomListing(db: Db, personId: string, url: unknown, now: Date): Promise<string | null> {
+const pageFacts = async (q: Q, campusIds: string[], page: PageKey, now: Date): Promise<ExtPage> => { const event = await openFeedEvent(q, campusIds, page, now); return event ? { listed: true, room: event.room, photo: event.photo } : {}; };
+/** The open event a room or picture from this page is for, with what it still needs; null when the page's event is not open. */
+export async function roomListing(db: Db, personId: string, url: unknown, now: Date): Promise<{ id: string; room: boolean; photo: boolean } | null> {
   const page = normalPage(url), campus = page ? await campusOf(db, { personId, verifiedEmail: null }) : null;
   if (!page || !campus) return null;
-  const event = await openFeedEvent(db, await seenCampuses(db, personId, campus), page, now);
-  return event?.room ? event.id : null;
+  return openFeedEvent(db, await seenCampuses(db, personId, campus), page, now);
 }
 
 /** The card for someone not connected (state 4): a count only for a public event (feed or hand-entered), never for a posted plan. */

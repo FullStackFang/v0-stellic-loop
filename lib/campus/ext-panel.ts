@@ -3,6 +3,7 @@ import type { Db, Q } from '../db';
 import { customFaces } from './custom-face';
 import { CampusError } from './errors';
 import { seePlace } from './event-reader';
+import { photoReady, seePhoto } from './event-photo';
 import { answer, baseOf, kitOf, lookUp, personOfToken, roomListing, NO_SCHOOL, type ExtFace, type ExtKit } from './ext';
 import { schoolOf } from './schools';
 import { familyOf, familyReady, type Family } from './family';
@@ -22,6 +23,8 @@ export type WeekEvent = {
   host: string | null;
   /** Its place; `guess` when the model guessed it (design D4). */
   place: { name: string; guess: boolean } | null;
+  /** The event's own picture (https), or null: the panel then shows the school's colour and the host. */
+  photo: string | null;
   /** The event's own page at its source, and what to call it ("CampusGroups"). */
   link: { href: string; source: string } | null;
   tags: string[];
@@ -39,11 +42,12 @@ export type Week =
 
 const DAY = 86400000;
 type Row = { id: string; campusId: string; title: string; startsAt: string; endsAt: string | null; host: string | null; source: string | null; sourceUrl: string | null;
-  placeId: string | null; placeName: string | null; placeText: string | null; byHand: boolean; seenId: string | null; guessId: string | null; tags: string[] };
+  placeId: string | null; placeName: string | null; placeText: string | null; byHand: boolean; seenId: string | null; guessId: string | null; tags: string[]; photo: string | null };
 
 /** The family's feed events of the next seven days that show, soonest first. */
 async function familyEvents(q: Q, family: Family, now: Date): Promise<Row[]> {
-  const { rows } = await q.query<Row>(`select l.id,l.campus_id as "campusId",l.title,l.starts_at as "startsAt",l.ends_at as "endsAt",l.host_name as host,f.source,l.source_url as "sourceUrl",
+  const photos = await photoReady(q);
+  const { rows } = await q.query<Row>(`select ${photos ? 'l.photo_url' : 'null::text'} as photo,l.id,l.campus_id as "campusId",l.title,l.starts_at as "startsAt",l.ends_at as "endsAt",l.host_name as host,f.source,l.source_url as "sourceUrl",
       l.place_id as "placeId",p.name as "placeName",l.place_text as "placeText",l.place_by_hand as "byHand",l.place_seen_id as "seenId",r.place_id as "guessId",
       coalesce((select array_agg(distinct x.slug) from (select t.slug from campus_listing_tag lt join campus_tag t on t.id=lt.tag_id where lt.listing_id=l.id union select unnest(r.tags)) x),'{}') as tags
     from campus_listing l left join campus_feed f on f.id=l.feed_id left join campus_place p on p.id=l.place_id left join campus_listing_reading r on r.listing_id=l.id
@@ -78,7 +82,7 @@ export async function weekFor(db: Db, personId: string, now: Date, options: { ba
     return {
       id: row.id, school: { slug: campus.slug, name: campus.name }, title: row.title, startsAt: row.startsAt, endsAt: row.endsAt, tz: campus.tz, host: row.host,
       place: row.placeName ? { name: row.placeName, guess } : row.placeText ? { name: row.placeText, guess: false } : null,
-      link: row.sourceUrl ? { href: row.sourceUrl, source: row.source || 'its page' } : null, tags: row.tags,
+      photo: row.photo, link: row.sourceUrl ? { href: row.sourceUrl, source: row.source || 'its page' } : null, tags: row.tags,
       would: go?.would.length ?? 0, faces: shown.map(id => ({ first: names.get(id)?.first ?? 'Someone', photo: at(picture(id)) })),
       known: friend ? names.get(friend)?.first ?? null : null, mine: go?.mine ?? null, going: go?.going ?? false,
     };
@@ -100,7 +104,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idOf = (value: unknown) => typeof value === 'string' && UUID.test(value) ? value : null;
 
 /**
- * GET /api/ext/week; POST /api/ext/go `{ listing, min?, cant?, url? }`, /api/ext/place `{ url, place }`,
+ * GET /api/ext/week; POST /api/ext/go `{ listing, min?, cant?, url? }`, /api/ext/place `{ url, place?, photo? }`,
  * /api/ext/hide `{ listing }` and /api/ext/rule-match `{ listing, tapped? }`. As for the card's routes, only the extension
  * may call them, with its own token. Without a connected token the week is the signed-out line, and a press is refused.
  */
@@ -115,9 +119,11 @@ export async function handlePanel(db: Db, request: Request, act: Act, now: Date 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null ?? {};
   try {
     if (act === 'place') {
-      // Only a room for an event open to everyone is taken (design D11); anything else is dropped unread.
+      // Only a room or picture for an event open to everyone is taken (design D11); anything else is dropped unread.
+      // The room only while the event's place is unsettled, the picture only while it has none.
       const listing = await roomListing(db, personId, body.url, now), text = typeof body.place === 'string' ? body.place : '';
-      return answer({ state: 'ok', result: listing && text.trim() ? await seePlace(db, personId, listing, text, now) : 'kept' });
+      if (listing?.photo && body.photo !== undefined) await seePhoto(db, listing.id, body.photo, now);
+      return answer({ state: 'ok', result: listing?.room && text.trim() ? await seePlace(db, personId, listing.id, text, now) : 'kept' });
     }
     const listing = idOf(body.listing);
     if (!listing) return answer({ state: 'refused', message: 'That event is not there any more.' }, 400);
