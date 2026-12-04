@@ -75,5 +75,15 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   return true;
 });
 
-// The toolbar button opens the side panel (design D9). The panel brings back a card closed on the page it opens on.
-chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+// The toolbar button (public/demo/mockups-ext-float.html, B): on an event site Loopd floats over the page, drawn by the
+// content script there; anywhere else it opens Chrome's side panel (design D9), which brings back a card closed on the
+// page it opens on. Clicking the button again on an event site puts the floating panel away.
+const EVENT_SITES = /^https:\/\/(lu\.ma|luma\.com|posh\.vip|(www\.)?eventbrite\.com|[a-z0-9-]+\.campusgroups\.com)\//;
+chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+chrome.action.onClicked.addListener(tab => {
+  if (tab.id === undefined) return;
+  const side = () => chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+  // A tab opened before the extension was added has no content script yet: it gets the side panel.
+  if (EVENT_SITES.test(tab.url || '')) chrome.tabs.sendMessage(tab.id, { kind: 'float' }).catch(side);
+  else side();
+});

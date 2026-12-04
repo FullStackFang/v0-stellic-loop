@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Loopd",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "This week across your campus, who you know is going, and Go with on event pages of Luma, Posh, Eventbrite and CampusGroups.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -13,7 +13,8 @@
   "permissions": [
     "storage",
     "sidePanel",
-    "identity"
+    "identity",
+    "activeTab"
   ],
   "host_permissions": [
     "https://www.getloopdin.social/*",
@@ -73,7 +74,9 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "fonts/Archivo.woff2"
+        "fonts/Archivo.woff2",
+        "panel.html",
+        "icons/icon-48.png"
       ],
       "matches": [
         "https://lu.ma/*",

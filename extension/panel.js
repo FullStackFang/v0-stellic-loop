@@ -22,13 +22,17 @@
     return node;
   }
 
+  /** Drawn by content.js over an event page (panel.html?float), not in Chrome's side panel. */
+  const FLOATING = new URLSearchParams(location.search).has('float');
+  if (FLOATING) document.documentElement.classList.add('float');
+
   // ---- Icons: this file's own SVG, one stroke family ----
   const path = d => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const ICONS = {
     pin: path('<path d="M8 14.5s4.5-4.1 4.5-7.6a4.5 4.5 0 1 0-9 0c0 3.5 4.5 7.6 4.5 7.6Z"/><circle cx="8" cy="6.9" r="1.6"/>'),
     out: path('<path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/>'),
     chev: path('<path d="m4 6 4 4 4-4"/>'), left: path('<path d="m10 3.5-4.5 4.5 4.5 4.5"/>'), right: path('<path d="m6 3.5 4.5 4.5L6 12.5"/>'),
-    check: path('<path d="m3.5 8.5 3 3 6-7"/>'), x: path('<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>'),
+    check: path('<path d="m3.5 8.5 3 3 6-7"/>'), fold: path('<path d="M3.5 8h9"/>'), x: path('<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>'),
     lock: path('<rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>'),
     cal: path('<rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 7h11M5.5 2v3M10.5 2v3"/>'),
     spark: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8l5.1-1.4Z"/></svg>',
@@ -244,10 +248,12 @@
 
   function bar() {
     const wordmark = el('span', { class: 'wm' }, svg(MARK), 'Loopd');
-    if (week?.state !== 'week') return el('div', { class: 'bar' }, wordmark);
+    // Floating on an event page, the panel folds to a round button on that page (content.js draws both).
+    const fold = FLOATING && el('button', { type: 'button', class: 'btn sm ic', 'aria-label': 'Fold Loopd away', title: 'Fold Loopd away', onclick: () => parent.postMessage({ loopd: 'fold' }, '*') }, icon('fold'));
+    if (week?.state !== 'week') return el('div', { class: 'bar' }, wordmark, el('span', { class: 'sp' }), fold);
     return el('div', { class: 'bar' }, wordmark, el('span', { class: 'sp' }),
       calendar ? el('span', { class: 'btn sm', title: 'Checked on this laptop, never sent' }, icon('check'), 'Calendar')
-        : pill('Connect calendar', async () => { busy = 'calendar'; draw(); await checkCalendar(true); draw(); reportMatches(); }, 'sm', 'Connect your calendar: checked on this laptop, never sent', 'cal'));
+        : pill('Connect calendar', async () => { busy = 'calendar'; draw(); await checkCalendar(true); draw(); reportMatches(); }, 'sm', 'Connect your calendar: checked on this laptop, never sent', 'cal'), fold);
   }
 
   function draw() {
@@ -272,8 +278,8 @@
     window.scrollTo(0, keep);
   }
 
-  // The panel brings back a card closed on the page beside it (design D10).
-  chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => tab?.id && chrome.tabs.sendMessage(tab.id, { kind: 'show' }).catch(() => {})).catch(() => {});
+  // The side panel brings back a card closed on the page beside it (design D10). Floating, it is on that page already.
+  if (!FLOATING) chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => tab?.id && chrome.tabs.sendMessage(tab.id, { kind: 'show' }).catch(() => {})).catch(() => {});
   chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes[ONLY_YOU]) { kept = changes[ONLY_YOU].newValue || []; if (week) draw(); } if (area === 'local' && changes.token) load(); });
   document.addEventListener('click', event => { if (menu && !event.target.closest('.dd')) { menu = false; draw(); } });
   document.addEventListener('keydown', event => { if (menu && event.key === 'Escape') { menu = false; draw(); } });
