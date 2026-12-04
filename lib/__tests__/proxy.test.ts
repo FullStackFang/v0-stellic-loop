@@ -4,7 +4,7 @@ import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server.j
 import { config } from '@/proxy';
 
 describe('root proxy matcher', () => {
-  it.each(['/groups', '/groups/connections', '/groups/sample/resources'])(
+  it.each(['/groups', '/groups/connections', '/groups/sample/resources', '/ext/connect'])(
     'runs Clerk proxy setup for %s',
     (url) => {
       expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url })).toBe(true);
