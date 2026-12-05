@@ -50,7 +50,7 @@ export type Week =
  * `hide`: it came from a service, and "Hide from Loopd" can take it away. `ask`: it has started and they have not said they went.
  */
 export type GoingEvent = { id: string; title: string; startsAt: string; tz: string; place: string | null; link: { href: string; source: string } | null;
-  status: Status | 'in'; faces: ExtFace[]; guests: number | null; hide: boolean; ask: boolean };
+  status: Status | 'in'; faces: ExtFace[]; guests: number | null; hide: boolean; ask: boolean; went: boolean };
 const SERVICE: Record<string, string> = { luma: 'Luma', posh: 'Posh', eventbrite: 'Eventbrite', campusgroups: 'CampusGroups' };
 
 const DAY = 86400000;
@@ -129,9 +129,9 @@ export async function weekFor(db: Db, personId: string, now: Date, options: { ba
     const faces = (id: string) => (goingFaces.get(id) ?? []).map(who => ({ first: names.get(who)?.first ?? 'Someone', photo: at(picture(who)) }));
     const rows: GoingEvent[] = own.map(row => ({ id: row.id, title: row.title, startsAt: row.startsAt, tz: tzOf(row.campusId), place: row.place,
       link: row.link ? { href: row.link, source: SERVICE[row.source ?? ''] ?? 'its page' } : null, status: row.status, faces: faces(row.id), guests: row.guests, hide: true,
-      ask: !row.checkedIn && row.status !== 'waitlist' && Date.parse(row.startsAt) <= now.getTime() }));
+      ask: !row.checkedIn && row.status !== 'waitlist' && Date.parse(row.startsAt) <= now.getTime(), went: row.checkedIn }));
     for (const row of inRows) if (!rows.some(each => each.id === row.id)) rows.push({ id: row.id, title: row.title, startsAt: row.startsAt, tz: tzOf(row.campusId), place: row.place,
-      link: row.link ? { href: row.link, source: row.source || 'its page' } : null, status: 'in', faces: faces(row.id), guests: null, hide: false, ask: false });
+      link: row.link ? { href: row.link, source: row.source || 'its page' } : null, status: 'in', faces: faces(row.id), guests: null, hide: false, ask: false, went: false });
     return rows.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   }
 }

@@ -30,9 +30,9 @@
 ## 5. Panel and card
 
 - [x] 5.1 `/api/ext/week`: "You're going" (own attendance going/hosting, outings, Go with reached), and the week list including `member` and `service` listings the person may see.
-- [ ] 5.2 `panel.js`: "You're going" card above Picked for you, rows with known faces and, from the laptop, "+ N on Luma"; "Hide from Loopd" on each own row. Mockup first at `public/demo/mockups-ext-going.html`; build after the founder's yes. *(Mockup up at /demo/mockups-ext-going.html: A rows, B ticket, C days. Waiting for the pick.)*
+- [x] 5.2 `panel.js`: "You're going" card above Picked for you, rows with known faces and, from the laptop, "+ N on Luma"; "Hide from Loopd" on each own row. Mockup first at `public/demo/mockups-ext-going.html`; build after the founder's yes. *(Founder picked A, 2026-12-05, with no "Did you go?" (A′ in the mockup).)*
 - [ ] 5.3 The event-page card on Luma shows people you know going (server) and the count of other guests (laptop).
-- [ ] 5.4 "Did you go?" on the panel the day after an event the person was going to; writes the same check-in as an outing. *(Server and route done (`/api/ext/went`, `ask` on each row); its look is part of 5.2.)*
+- [x] 5.4 "Did you go?" on the panel the day after an event the person was going to; writes the same check-in as an outing. *(Server and route done (`/api/ext/went`, `ask` on each row); asked as "Go again with …?" instead, see D7. Keeping the go-again answer itself, and reading Luma's own door check-in, are still open.)*
 
 ## 6. Suggested groups
 

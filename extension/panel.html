@@ -142,6 +142,14 @@ svg { display: block; }
 .state.wait { background: var(--field); color: var(--ink); }
 @keyframes settle { from { transform: scale(.94); opacity: .3; filter: blur(2px); } }
 
+/* You're going (public/demo/mockups-ext-going.html, A′): no "did you go?"; a door check-in counts, otherwise "Go again with …?" */
+.ev.again { background: var(--stub); } .ev.again .face { --ring: var(--stub); }
+.ev .q { font-size: 13px; font-weight: 680; flex-basis: 100%; }
+.mark { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 99px; font-size: 11.5px; font-weight: 680; white-space: nowrap; background: var(--ink); color: var(--field); }
+.mark svg { width: 11px; height: 11px; } .mark.wait { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.more { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 99px; font-size: 11.5px; font-weight: 680; background: var(--stub); box-shadow: inset 0 0 0 1.5px var(--line); white-space: nowrap; }
+.btn.quiet { box-shadow: inset 0 0 0 1.5px var(--line); color: var(--mute); }
+
 /* the laptop-only parts */
 .only { display: grid; grid-template-columns: 42px 1fr; gap: 10px; align-items: center; padding: 12px 12px 12px 13px; border-top: 1.5px solid var(--line); }
 .only:first-child { border-top: 0; padding-top: 18px; }

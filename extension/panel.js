@@ -69,7 +69,8 @@
   const short = name => week.school && name.startsWith(`${week.school} `) ? name.slice(week.school.length + 1) : name;
 
   async function load() {
-    const stored = await chrome.storage.local.get([ONLY_YOU, RULES, CALENDAR, REPORTED]);
+    const stored = await chrome.storage.local.get([ONLY_YOU, RULES, CALENDAR, REPORTED, ANSWERED]);
+    answered = stored[ANSWERED] || {};
     kept = stored[ONLY_YOU] || []; rules = stored[RULES] || []; calendarOn = !!stored[CALENDAR]; reported = stored[REPORTED] || [];
     const got = await ask({ kind: 'week' });
     if (got.state === 'refused') said = got.message; else week = got;
@@ -112,6 +113,52 @@
     busy = null;
     if (got.state === 'refused') said = got.message; else week.picks = week.picks.filter(pick => pick.id !== event.id);
     draw();
+  }
+
+  // ---- You're going (openspec browser-agent-cross-service, task 5.2; look: public/demo/mockups-ext-going.html, A′) ----
+  // Never "did you go?". A door check-in on Luma already says so; otherwise the morning after the row asks only "Go again
+  // with …?", and either answer means the person went. "Didn't make it" records nothing. A row left unanswered leaves the
+  // list the next day (the server stops sending it) and nothing is kept as "didn't go".
+  const ANSWERED = 'goAgainAnswered';
+  let answered = {};
+  async function wentTo(event, again) {
+    busy = event.id; draw();
+    const got = await ask({ kind: 'went', listing: event.id });
+    busy = null;
+    if (got.state === 'refused') { said = got.message; draw(); return; }
+    said = ''; event.ask = false; event.went = true; answered[event.id] = again ? 'again' : 'went';
+    await chrome.storage.local.set({ [ANSWERED]: answered }); draw();
+  }
+  async function notThere(event) { answered[event.id] = 'missed'; await chrome.storage.local.set({ [ANSWERED]: answered }); draw(); }
+  async function unshare(event) {
+    busy = event.id; draw();
+    const got = await ask({ kind: 'unshare', listing: event.id });
+    busy = null;
+    if (got.state === 'refused') said = got.message; else { said = ''; week.going = week.going.filter(each => each.id !== event.id); }
+    draw();
+  }
+  const firstNames = event => { const names = event.faces.map(face => face.first).slice(0, 3); return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]; };
+  function goingRow(event) {
+    const started = Date.parse(event.startsAt) <= Date.now(), asking = event.ask && !answered[event.id], tz = event.tz, at = new Date(event.startsAt);
+    const late = Number(fmt(tz, { hour: 'numeric', hourCycle: 'h23' }).format(at)) >= 17;
+    const when = dayKey(at, tz) === dayKey(Date.now(), tz) ? (late ? 'Tonight' : 'Today') : dayKey(at, tz) === dayKey(Date.now() - 86400000, tz) ? (late ? 'Last night' : 'Yesterday') : fmt(tz, { weekday: 'short' }).format(at);
+    const faces = event.faces.length > 0 && el('span', { class: 'stack' }, event.faces.map(face => el('span', { class: 'face' }, el('img', { src: face.photo, alt: face.first }))));
+    const state = event.went ? el('span', { class: 'mark' }, icon('check'), event.status === 'in' || answered[event.id] ? 'You went' : `Checked in on ${event.link?.source || 'the page'}`)
+      : event.status === 'waitlist' ? el('span', { class: 'mark wait', text: 'Waitlist' }) : null;
+    const others = !started && event.guests && event.link ? el('span', { class: 'more', text: `+${Math.max(0, event.guests - event.faces.length)} on ${event.link.source}` }) : null;
+    const line = el('span', { class: 'who' }, state, faces, event.faces.length > 0 && !state && el('span', {}, el('b', { text: firstNames(event) })), others);
+    const acts = asking
+      ? el('div', { class: 'acts' }, el('span', { class: 'q', text: event.faces.length ? `Go again with ${firstNames(event)}?` : 'Go again?' }),
+        pill('Yes, again', () => wentTo(event, true), 'sm go'), pill('Not really', () => wentTo(event, false), 'sm'), pill('Didn’t make it', () => notThere(event), 'sm quiet'))
+      : !started && (event.link || event.hide) ? el('div', { class: 'acts' }, event.link && pill(`Open on ${event.link.source}`, () => visit(event.link.href), 'sm', null, 'out'), event.hide && pill('Hide from Loopd', () => unshare(event), 'sm quiet')) : null;
+    return el('div', { class: `ev${asking ? ' again' : ''}` }, picture(event),
+      el('div', { class: 'main' }, el('span', { class: 'tm' }, `${when} ${timeOf(event)}`, event.place && el('span', { text: ` · ${event.place}` })), el('h3', { text: event.title }), line),
+      acts && el('div', { class: 'full' }, acts));
+  }
+  function youreGoing() {
+    const rows = (week.going || []).filter(event => answered[event.id] !== 'missed');
+    if (!rows.length) return null;
+    return el('div', { class: 'sec' }, el('span', { class: 'tab' }, 'You’re going', el('b', { text: String(rows.length) })), el('div', { class: 'card' }, rows.map(goingRow)));
   }
 
   // ---- The parts of an event ----
@@ -268,6 +315,7 @@
     if (FLOATING) parent.postMessage({ loopd: 'kit', kit: week.kit }, '*');
     const picks = R.topPicks(week.picks, week.events, calendar);
     root.replaceChildren(...[bar(), said && el('p', { class: 'said', role: 'alert', text: said }),
+      youreGoing(),
       picks.length > 0 && pickTicket(picks),
       ...theWeek(picks),
       ...rulesCard(),
