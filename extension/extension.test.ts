@@ -87,7 +87,7 @@ describe('the card',()=>{
 // Spec: openspec/changes/events-across-cornell (design D5, D8, D11, D12, D13): standing rules on the laptop, free/busy,
 // the CampusGroups room, members-only events kept local, and Go with on the card.
 type Rule={text:string;tags:string[];days:string[];from:string|null;to:string|null;min:number;free:boolean};
-type Rules={parseRule(text:string,tags:string[]):Rule;lineOf(rule:Rule):{kind:string;text:string;miss?:boolean}[];readRule(text:string,tags:string[],lm?:unknown):Promise<{rule:Rule;by:string}>;matches(rule:Rule,event:object,busy:object[]|null):boolean;
+type Rules={parseRule(text:string,tags:string[]):Rule;lineOf(rule:Rule,asking?:boolean):{kind:string;text:string;miss?:boolean}[];readRule(text:string,tags:string[],lm?:unknown):Promise<{rule:Rule;by:string}>;matches(rule:Rule,event:object,busy:object[]|null):boolean;
  ruleMatches(rules:Rule[],events:object[],busy:object[]|null):{event:{id:string};min:number}[];topPicks(c:{id:string;why:string}[],events:object[],busy:object[]|null):{id:string}[];
  freeBusy(token:string,from:number,to:number,fetchFn:unknown):Promise<object[]|null>;icsFor(item:object,now?:Date):string|null};
 type Reading={readCampusGroups(doc:Document):{title:string;room:string;address:string;photo:string;when:{starts:string;ends:string|null}|null};pageAction(answer:object|null,href:string):string};
