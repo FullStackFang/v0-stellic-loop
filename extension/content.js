@@ -88,6 +88,8 @@
   }
   check();
   setInterval(check, 800);
+  // Connecting or disconnecting on Loopd's page asks again, so a card drawn before it does not stay signed out.
+  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.token) { href = ''; check(); } });
   window.addEventListener('popstate', check);
   // The side panel brings a closed card back (design D10).
   chrome.runtime.onMessage.addListener(message => {
