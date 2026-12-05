@@ -235,3 +235,32 @@ it('any group sees the note written for it this week, and the rule-written one u
   expect(screen.getByText(/Written for you this week/)).toBeTruthy();
   preview('home-pro');
 });
+
+it('Where members go: the events members go to, by count, with no names; the tab beside This week', async () => {
+  vi.stubEnv('LOOPD_GUEST_KEY', 'k'.repeat(40));
+  const { maya, dev, noor, sam, scope } = await crew();
+  void scope;
+  const { rows: [campus] } = await t.db.query<{ id: string }>("select id from campus where slug='cornell'");
+  const add = async (title: string, host: string, tags: string[], days: number) => {
+    const { rows: [row] } = await t.db.query<{ id: string }>('insert into campus_listing(campus_id,origin,title,starts_at,host_name,place_text) values($1,$2,$3,$4,$5,$6) returning id', [campus.id, 'hand', title, new Date(Date.now() + days * 86_400_000).toISOString(), host, 'Old Ezra’s']);
+    await t.db.query("insert into campus_listing_reading(listing_id,text_hash,tags,open,open_conf,model) values($1,repeat('0',64),$2,true,1,'test')", [row.id, tags]);
+    await t.db.query("insert into campus_event_link(link,listing_id,service,matched_by) values($1,$2,'luma','new')", [`https://luma.com/e${days}`, row.id]);
+    return row.id;
+  };
+  const party = await add('Cornell EMBA Holiday Party', 'Cornell EMBA (unofficial)', ['parties'], 3), talk = await add('Founders talk', 'eLab', ['founders'], 5);
+  for (const who of [dev, noor, sam]) await t.db.query("insert into campus_consent(person_id,version) values($1,1)", [who.personId]);
+  for (const [who, id, status] of [[dev, party, 'going'], [noor, party, 'going'], [sam, party, 'interested'], [dev, talk, 'going'], [noor, talk, 'going'], [sam, talk, 'going']] as const)
+    await t.db.query("insert into campus_attendance(person_id,listing_id,service,status) values($1,$2,'luma',$3)", [who.personId, id, status]);
+  looking.who = maya;
+  render(await withPortalTestSession(maya, () => HomePage({ params: Promise.resolve({ namespace: 'sixam' }), searchParams: Promise.resolve({ tab: 'go' }) })));
+  expect(screen.getByRole('link', { name: 'Where members go' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.getByRole('link', { name: 'This week' }).getAttribute('href')).toBe('/groups/sixam/home');
+  const list = card('Where they’re going');
+  expect(list.getAllByRole('listitem').map(item => item.querySelector('b + b, .gh-go-what b')!.textContent)).toEqual(['Cornell EMBA Holiday Party', 'Founders talk']);
+  expect(list.getByRole('img', { name: '2 going, 1 interested' })).toBeTruthy();
+  expect(card('What they’re into').getByText('parties')).toBeTruthy();
+  expect(card('Who they go out with').getByText('Cornell EMBA (unofficial)')).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/Dev|Noor|Sam/);
+  expect(screen.queryByRole('heading', { name: 'Needs you' })).toBeNull();
+  preview('home-members-go');
+});

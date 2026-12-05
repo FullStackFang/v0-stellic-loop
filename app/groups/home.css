@@ -42,3 +42,28 @@
   .gs-nums:not(:has(> :nth-child(4))) > [data-lead] { grid-column: 1 / -1; }
   .gh-steps { gap: 4px; } .gt .gh-steps a { justify-content: center; padding: 0 2px; font-size: 12px; letter-spacing: -0.03em; } .gh-steps a i { display: none; }
 }
+
+/* Where members go (public/demo/mockups-organizer-optics.html, A): the list with one bar an event, the topics and hosts beside. */
+.gh-go { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.gh-go-side { display: grid; gap: 18px; }
+@media (max-width: 860px) { .gh-go { grid-template-columns: 1fr; } }
+.gh-go-key { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; opacity: .78; }
+.gh-go-key i { width: 10px; height: 10px; margin-left: 6px; border-radius: 3px; }
+.gh-go-key i[data-is="going"], .gh-go-bar i[data-is="going"] { background: var(--action); color: var(--paper); }
+.gh-go-key i[data-is="interested"], .gh-go-bar i[data-is="interested"] { background: var(--field); color: var(--ink); }
+.gh-go-list { list-style: none; margin: 0; padding: 0; }
+.gh-go-list li { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(120px, 34%); gap: 12px; align-items: center; padding: 10px 0; border-top: 1.5px solid color-mix(in oklch, var(--ink) 14%, transparent); }
+.gh-go-list li:first-child { border-top: 0; }
+.gh-go-day { display: grid; justify-items: center; padding: 5px 0 6px; border-radius: 12px; line-height: 1; background: color-mix(in oklch, var(--field) 40%, var(--paper)); }
+.gh-go-day small { font-size: 10.5px; font-weight: 760; text-transform: uppercase; letter-spacing: .03em; }
+.gh-go-day b { margin-top: 2px; font-size: 18px; font-weight: 780; }
+.gh-go-what { display: grid; gap: 2px; min-width: 0; }
+.gh-go-what b { font-size: 14.5px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.25; }
+.gh-go-what span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; opacity: .8; }
+.gh-go-what em { font-style: normal; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 99px; font-size: 11px; font-weight: 700; background: color-mix(in oklch, var(--field) 40%, var(--paper)); }
+.gh-go-bar { display: flex; height: 22px; border-radius: 99px; overflow: hidden; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.gh-go-bar i { display: grid; place-items: center; min-width: 22px; font-style: normal; font-size: 11px; font-weight: 780; }
+.gh-go-topics { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.gh-go-topics span { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 11px; border-radius: 99px; font-size: 13px; font-weight: 680; background: color-mix(in oklch, var(--field) 45%, var(--paper)); }
+.gh-go-topics b { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 99px; font-size: 11px; color: var(--paper); background: var(--ink); }
+.gh-go-note { margin: 0; padding: 10px 13px; border-radius: 14px; font-size: 12.5px; line-height: 1.4; box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--ink) 18%, transparent); }

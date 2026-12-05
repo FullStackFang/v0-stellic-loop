@@ -18,6 +18,8 @@ import { ActionForm } from '@/components/emba/portal-forms';
 import { getPro } from '@/app/groups/home-actions';
 import { announceToTeam } from '@/app/groups/team-actions';
 import { ProLine, SetupSteps } from '../home-panel';
+import { MembersGoView } from '../members-go-view';
+import { membersGo } from '@/lib/home/members-go';
 import '@/app/groups/home.css';
 
 export const dynamic = 'force-dynamic';
@@ -46,10 +48,13 @@ function said(need: Need, base: string): { title: string; sub: string; act: stri
  * them, what members want, the week's note and the announcement form, with the setup steps on top until they are
  * done or hidden. A member is told it is not theirs and shown nothing about the group.
  */
-export default async function HomePage({ params }: { params: Promise<GroupRoute> }) {
+export default async function HomePage({ params, searchParams }: { params: Promise<GroupRoute>; searchParams?: Promise<{ tab?: string | string[] }> }) {
   const principal = await getPortalPrincipal(), route = await params, base = groupPath(route.namespace, route.slug);
+  // Two tabs: the week (what needs the organizer) and where the members go (public/demo/mockups-organizer-optics.html, A).
+  const going = (await searchParams)?.tab === 'go';
   if (!principal) return <section className="lt-editor"><h1>Home unavailable</h1><Link href={`/groups/sign-in?redirect_url=${encodeURIComponent(`${base}/home`)}`}>Sign in</Link></section>;
   const opened = await openGroup(principal, route, async scope => {
+    const go = going ? await membersGo(db(), principal, scope).catch(() => null) : null;
     const [numbers, needs, wants, steps] = await Promise.all([homeNumbers(db(), principal, scope), needsYou(db(), principal, scope), membersWant(db(), principal, scope), setupSteps(db(), principal, scope)]);
     if (!numbers || !needs || !wants || !steps) return null;
     const [tile, money] = await Promise.all([groupTile(db(), principal, scope), duesReady(db())]);
@@ -60,17 +65,19 @@ export default async function HomePage({ params }: { params: Promise<GroupRoute>
     const pro = await proFor(db(), principal, scope).catch(() => null);
     // No note yet this week, and the operator's switch on: the model writes it once the page is sent, for the next visit.
     if (pro && !pro.note && noteModelOn()) after(() => writeWeekNote(db(), principal, scope, { numbers, needs, wants }, gatewayNote).catch(() => false));
-    return { numbers, needs, wants, steps, tile, money, picks, made, pro };
+    return { numbers, needs, wants, steps, tile, money, picks, made, pro, go };
   }).catch(() => null);
   if (!opened) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, data } = opened;
   if (!data) return <><section className="lt-editor"><h1>Home</h1><p role="alert">Home is for this group&apos;s owners and organizers.</p></section><p><Link href={`${base}/team`}>Back to the group</Link></p></>;
-  const { numbers, needs, wants, steps, tile, money, picks, made, pro } = data, { next, members, dues, weeks } = numbers;
+  const { numbers, needs, wants, steps, tile, money, picks, made, pro, go } = data, { next, members, dues, weeks } = numbers;
   const faceOf = (id: string) => { const pick = picks.get(id), own = made.get(id)?.token; return pick === CUSTOM && own ? customFace(own) : animal(pick === undefined || pick < 0 ? animalOf(id) : pick); };
   const note = weekNote({ numbers, needs, wants });
   return <div className="gt gt-people gh">
     {group.trail.length > 1 && <Crumbs trail={group.trail} here="Home" />}
     <SuiteHead group={group} base={base} here="home" manager money={money} tile={tile} />
+    <nav className="gt-bar" aria-label="Home sections"><Link href={`${base}/home`} scroll={false} aria-current={going ? undefined : 'page'}>This week</Link><Link href={`${base}/home?tab=go`} scroll={false} aria-current={going ? 'page' : undefined}>Where members go</Link></nav>
+    {going ? <MembersGoView go={go} /> : <>
     {steps.some(step => !step.done) && <SetupSteps id={scope.loopId} steps={steps.map(step => ({ key: step.key, label: STEPS[step.key].label, href: STEPS[step.key].to(base), done: step.done }))} />}
     <div className="gs-nums">
       <section className="gh-num" data-lead aria-label="Next event">{next
@@ -106,5 +113,6 @@ export default async function HomePage({ params }: { params: Promise<GroupRoute>
         </ActionForm>
       </section>
     </div>
+    </>}
   </div>;
 }
