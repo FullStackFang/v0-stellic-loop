@@ -32,6 +32,24 @@
     return rule;
   }
 
+  /**
+   * A rule as its Loopd line (public/demo/mockups-ext-rules.html, B): "@talks · Tue · 7 pm on · 3 go · free", one part
+   * per kind. While typing, a part the words did not give asks ("what?", "which days?"); saved, it means any ("anything", "any day").
+   */
+  const clock = at => { const [h, m] = at.split(':').map(Number); return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`; };
+  function lineOf(rule, asking = false) {
+    const parts = [rule.tags.length ? { kind: 'topic', text: rule.tags.map(tag => `@${tag}`).join(' ') } : asking ? { kind: 'topic', text: 'what?', miss: true } : { kind: 'topic', text: 'anything' }];
+    const days = rule.days, weekend = days.length === 2 && days.includes('Saturday') && days.includes('Sunday'), weekdays = days.length === 5 && !days.includes('Saturday') && !days.includes('Sunday');
+    parts.push(!days.length ? (asking ? { kind: 'day', text: 'which days?', miss: true } : { kind: 'day', text: 'any day' }) : { kind: 'day', text: weekend ? 'weekends' : weekdays ? 'weekdays' : days.length === 7 ? 'any day' : days.map(day => day.slice(0, 3)).join(' ') });
+    if (rule.from) {
+      const named = Object.entries(PARTS).find(([, [from, to]]) => from === rule.from && to === rule.to);
+      parts.push({ kind: 'time', text: named ? named[0] : !rule.to || rule.to === '23:59' ? `${clock(rule.from)} on` : `${clock(rule.from)}–${clock(rule.to)}` });
+    }
+    parts.push({ kind: 'count', text: `${rule.min} go` });
+    if (rule.free) parts.push({ kind: 'free', text: 'free' });
+    return parts;
+  }
+
   /** The JSON shape the built-in model is held to: tags only from the family's list. */
   function ruleSchema(tags) {
     return {
@@ -141,5 +159,5 @@
   }
   function hash(value) { let h = 0; for (const c of String(value)) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
 
-  globalThis.LoopdRules = { DAYS, parseRule, ruleSchema, fromModel, readRule, matches, ruleMatches, isBusy, topPicks, freeBusy, icsFor, localOf };
+  globalThis.LoopdRules = { DAYS, parseRule, lineOf, ruleSchema, fromModel, readRule, matches, ruleMatches, isBusy, topPicks, freeBusy, icsFor, localOf };
 })();

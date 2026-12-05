@@ -87,7 +87,7 @@ describe('the card',()=>{
 // Spec: openspec/changes/events-across-cornell (design D5, D8, D11, D12, D13): standing rules on the laptop, free/busy,
 // the CampusGroups room, members-only events kept local, and Go with on the card.
 type Rule={text:string;tags:string[];days:string[];from:string|null;to:string|null;min:number;free:boolean};
-type Rules={parseRule(text:string,tags:string[]):Rule;readRule(text:string,tags:string[],lm?:unknown):Promise<{rule:Rule;by:string}>;matches(rule:Rule,event:object,busy:object[]|null):boolean;
+type Rules={parseRule(text:string,tags:string[]):Rule;lineOf(rule:Rule):{kind:string;text:string;miss?:boolean}[];readRule(text:string,tags:string[],lm?:unknown):Promise<{rule:Rule;by:string}>;matches(rule:Rule,event:object,busy:object[]|null):boolean;
  ruleMatches(rules:Rule[],events:object[],busy:object[]|null):{event:{id:string};min:number}[];topPicks(c:{id:string;why:string}[],events:object[],busy:object[]|null):{id:string}[];
  freeBusy(token:string,from:number,to:number,fetchFn:unknown):Promise<object[]|null>;icsFor(item:object,now?:Date):string|null};
 type Reading={readCampusGroups(doc:Document):{title:string;room:string;address:string;photo:string;when:{starts:string;ends:string|null}|null};pageAction(answer:object|null,href:string):string};
@@ -101,6 +101,13 @@ const TAGS=['talks','games','music','food'];
 const talk={id:'a',startsAt:'2026-12-08T23:00:00Z',endsAt:'2026-12-09T00:30:00Z',tz:'America/New_York',tags:['talks'],mine:null};
 
 describe('standing rules',()=>{
+ it('writes a rule as its Loopd line, marking what the words did not say',()=>{
+  const line=(text:string)=>rules.lineOf(rules.parseRule(text,TAGS),true).map(part=>part.miss?`[${part.text}]`:part.text).join(' · ');
+  expect(line('Talks on Tuesdays if 3 go, when I’m free')).toBe('@talks · Tue · 3 go · free');
+  expect(line('games on weekends evenings')).toMatch(/· weekends · evening · 2 go$/);
+  expect(line('dinners after 7 if 4+')).toBe('[what?] · [which days?] · 7 pm on · 4 go');
+  expect(rules.lineOf(rules.parseRule('dinners after 7 if 4+',TAGS)).map(part=>part.text).join(' · ')).toBe('anything · any day · 7 pm on · 4 go');
+ });
  it('the plain reading, when Chrome has no built-in model, fills the pills',async()=>{
   const {rule,by}=await rules.readRule('Talks on Tuesdays if 3 go, when I’m free',TAGS,undefined);
   expect(by).toBe('form');

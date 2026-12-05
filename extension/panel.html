@@ -158,17 +158,25 @@ svg { display: block; }
 .only h4 { font-size: 14px; font-weight: 640; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
 .only .acts { grid-column: 1 / -1; }
 .rules { display: grid; gap: 12px; padding: 18px 13px 13px; }
-.rule { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1.5px solid var(--line); }
-.chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.chip { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 99px; font-size: 12px; font-weight: 640; background: var(--field); }
-.edit { display: grid; gap: 9px; }
-.edit .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; }
-.edit input[type=time] { height: 30px; padding: 0 10px; border: 0; border-radius: 99px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.edit output { min-width: 2ch; text-align: center; font-weight: 720; }
-.ask { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 5px 4px 14px; border-radius: 22px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink), 3px 3px 0 var(--field-shadow); }
-.ask textarea { flex: 1; min-width: 0; height: 22px; border: 0; background: none; outline: none; resize: none; overflow: hidden; font-size: 13.5px; line-height: 22px; }
-.ask textarea::placeholder { color: var(--mute); }
-.ask:focus-within { box-shadow: inset 0 0 0 2.5px var(--action), 3px 3px 0 var(--field-shadow); }
+.rule { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1.5px solid var(--line); }
+.rule small { font-size: 12px; color: var(--mute); font-style: italic; overflow-wrap: anywhere; }
+/* the Loopd line: what a rule reads as, one coloured part per kind */
+.lline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 7px 9px; border-radius: 12px 12px 12px 3px; background: var(--ink); color: var(--on-ink); font-size: 12.5px; font-weight: 640; }
+.lline .dot { color: var(--field); }
+.lline i { font-style: normal; padding: 1px 7px; border-radius: 99px; color: var(--ink); background: var(--field); white-space: nowrap; }
+.lline .topic { background: oklch(88% 0.09 150); } .lline .day { background: oklch(88% 0.08 250); } .lline .time { background: oklch(90% 0.09 85); } .lline .free { background: oklch(88% 0.07 320); }
+.lline .miss { background: none; color: var(--field); box-shadow: inset 0 0 0 1.5px var(--field); }
+.write { display: grid; gap: 8px; padding: 10px 11px; border-radius: 18px 18px 18px 5px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink), 3px 3px 0 var(--field-shadow); }
+.write:focus-within { box-shadow: inset 0 0 0 2.5px var(--action), 3px 3px 0 var(--field-shadow); }
+.write textarea { width: 100%; border: 0; background: none; outline: none; resize: none; font: inherit; font-size: 14px; line-height: 1.45; }
+.write textarea::placeholder { color: var(--mute); }
+#rule-line:empty { display: none; }
+.starts { display: grid; gap: 6px; }
+.starts button { display: block; padding: 0; border-radius: 12px 12px 12px 3px; text-align: left; opacity: .8; transition: opacity .15s; }
+.starts button:hover { opacity: 1; }
+.starts .lline { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.starts .lline .dot { color: var(--mute); }
+.starts .lline .miss { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .note { font-size: 12.5px; color: var(--mute); }
 .foot { display: flex; align-items: center; gap: 9px; margin: 24px 12px 12px; padding: 10px 10px 10px 12px; border-radius: 14px 14px 14px 4px; font-size: 12px; color: var(--mute); box-shadow: inset 0 0 0 1.5px var(--line); }
 .foot > svg { width: 15px; height: 15px; flex: none; color: var(--ink); }

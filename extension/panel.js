@@ -241,38 +241,45 @@
 
   // ---- Rules (design D12) ----
   async function saveRules(next) { rules = next; await chrome.storage.local.set({ [RULES]: rules }); reportMatches(); draw(); }
-  async function readTyped(text) {
-    if (!text.trim()) return;
+  // Your rules (look: public/demo/mockups-ext-rules.html, B). No form: the person types the rule as they like; under it,
+  // as they type, the Loopd line it reads as ("@talks · Tue · 3 go · free"), with what the words did not say marked.
+  // Saved, the line is the rule and the words sit under it. Edit puts the words back in the box.
+  /** Three example rules, on the school's own topics: tapped, one fills the box. */
+  const starters = () => { const [a = 'talks', b = 'dinners'] = week.tags; return [`${a} on Tuesdays if 3 go, when I’m free`, `${b} on Fridays after 7 if 4 go`, 'anything on weekend mornings if 3 go']; };
+  function loopdLine(rule, asking = false) {
+    return el('div', { class: 'lline' }, R.lineOf(rule, asking).flatMap((part, at) => [at > 0 && el('span', { class: 'dot', text: '·' }),
+      el('i', { class: `${part.kind}${part.miss ? ' miss' : ''}`, text: part.text })]));
+  }
+  /** Redraws only the line under the box, so typing keeps its place. */
+  function liveLine(text) {
+    const box = document.getElementById('rule-line');
+    if (box) box.replaceChildren(...(text.trim() ? [loopdLine(R.parseRule(text, week.tags), true)] : []));
+  }
+  async function saveTyped(text) {
+    if (!text.trim() || reading) return;
     reading = true; draw();
     const { rule } = await R.readRule(text, week.tags);
-    reading = false; editing = { at: rules.length, rule }; draw();
-  }
-  function ruleLine(rule) {
-    return [...rule.tags.map(tag => `@${tag}`), rule.days.length ? rule.days.map(day => day.slice(0, 3)).join(' ') : 'Any day',
-      rule.from ? `${rule.from}–${rule.to || '23:59'}` : 'Any time', `If ${rule.min} go`, rule.free && 'When I’m free'].filter(Boolean);
-  }
-  function ruleForm() {
-    const { rule } = editing, put = change => { editing = { ...editing, rule: { ...rule, ...change } }; draw(); };
-    const tags = [...new Set([...rule.tags, ...week.events.flatMap(event => event.tags)])].slice(0, 12);
-    return el('div', { class: 'edit' },
-      el('div', { class: 'line' }, tags.map(tag => pill(`@${tag}`, () => put({ tags: rule.tags.includes(tag) ? rule.tags.filter(t => t !== tag) : [...rule.tags, tag].slice(0, 4) }), `sm${rule.tags.includes(tag) ? ' on' : ''}`))),
-      el('div', { class: 'line' }, R.DAYS.map(day => pill(day.slice(0, 3), () => put({ days: rule.days.includes(day) ? rule.days.filter(d => d !== day) : R.DAYS.filter(d => d === day || rule.days.includes(d)) }), `sm${rule.days.includes(day) ? ' on' : ''}`))),
-      el('div', { class: 'line' }, 'From', el('input', { type: 'time', value: rule.from || '', onchange: e => put({ from: e.target.value || null }), 'aria-label': 'From' }),
-        'to', el('input', { type: 'time', value: rule.to || '', onchange: e => put({ to: e.target.value || null }), 'aria-label': 'To' })),
-      el('div', { class: 'line' }, 'If at least', pill('−', () => put({ min: Math.max(2, rule.min - 1) }), 'sm ic', 'One fewer'), el('output', { text: String(rule.min) }), pill('+', () => put({ min: Math.min(50, rule.min + 1) }), 'sm ic', 'One more'), 'go',
-        pill('When I’m free', () => put({ free: !rule.free }), `sm${rule.free ? ' on' : ''}`)),
-      el('div', { class: 'acts' }, pill('Save', () => { const next = [...rules]; next[editing.at] = editing.rule; editing = null; saveRules(next); }, 'sm go'), pill('Cancel', () => { editing = null; draw(); }, 'sm')));
+    reading = false;
+    const next = [...rules];
+    if (editing !== null && editing < rules.length) next[editing] = rule; else next.push(rule);
+    editing = null; document.getElementById('rule').value = '';
+    saveRules(next);
   }
   function rulesCard() {
-    const matched = R.ruleMatches(rules, week.events, calendar);
-    return [el('div', { class: 'sec' }, el('span', { class: 'tab', text: 'Your rules' }),
+    const matched = R.ruleMatches(rules, week.events, calendar), typedNow = document.getElementById('rule')?.value || '';
+    const fill = text => { const box = document.getElementById('rule'); box.value = text; box.focus(); liveLine(text); };
+    return [el('div', { class: 'sec' }, el('span', { class: 'tab' }, 'Your rules', rules.length > 0 && el('b', { text: String(rules.length) })),
       el('div', { class: 'card rules' },
-        rules.map((rule, at) => editing?.at === at ? ruleForm() : el('div', { class: 'rule' }, el('div', { class: 'chips' }, ruleLine(rule).map(text => el('span', { class: 'chip', text }))),
-          el('div', { class: 'acts' }, pill('Edit', () => { editing = { at, rule }; draw(); }, 'sm'), pill('Delete', () => saveRules(rules.filter((_, i) => i !== at)), 'sm')))),
-        editing?.at === rules.length ? ruleForm() : el('div', { class: 'ask' },
-          el('textarea', { id: 'rule', rows: '1', placeholder: 'Talks on Tuesdays if 3 go, when I’m free', 'aria-label': 'A new rule', maxlength: '200', onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); readTyped(e.target.value); } } }),
-          pill(reading ? 'Reading…' : 'Add', () => readTyped(document.getElementById('rule').value), 'sm go')),
-        rules.some(rule => rule.free) && !calendar && el('p', { class: 'note', text: 'Rules that ask “when I’m free” match once your calendar is connected.' }))),
+        rules.map((rule, at) => editing === at ? null : el('div', { class: 'rule' }, loopdLine(rule), rule.text && el('small', { text: `“${rule.text}”` }),
+          el('div', { class: 'acts' }, el('span', { class: 'sp' }), pill('Edit', () => { editing = at; draw(); fill(rule.text || ''); }, 'sm'), pill('Delete', () => saveRules(rules.filter((_, i) => i !== at)), 'sm quiet')))),
+        el('div', { class: 'write' },
+          el('textarea', { id: 'rule', rows: '2', placeholder: 'Type a rule your way: what, when, how many go', 'aria-label': editing !== null ? 'Change this rule' : 'A new rule', maxlength: '200',
+            oninput: e => liveLine(e.target.value), onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); saveTyped(e.target.value); } } }),
+          el('div', { id: 'rule-line' }, typedNow.trim() ? loopdLine(R.parseRule(typedNow, week.tags), true) : null),
+          el('div', { class: 'acts' }, el('span', { class: 'sp' }), editing !== null && pill('Cancel', () => { editing = null; document.getElementById('rule').value = ''; draw(); }, 'sm'),
+            pill(reading ? 'Reading…' : 'Save the line', () => saveTyped(document.getElementById('rule').value), 'sm go'))),
+        !typedNow.trim() && editing === null && el('div', { class: 'starts' }, starters().map(text => el('button', { type: 'button', onclick: () => fill(text) }, loopdLine(R.parseRule(text, week.tags))))),
+        rules.some(rule => rule.free) && !calendar && el('p', { class: 'note', text: 'Rules that say “free” match once your calendar is connected.' }))),
       matched.length > 0 && el('div', { class: 'sec' }, el('span', { class: 'tab' }, 'Matches your rules', el('b', { text: String(matched.length) })),
         el('div', { class: 'card' }, matched.slice(0, 5).map(match => row(match.event, forNote('Matches your rule'), match.min))))];
   }
