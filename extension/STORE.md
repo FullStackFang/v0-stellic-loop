@@ -30,6 +30,8 @@ Found an event on Luma, Posh, Eventbrite or CampusGroups? Loopd shows you, on th
 
 Loopd never registers you on the other site. It sends Loopd only the address of event pages you open, the room and picture of events open to everyone, what you press (Go with, Can’t, Not for me) and which events match your rules. Never your calendar, your rules, members-only events or anything from other pages. On a CampusGroups event page you are signed in to, it reads the room and the event picture; members-only events stay in the extension, for you alone.
 
+If you let it read your events (on Loopd's Connect page), it also sends the events you are going to on Luma, and a code for each guest that names no one, so Loopd can show you the people you know who keep going to things with you. Guests' names, pictures and profiles never leave your browser. Hide any event from Loopd with one press.
+
 Needs a Loopd account with a school email.
 
 **Category:** Social & Communication
@@ -52,9 +54,10 @@ Needs a Loopd account with a school email.
 **Data collected (Chrome's form):**
 - Web history: **yes, limited**: the address of the event page the user is on, only on single event pages of the four sites, sent to Loopd to look the event up. It is not stored by the lookup.
 - Website content: **yes, limited**: the room and the event picture's address shown on a CampusGroups event page, sent only when Loopd lists the event as open to everyone.
-- User activity: **yes, limited**: Go with, Can't and Not for me presses, and the ids of events matching the user's rules (never the rules).
+- User activity: **yes, limited**: Go with, Can't and Not for me presses, and the ids of events matching the user's rules (never the rules). With the user's consent on Loopd's Connect page (openspec browser-agent-cross-service): the Luma events the user is going to (title, time, place, host, their own status) and whether they went.
+- Website content, with that consent: **yes, limited**: for each guest a Luma event page shows the user, a SHA-256 hash of the guest's Luma profile id, which Loopd keys again with a secret before keeping it. Never a guest's name, picture, handle or profile link.
 - Authentication information: **yes**: the extension's own token, issued by Loopd, kept in extension storage. It can only look up an event, say I'm in, and leave.
-- Personally identifiable information, health, financial, personal communications, location: **no**. Calendar free/busy is read on the laptop and never leaves it.
+- Personally identifiable information, health, financial, personal communications, location: **no** (guest codes are pseudonymous: covered by the consent, removable at getloopdin.social/remove-me, deleted with the account). Calendar free/busy is read on the laptop and never leaves it.
 
 **Certifications:** Data is not sold to third parties; not used or transferred for purposes unrelated to the single purpose; not used to determine creditworthiness or for lending.
 

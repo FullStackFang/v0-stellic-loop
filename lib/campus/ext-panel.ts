@@ -12,7 +12,8 @@ import { accountPhotos, firstNames, pickedFaces, type Photos } from './people';
 import { pickSignals, rankPicks, type Pick } from './picks';
 import { campusPlaces, matchPlace } from './places';
 import { facesOf } from './screen';
-import { timesOut } from './knows';
+import { knownTo, timesOut } from './knows';
+import { agentReady, consented, membersGoing, ownWeek, serviceEventsSeen, type Status } from './agent';
 
 // The extension's side panel (openspec events-across-cornell, design D7, D9, D11, D12). The week across the person's
 // campus family, who would go, their candidates for picks, and the presses: Go with, Can't, Not for me, a room seen on a
@@ -38,22 +39,34 @@ export type Week =
   | { state: 'week';
       /** The school whose week it is ("Cornell"), and its colours. */
       school: string; kit: ExtKit;
-      schools: { slug: string; name: string }[]; tags: string[]; events: WeekEvent[]; picks: Pick[]; connect: string };
+      schools: { slug: string; name: string }[]; tags: string[]; events: WeekEvent[]; picks: Pick[]; connect: string;
+      /** What the person is in this week, from every source (openspec browser-agent-cross-service, design D11). */
+      going: GoingEvent[];
+      /** Whether they agreed to the words at Connect: without it the extension reads and sends nothing new (design D12). */
+      consent: boolean };
+/**
+ * One row of "You're going": an event the person said they are going to on a service, an outing or plan they are in, or a
+ * Go with that reached its number. `faces`: members they know who are going. `guests`: how many the service said are going.
+ * `hide`: it came from a service, and "Hide from Loopd" can take it away. `ask`: it has started and they have not said they went.
+ */
+export type GoingEvent = { id: string; title: string; startsAt: string; tz: string; place: string | null; link: { href: string; source: string } | null;
+  status: Status | 'in'; faces: ExtFace[]; guests: number | null; hide: boolean; ask: boolean };
+const SERVICE: Record<string, string> = { luma: 'Luma', posh: 'Posh', eventbrite: 'Eventbrite', campusgroups: 'CampusGroups' };
 
 const DAY = 86400000;
 type Row = { id: string; campusId: string; title: string; startsAt: string; endsAt: string | null; host: string | null; source: string | null; sourceUrl: string | null;
   placeId: string | null; placeName: string | null; placeText: string | null; byHand: boolean; seenId: string | null; guessId: string | null; tags: string[]; photo: string | null };
 
 /** The family's feed events of the next seven days that show, soonest first. */
-async function familyEvents(q: Q, family: Family, now: Date): Promise<Row[]> {
+async function familyEvents(q: Q, family: Family, now: Date, seen: readonly string[] = []): Promise<Row[]> {
   const photos = await photoReady(q);
   const { rows } = await q.query<Row>(`select ${photos ? 'l.photo_url' : 'null::text'} as photo,l.id,l.campus_id as "campusId",l.title,l.starts_at as "startsAt",l.ends_at as "endsAt",l.host_name as host,f.source,l.source_url as "sourceUrl",
       l.place_id as "placeId",p.name as "placeName",l.place_text as "placeText",l.place_by_hand as "byHand",l.place_seen_id as "seenId",r.place_id as "guessId",
       coalesce((select array_agg(distinct x.slug) from (select t.slug from campus_listing_tag lt join campus_tag t on t.id=lt.tag_id where lt.listing_id=l.id union select unnest(r.tags)) x),'{}') as tags
     from campus_listing l left join campus_feed f on f.id=l.feed_id left join campus_place p on p.id=l.place_id left join campus_listing_reading r on r.listing_id=l.id
-    where l.campus_id=any($1::uuid[]) and l.origin='feed' and l.hidden_at is null and not l.waiting and l.cancelled_at is null and l.left_feed_at is null
+    where l.campus_id=any($1::uuid[]) and (l.origin='feed' or l.id=any($4::uuid[])) and l.hidden_at is null and not l.waiting and l.cancelled_at is null and l.left_feed_at is null
       and coalesce(l.ends_at,l.starts_at+interval '2 hours')>$2::timestamptz and l.starts_at<$3::timestamptz
-    order by l.starts_at,l.title,l.id limit 300`, [family.campuses.map(campus => campus.id), now.toISOString(), new Date(now.getTime() + 7 * DAY).toISOString()]);
+    order by l.starts_at,l.title,l.id limit 300`, [family.campuses.map(campus => campus.id), now.toISOString(), new Date(now.getTime() + 7 * DAY).toISOString(), seen]);
   return rows;
 }
 
@@ -62,14 +75,29 @@ export async function weekFor(db: Db, personId: string, now: Date, options: { ba
   const connect = `${options.base}/ext/connect`;
   const family = await familyReady(db) ? await familyOf(db, personId) : null;
   if (!family) return { state: 'out', connect, say: NO_SCHOOL };
-  const rows = await familyEvents(db, family, now), ids = rows.map(row => row.id);
+  const campusIds = family.campuses.map(campus => campus.id), agent = await agentReady(db);
+  const known = agent ? await knownTo(db, personId) : new Map<string, string>(), knownIds = new Set(known.keys());
+  const seen = agent ? await serviceEventsSeen(db, personId, campusIds, knownIds, now) : [];
+  const rows = await familyEvents(db, family, now, seen), ids = rows.map(row => row.id);
+  const own = agent ? await ownWeek(db, personId, now) : [];
+  // The outings and plans the person is in this week (an outing is how "I'm in" and a Go with that reached its number land).
+  const { rows: inRows } = await db.query<{ id: string; title: string; startsAt: string; campusId: string; place: string | null; link: string | null; source: string | null; started: boolean; people: string[] }>(`select l.id,l.title,l.starts_at as "startsAt",l.campus_id as "campusId",
+      coalesce(p.name,l.place_text) as place,coalesce(l.link,l.source_url) as link,f.source,l.starts_at<=$3::timestamptz as started,
+      coalesce((select array_agg(o.person_id::text) from campus_outing_member o where o.outing_id=m.outing_id and o.person_id<>$1),'{}') as people
+    from campus_outing_member m join campus_listing l on l.id=m.listing_id left join campus_place p on p.id=l.place_id left join campus_feed f on f.id=l.feed_id
+    where m.person_id=$1 and l.campus_id=any($2::uuid[]) and l.cancelled_at is null and l.hidden_at is null
+      and coalesce(l.ends_at,l.starts_at+interval '2 hours')>$3::timestamptz and l.starts_at<$4::timestamptz order by l.starts_at limit 50`,
+    [personId, campusIds, now.toISOString(), new Date(now.getTime() + 7 * DAY).toISOString()]);
+  const serviceGoing = await membersGoing(db, [...new Set([...own.map(row => row.id), ...seen])]);
   const [goes, times, hidden, { rows: tagRows }] = await Promise.all([goStates(db, personId, ids), timesOut(db, personId),
     db.query<{ id: string }>('select listing_id as id from campus_pick_hidden where person_id=$1', [personId]).then(result => new Set(result.rows.map(row => row.id))),
     db.query<{ slug: string }>(`select distinct coalesce(l.slug,t.slug) as slug from campus_tag t left join campus_tag l on l.id=t.same_as where t.campus_id=any($1::uuid[]) and coalesce(t.kind,'other')<>'place' order by 1 limit 400`, [family.campuses.map(campus => campus.id)])]);
   // Faces: the people the viewer went out with first, the most often first, then the others in the order they pressed.
   const byTimes = (a: string, b: string) => (times.get(b) ?? 0) - (times.get(a) ?? 0);
-  const faceIds = new Map(rows.map(row => [row.id, [...(goes.get(row.id)?.would ?? [])].filter(id => id !== personId).sort(byTimes).slice(0, 3)]));
-  const everyone = [...new Set([...faceIds.values()].flat())];
+  const faceIds = new Map(rows.map(row => [row.id, [...(goes.get(row.id)?.would ?? []), ...(serviceGoing.get(row.id) ?? []).filter(id => knownIds.has(id))].filter((id, at, all) => id !== personId && all.indexOf(id) === at).sort(byTimes).slice(0, 3)]));
+  const knownGoing = (people: readonly string[]) => people.filter(id => id !== personId && knownIds.has(id)).sort(byTimes).slice(0, 3);
+  const goingFaces = new Map<string, string[]>([...own.map(row => [row.id, knownGoing(serviceGoing.get(row.id) ?? [])] as const), ...inRows.map(row => [row.id, knownGoing(row.people)] as const)]);
+  const everyone = [...new Set([...faceIds.values(), ...goingFaces.values()].flat())];
   const [names, picks, pictures, made] = await Promise.all([firstNames(db, everyone), pickedFaces(db, everyone), (options.photos ?? accountPhotos)(db, everyone), customFaces(db, everyone)]);
   const { picture } = facesOf({ picks, photos: pictures, made }), at = (path: string) => path.startsWith('/') ? `${options.base}${path}` : path;
   const wentWith = new Map([...times.keys()].map(id => [id, names.get(id)?.first ?? 'Someone']));
@@ -94,7 +122,18 @@ export async function weekFor(db: Db, personId: string, now: Date, options: { ba
   return {
     state: 'week', school: (family.campuses.find(each => each.slug === schoolOf(family.home.slug)) ?? family.home).name, kit: kitOf(family.home), schools: family.campuses.map(({ slug, name }) => ({ slug, name })), tags: tagRows.map(row => row.slug),
     events, picks: rankPicks(open, signals, family.home.id), connect,
+    going: goingOf(), consent: await consented(db, personId),
   };
+  function goingOf(): GoingEvent[] {
+    const tzOf = (campusId: string) => family!.campuses.find(each => each.id === campusId)?.tz ?? family!.home.tz;
+    const faces = (id: string) => (goingFaces.get(id) ?? []).map(who => ({ first: names.get(who)?.first ?? 'Someone', photo: at(picture(who)) }));
+    const rows: GoingEvent[] = own.map(row => ({ id: row.id, title: row.title, startsAt: row.startsAt, tz: tzOf(row.campusId), place: row.place,
+      link: row.link ? { href: row.link, source: SERVICE[row.source ?? ''] ?? 'its page' } : null, status: row.status, faces: faces(row.id), guests: row.guests, hide: true,
+      ask: !row.checkedIn && row.status !== 'waitlist' && Date.parse(row.startsAt) <= now.getTime() }));
+    for (const row of inRows) if (!rows.some(each => each.id === row.id)) rows.push({ id: row.id, title: row.title, startsAt: row.startsAt, tz: tzOf(row.campusId), place: row.place,
+      link: row.link ? { href: row.link, source: row.source || 'its page' } : null, status: 'in', faces: faces(row.id), guests: null, hide: false, ask: false });
+    return rows.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  }
 }
 
 // ---- The routes ----

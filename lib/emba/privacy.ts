@@ -46,8 +46,12 @@ export async function exportPersonalData(db:Db,p:Principal) {
   const travel=await own('select org_id,loop_id,arrives_at,arrives_timed,arrives_place,arrives_flight,departs_at,departs_timed,departs_place,departs_flight,stay,client_id,changed_at from emba_travel where person_id=$1 order by org_id,loop_id');
   const ideas=await own('select org_id,loop_id,slug,name,state,needed,starts_at,place,created_at from emba_team_event where proposer_id=$1 order by created_at');
   const calendarFeeds=await own('select org_id,loop_id,created_at from emba_calendar_feed where person_id=$1 order by org_id,loop_id');
+  // Events from other services and the codes joined to the person (openspec browser-agent-cross-service).
+  const agent=!!(await q.query<{ok:boolean}>("select to_regclass('campus_tie') is not null as ok")).rows[0]?.ok;
+  const serviceEvents=agent?await own('select l.title,l.starts_at,a.service,a.status,a.first_seen,a.last_seen,a.checked_in_at,a.hidden_at from campus_attendance a join campus_listing l on l.id=a.listing_id where a.person_id=$1 order by l.starts_at'):[];
+  const joinedCodes=agent?await own('select service,at from campus_code_claim where person_id=$1'):[];
   await audit(q,p,'privacy:export');
-  return {scope:'emba-pilot' as const,profile,memory,feedback,commitments,leases,inbox,audit:events,groupMemoryReceipts,teamReceipts,teamClaims,handles,eventInterests,asks,askAnswers,reachChoices,whatsappNumber,messages,travel,ideas,calendarFeeds};
+  return {scope:'emba-pilot' as const,profile,memory,feedback,commitments,leases,inbox,audit:events,groupMemoryReceipts,teamReceipts,teamClaims,handles,eventInterests,asks,askAnswers,reachChoices,whatsappNumber,messages,travel,ideas,calendarFeeds,serviceEvents,joinedCodes};
  });
 }
 
@@ -99,6 +103,13 @@ async function purge(q:Q,personId:string) {
  await q.query('delete from campus_reward_use where person_id=$1',[personId]);
  await q.query('delete from campus_invite where inviter_id=$1 or invitee_id=$1',[personId]);
  for(const table of ['campus_outing_member','campus_person','campus_face','campus_custom_picture', 'campus_custom_face']) await q.query(`delete from ${table} where person_id=$1`,[personId]);
+ // Events from other services, joined codes and ties (openspec browser-agent-cross-service, attendance-consent "Deletion cascades").
+ if((await q.query<{ok:boolean}>("select to_regclass('campus_tie') is not null as ok")).rows[0]?.ok){
+  await q.query("update campus_listing l set hidden_at=coalesce(l.hidden_at,clock_timestamp()) where l.origin='service' and exists(select 1 from campus_attendance a where a.listing_id=l.id and a.person_id=$1) and not exists(select 1 from campus_attendance a where a.listing_id=l.id and a.person_id<>$1 and a.hidden_at is null)",[personId]);
+  await q.query("delete from campus_tie where a=$2 or b=$2 or a in (select code from campus_code_claim where person_id=$1) or b in (select code from campus_code_claim where person_id=$1)",[personId,String(personId)]);
+  await q.query("delete from campus_guest_code where code in (select code from campus_code_claim where person_id=$1)",[personId]);
+  for(const table of ['campus_attendance','campus_attendance_change','campus_code_claim','campus_code_claim_refused','campus_consent','campus_group_suggestion_member']) await q.query(`delete from ${table} where person_id=$1`,[personId]);
+ }
  // No stable participant pseudonym is retained in plan history or audit output.
  await q.query('update emba_audit set person_id=null,client_id=null,resource_id=null,lease_id=null where person_id=$1',[personId]);
 }

@@ -42,6 +42,8 @@ Codes are personal data in law (pseudonymous). They are treated as such: covered
 
 **D3. Readers and the common shape.** `extension/readers/<service>.js`, each exporting `isMine(url)` and `read(document) → { kind: 'event' | 'list', events: [{ link, title, starts, ends, place, host, status, guests: [{ id, name }] , guestsShown }] }`. `status` is the person's own: `going | waitlist | hosting | interested | cancelled | null`. `guestsShown` is false when the host hides the list; then `guests` is empty and nothing about guests is read. Selectors live in one table per reader, as `pages.js` does for CampusGroups, so a layout change touches one table. The Luma reader reads: the home page's upcoming list (events the person is signed up for) and an event page (status, host calendar, guest list).
 
+**What a Luma event page carries** (checked 2026-12-05 on the Holiday Party page, signed out): the page's `__NEXT_DATA__` holds `initialData.data` with `event` (`name`, `start_at`, `end_at`, `timezone`, `url`, `geo_address_info`, `show_guest_list`), `calendar` (the host calendar: `api_id`, `name`), `hosts[]`, `guest_count` (41) and `featured_guests[]` (10), each with `api_id` = `usr-…`, a stable random id, plus name, avatar and social handles. Signed in, `guest_data` carries the person's own `approval_status` and tickets. So: the ids D2 needs exist and are shown even to visitors who are not signed in; a page shows 10 guests, and the rest only when the person opens the guest list (rows link to `/user/usr-…`). The reader takes featured guests from `__NEXT_DATA__` and, when the list is open, the `/user/usr-…` links in it. Never sent: names, avatars or handles. Still to check on a signed-in page: the `approval_status` values (going, waitlist, pending) and where the person's own `usr-` id sits (the reader fails closed until it is found).
+
 **D4. What the extension sends** (new kinds in the D14 whitelist, checked field by field in `worker.js`):
 - `attendance`: `{ link, title, starts, ends, place, host, status, service }` for the person's own events only (status not null), at most 50 per send.
 - `guests`: `{ link, service, codes: [h…] }`, at most 500 codes per event, only when `guestsShown`.
@@ -70,6 +72,16 @@ Why: an event on Luma may be invitation-only; being signed up does not make it p
 
 **D14. Aggregate only.** Behaviour (status changes, check-ins, ties) is read for research and product counts in aggregate (per event, per group, per campus), never as a figure about one person shown to anyone, organizers included. The organizer sees only the expected headcount (`loop-group-attendance-thesis`).
 
+## As built (2026-12-05)
+
+- **Check-in** for an event from a service is `campus_attendance.checked_in_at` ("Did you go?" yes), not an outing's check-in: such an event has no outing. Ties and `timesOut` read both.
+- **Names are not kept on the laptop either.** "+ N on Luma" is the guest count the page itself gave (`guest_count`) less the faces shown, so nothing about a guest is stored anywhere but as a code on the server.
+- **The week list** adds events from services the person may see (D6); a posted plan shows in "You're going" when the person is in it, not in the week list (its audience rules stay where they are).
+- **Ties** are rebuilt whole on each send and each night: fine at pilot size; make it per event when it is not.
+- **Suggested groups**: "three shared events, the last within 120 days" stands in for "three in the last 120 days" (the tie keeps a count and a last date, not each date).
+- **Consent** is its own pill on `/ext/connect` ("Read my events too"), beside Connect rather than before it; the extension asks `/api/ext/consent` on a Luma page until it hears yes.
+- **Events from services are not on the campus list** (`weekListings` leaves out `origin='service'`).
+
 ## Risks / Trade-offs
 
 - [Luma changes its page] → selectors in one table; the reader fails closed (sends nothing) when a required field is missing; a test page per reader in the test suite.
@@ -91,6 +103,6 @@ Why: an event on Luma may be invitation-only; being signed up does not make it p
 
 ## Open Questions
 
-- Does Luma's guest list carry a stable profile id per guest, and is it shown to every guest or only to hosts? (Check on the founder's Holiday Party page.)
+- Luma, signed in: the `approval_status` values and where the page carries the person's own `usr-` id (D3). Answered: guests do carry stable ids, shown to every visitor.
 - The tie bar for "Went to things with you" and the group-suggestion thresholds: start as above, tune after two weeks of real data.
 - Cornell's answer on reading Luma.

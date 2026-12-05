@@ -42,3 +42,10 @@
   .cs-lg-row:first-of-type .cs-lg-short { border-top-right-radius: 22px; } .cs-lg-row:last-of-type .cs-lg-short { border-bottom-left-radius: 0; }
   .cs-lg-exact { padding: 20px 18px 24px; }
 }
+/* Remove me (app/remove-me): one box and one pill, on a line of their own above the wording. */
+.cs-lg-remove { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 18px; }
+.cs-lg-remove label { display: flex; flex: 1 1 320px; align-items: center; gap: 10px; font-weight: 640; }
+.cs-lg-remove input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-weight: 400; background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-ink); }
+.cs-lg-remove button { height: 40px; padding: 0 18px; border: 0; border-radius: 99px; font: inherit; font-weight: 640; color: var(--cs-field); background: var(--cs-ink); cursor: pointer; }
+.cs-lg-remove button:disabled { opacity: .5; cursor: default; }
+.cs-lg-remove [role="status"]:not(:empty) { flex-basis: 100%; }

@@ -5,6 +5,8 @@
 // The store copy talks to Loopd; a copy loaded from the folder (no update_url) to the Loopd running on this laptop, until
 // a Connect page hands it a token, which sets the address it came from.
 const LOOPD = 'update_url' in chrome.runtime.getManifest() ? 'https://www.getloopdin.social' : 'http://localhost:3000';
+// As the person's agent (openspec browser-agent-cross-service, design D4) it also sends, from Luma pages and only after
+// the consent at Connect, the person's own events there and a hash of each guest's Luma id: never a name.
 /** Loopd addresses the token may come from: the manifest's host permissions. */
 const ALLOWED = ['https://www.getloopdin.social', 'https://getloopdin.social', 'http://localhost:3000'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,6 +26,18 @@ async function call(path, body) {
   return response.json();
 }
 
+const HASH = /^[0-9a-f]{64}$/, LUMA_EVENT = /^https:\/\/luma\.com\/[A-Za-z0-9][A-Za-z0-9._~%-]{0,199}$/;
+const STATUSES = ['going', 'waitlist', 'hosting', 'interested', 'cancelled'];
+const line = (value, most) => typeof value === 'string' && value.trim() ? value.trim().slice(0, most) : null;
+const time = value => typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : null;
+/** One of the person's own events: only these fields. No guest's name, picture or profile link has a place here. */
+function ownEvent(event) {
+  if (!event || typeof event !== 'object' || typeof event.link !== 'string' || !LUMA_EVENT.test(event.link) || !STATUSES.includes(event.status)) return null;
+  const title = line(event.title, 200), starts = time(event.starts);
+  if (!title || !starts) return null;
+  const guests = Number.isInteger(event.guests) && event.guests >= 0 && event.guests <= 100000 ? event.guests : null;
+  return { link: event.link, title, starts, ends: time(event.ends), place: line(event.place, 300), host: line(event.host, 200), status: event.status, guests };
+}
 /** Only these fields, of these shapes, ever leave for Loopd. */
 function outgoing(message) {
   const listing = typeof message.listing === 'string' && UUID.test(message.listing) ? message.listing : null;
@@ -32,6 +46,7 @@ function outgoing(message) {
     case 'look': return url ? ['/api/ext/event?url=' + encodeURIComponent(url), undefined] : null;
     case 'in': case 'leave': return url ? [`/api/ext/${message.kind}`, { url }] : null;
     case 'week': return ['/api/ext/week', undefined];
+    case 'consent': return ['/api/ext/consent', undefined];
     case 'go': {
       if (!listing) return null;
       const min = Number.isInteger(message.min) && message.min >= 2 && message.min <= 50 ? message.min : null;
@@ -44,6 +59,18 @@ function outgoing(message) {
       return url && (place || photo) ? ['/api/ext/place', { url, place, ...photo ? { photo } : {} }] : null;
     }
     case 'hide': return listing ? ['/api/ext/hide', { listing }] : null;
+    // The person's own events and the guests a page showed, as hashes (openspec browser-agent-cross-service, design D4).
+    case 'attendance': {
+      const events = Array.isArray(message.events) ? message.events.slice(0, 50).map(ownEvent).filter(Boolean) : [];
+      return events.length ? ['/api/ext/attendance', { events }] : null;
+    }
+    case 'guests': {
+      const codes = Array.isArray(message.codes) ? message.codes.filter(code => typeof code === 'string' && HASH.test(code)).slice(0, 500) : [];
+      return typeof message.link === 'string' && LUMA_EVENT.test(message.link) && codes.length ? ['/api/ext/guests', { link: message.link, codes }] : null;
+    }
+    case 'self': return message.service === 'luma' && typeof message.h === 'string' && HASH.test(message.h) ? ['/api/ext/self', { service: 'luma', h: message.h }] : null;
+    case 'unshare': return listing ? ['/api/ext/unshare', { listing }] : null;
+    case 'went': return listing ? ['/api/ext/went', { listing }] : null;
     case 'rule-match': return listing ? ['/api/ext/rule-match', { listing, tapped: message.tapped === true }] : null;
     default: return null;
   }
@@ -64,6 +91,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   // Only the extension's own pages and its content scripts may ask. A room comes only from a CampusGroups page.
   if (sender.id !== chrome.runtime.id) return false;
   if (message?.kind === 'place' && !/^https:\/\/[a-z0-9-]+\.campusgroups\.com$/.test(from)) return false;
+  // The person's events and guests come only from a Luma page.
+  if (['attendance', 'guests', 'self'].includes(message?.kind) && !/^https:\/\/(lu\.ma|luma\.com)$/.test(from)) return false;
   if (message?.kind === 'connected') { held().then(({ token, base }) => reply({ connected: !!token, base }), () => reply({ connected: false, base: LOOPD })); return true; }
   // The calendar token is asked for here and handed only to the side panel, which calls Google itself (design D8).
   if (message?.kind === 'calendar' && from === `chrome-extension://${chrome.runtime.id}`) {
@@ -73,7 +102,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   }
   const send = message ? outgoing(message) : null;
   if (!send) return false;
-  call(...send).then(reply, () => reply(FAILED));
+  call(...send).then(got => {
+    // The week says whether the person agreed to the words at Connect: the Luma reader sends nothing without it.
+    if (message.kind === 'week' || message.kind === 'consent') chrome.storage.local.set({ consent: (got?.state === 'week' || got?.state === 'ok') && got.consent === true }).catch(() => {});
+    reply(got);
+  }, () => reply(FAILED));
   return true;
 });
 

@@ -64,12 +64,14 @@ const shape = ({ placeName, lat, lon, ...row }: Row): Listing => ({ ...row, plac
 /**
  * A campus's events from now through the end of the seventh day in its timezone, in time order.
  * Hidden and cancelled events, events gone from their feed and events that have ended are left out, and so is a deal's
- * day outside its hours (openspec campus-deals, design D3).
+ * day outside its hours (openspec campus-deals, design D3). An event that came only from a person's attendance on another
+ * service is not on the campus list: only the people going and those who know them see it (openspec
+ * browser-agent-cross-service, design D6).
  */
 export async function weekListings(q: Q, campus: Pick<Campus, 'id' | 'tz'>, now: Date = new Date()): Promise<Listing[]> {
   const deals = await dealsReady(q);
   const { rows } = await q.query<Row>(`select ${listing(deals)}
-    where l.campus_id=$1 and l.hidden_at is null and l.cancelled_at is null and l.left_feed_at is null
+    where l.campus_id=$1 and l.origin<>'service' and l.hidden_at is null and l.cancelled_at is null and l.left_feed_at is null
       and coalesce(l.ends_at,l.starts_at+interval '2 hours')>$2::timestamptz
       and l.starts_at<((($2::timestamptz at time zone $3)::date+7)::timestamp at time zone $3)
       ${deals ? 'and (l.deal_id is null or (l.starts_at<=$2::timestamptz and l.ends_at>$2::timestamptz))' : ''}

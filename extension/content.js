@@ -43,7 +43,37 @@
     if (got.state !== 'refused') answer = got;
     render();
     campusGroups(asked, got);
+    agent(asked, got);
   }
+  // As the person's agent on Luma (openspec browser-agent-cross-service, design D3, D4): their own status on this event,
+  // and the guests the page shows as hashes that name no one. Only after the consent at Connect, and not again for the
+  // same page and state within six hours. Names never leave this page.
+  let guestLinks = 0;
+  async function agent(asked, got) {
+    const luma = globalThis.LoopdLuma;
+    if (!luma?.slugOf(asked) || !got || got.state === 'out' || got.state === 'refused' || got.state === 'not_event') return;
+    const { consent = null, sent = {} } = await chrome.storage.local.get(['consent', 'sent']);
+    // Asked once per page when not known yes: the person may have agreed on Loopd's Connect page since.
+    if (consent !== true && (await chrome.runtime.sendMessage({ kind: 'consent' }).catch(() => null))?.consent !== true) return;
+    let page = luma.read(document, asked);
+    for (let tries = 0; tries < 3 && !page; tries++) { await new Promise(done => setTimeout(done, 700)); if (asked !== href) return; page = luma.read(document, asked); }
+    const event = page?.events[0];
+    if (!event?.status) return;
+    guestLinks = document.querySelectorAll('a[href*="/user/usr-"]').length;
+    const codes = event.guestsShown ? await Promise.all(event.guests.map(guest => luma.hash(guest.id))) : [];
+    const mark = `${event.status}:${codes.length}`, was = sent[event.link];
+    if (was?.mark === mark && Date.now() - was.at < 6 * 3600000) return;
+    const { link, title, starts, ends, place, host, status, guestCount } = event;
+    const kept = await chrome.runtime.sendMessage({ kind: 'attendance', events: [{ link, title, starts, ends, place, host, status, guests: guestCount }] }).catch(() => null);
+    if (kept?.state === 'off') { chrome.storage.local.set({ consent: false }).catch(() => {}); return; }
+    if (kept?.state !== 'ok') return;
+    if (codes.length) await chrome.runtime.sendMessage({ kind: 'guests', link, codes }).catch(() => null);
+    if (page.me) chrome.runtime.sendMessage({ kind: 'self', service: 'luma', h: await luma.hash(page.me) }).catch(() => {});
+    const next = Object.fromEntries(Object.entries({ ...sent, [link]: { mark, at: Date.now() } }).sort((a, b) => b[1].at - a[1].at).slice(0, 200));
+    chrome.storage.local.set({ sent: next }).catch(() => {});
+  }
+  // The person opened the full guest list: its rows are read again.
+  setInterval(() => { if (answer && globalThis.LoopdLuma?.slugOf(href) && document.querySelectorAll('a[href*="/user/usr-"]').length > guestLinks) agent(href, answer); }, 3000);
   async function press(message) {
     busy = true; render();
     const asked = href, got = await ask(message);
