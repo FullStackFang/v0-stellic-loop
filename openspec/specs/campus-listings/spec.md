@@ -41,16 +41,16 @@ The system SHALL read every feed that is on, once an hour, and SHALL create or u
 - **WHEN** a feed item starts 45 days from now
 - **THEN** no event is created for it
 
-### Requirement: Source label without a link out
-An event from a feed SHALL show a label with its source name (CampusGroups or Luma) and its host name. The system SHALL NOT show a link to the source's page for a feed event.
+### Requirement: Source label with a link out
+An event from a feed SHALL show a label with its source name (CampusGroups, Cornell events or Luma) and its host name, and, when the feed item has its own https page, a pill that opens that page, named for the source ("Open on CampusGroups"). A plan posted by a person SHALL show no source label.
 
 #### Scenario: CampusGroups event
-- **WHEN** a person views an event imported from a CampusGroups feed
-- **THEN** it shows a "CampusGroups" label and the host club's name, and no link that leaves Loop
+- **WHEN** a person views an event imported from a CampusGroups feed whose item has its own page
+- **THEN** it shows a "CampusGroups" label, the host club's name and an "Open on CampusGroups" pill to that page
 
 #### Scenario: Posted plan
 - **WHEN** a person views a plan posted by a person
-- **THEN** it shows no source label
+- **THEN** it shows no source label and no link out
 
 ### Requirement: Places and the map
 The system SHALL keep a list of named places per campus with coordinates, and SHALL match an event's place text to that list by name or by another name the place goes by. An opened event whose place is matched SHALL show a map centred on that place with the place name under it. An event whose place is not matched SHALL show its place text and no map.
