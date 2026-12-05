@@ -88,7 +88,9 @@ export async function weekFor(db: Db, personId: string, now: Date, options: { ba
     where m.person_id=$1 and l.campus_id=any($2::uuid[]) and l.cancelled_at is null and l.hidden_at is null
       and coalesce(l.ends_at,l.starts_at+interval '2 hours')>$3::timestamptz and l.starts_at<$4::timestamptz order by l.starts_at limit 50`,
     [personId, campusIds, now.toISOString(), new Date(now.getTime() + 7 * DAY).toISOString()]);
-  const serviceGoing = await membersGoing(db, [...new Set([...own.map(row => row.id), ...seen])]);
+  // Members going from a service (their own status or their joined code), on every event here: a friend's Luma RSVP to a
+  // campus event shows as their face there and counts toward picks, as a Go with does.
+  const serviceGoing = await membersGoing(db, [...new Set([...ids, ...own.map(row => row.id), ...seen])]);
   const [goes, times, hidden, { rows: tagRows }] = await Promise.all([goStates(db, personId, ids), timesOut(db, personId),
     db.query<{ id: string }>('select listing_id as id from campus_pick_hidden where person_id=$1', [personId]).then(result => new Set(result.rows.map(row => row.id))),
     db.query<{ slug: string }>(`select distinct coalesce(l.slug,t.slug) as slug from campus_tag t left join campus_tag l on l.id=t.same_as where t.campus_id=any($1::uuid[]) and coalesce(t.kind,'other')<>'place' order by 1 limit 400`, [family.campuses.map(campus => campus.id)])]);
@@ -118,7 +120,8 @@ export async function weekFor(db: Db, personId: string, now: Date, options: { ba
   // Candidates: events they can see, have not pressed and have not hidden.
   const signals = await pickSignals(db, personId, now, wentWith);
   const open = rows.filter(row => !hidden.has(row.id) && goes.get(row.id)?.mine == null && !goes.get(row.id)?.going)
-    .map(row => ({ id: row.id, campusId: row.campusId, startsAt: row.startsAt, tags: row.tags, would: goes.get(row.id)?.would ?? [] }));
+    .map(row => ({ id: row.id, campusId: row.campusId, startsAt: row.startsAt, tags: row.tags,
+      would: [...new Set([...goes.get(row.id)?.would ?? [], ...(serviceGoing.get(row.id) ?? []).filter(id => knownIds.has(id) && id !== personId)])] }));
   return {
     state: 'week', school: (family.campuses.find(each => each.slug === schoolOf(family.home.slug)) ?? family.home).name, kit: kitOf(family.home), schools: family.campuses.map(({ slug, name }) => ({ slug, name })), tags: tagRows.map(row => row.slug),
     events, picks: rankPicks(open, signals, family.home.id), connect,

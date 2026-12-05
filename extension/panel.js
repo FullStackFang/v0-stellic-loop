@@ -173,6 +173,9 @@
   }
   const place = event => event.place && el('span', { class: 'meta' }, icon('pin'), el('span', { class: event.place.guess ? 'guess' : '', text: event.place.guess ? `${event.place.name} · best guess` : event.place.name }));
   function who(event) {
+    const stack = () => el('span', { class: 'stack' }, event.faces.map(face => el('span', { class: 'face' }, el('img', { src: face.photo, alt: face.first }))));
+    // People you know going from Luma and the like, with nobody pressing Go with yet.
+    if (!event.would && event.faces.length) return el('span', { class: 'who' }, stack(), el('span', {}, el('b', { text: event.faces.map(face => face.first).slice(0, 2).join(', ') }), ' going'));
     if (!event.would) return el('span', { class: 'who' }, el('span', { text: 'Be the first to go with' }));
     return el('span', { class: 'who' }, el('span', { class: 'stack' }, event.faces.map(face => el('span', { class: 'face' }, el('img', { src: face.photo, alt: face.first })))),
       el('span', {}, event.known ? el('b', { text: event.known }) : null, event.known ? (event.would > 1 ? ` + ${event.would - 1} would go` : ' would go') : `${event.would} would go`));
