@@ -2,7 +2,9 @@
 // D11, D12, D14). It keeps the token in the extension's own storage, which no page can read, and makes every call to
 // Loopd. What it sends is only what D14 lists: an event page's address, a room and a campusgroups.com picture for an event open to everyone, Go with,
 // Can't and Not for me, and rule-match ids. Loopd is reached at the address the token came from.
-const LOOPD = 'https://www.getloopdin.social';
+// The store copy talks to Loopd; a copy loaded from the folder (no update_url) to the Loopd running on this laptop, until
+// a Connect page hands it a token, which sets the address it came from.
+const LOOPD = 'update_url' in chrome.runtime.getManifest() ? 'https://www.getloopdin.social' : 'http://localhost:3000';
 /** Loopd addresses the token may come from: the manifest's host permissions. */
 const ALLOWED = ['https://www.getloopdin.social', 'https://getloopdin.social', 'http://localhost:3000'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,15 +77,21 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   return true;
 });
 
-// The toolbar button (public/demo/mockups-ext-float.html, B): on an event site Loopd floats over the page, drawn by the
-// content script there; anywhere else it opens Chrome's side panel (design D9), which brings back a card closed on the
-// page it opens on. Clicking the button again on an event site puts the floating panel away.
+// The toolbar button (public/demo/mockups-ext-float.html, B) floats Loopd over the page, and pressed again puts it away.
+// On an event site the content script there draws it; on any other web page float.js is added to that tab only then,
+// which the press itself allows (activeTab). Where Chrome lets no extension draw (its own pages, the Web Store), the
+// button opens Chrome's side panel instead (design D9).
 const EVENT_SITES = /^https:\/\/(lu\.ma|luma\.com|posh\.vip|(www\.)?eventbrite\.com|[a-z0-9-]+\.campusgroups\.com)\//;
 chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+const CLOSED_TO_EXTENSIONS = /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)/;
 chrome.action.onClicked.addListener(tab => {
   if (tab.id === undefined) return;
-  const side = () => chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
-  // A tab opened before the extension was added has no content script yet: it gets the side panel.
-  if (EVENT_SITES.test(tab.url || '')) chrome.tabs.sendMessage(tab.id, { kind: 'float' }).catch(side);
-  else side();
+  const url = tab.url || '';
+  if (!/^https?:\/\//.test(url) || CLOSED_TO_EXTENSIONS.test(url)) { chrome.sidePanel.open({ tabId: tab.id }).catch(() => {}); return; }
+  // A page with no float.js yet (any other site, or an event page opened before the extension was added) gets it now.
+  const add = () => chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['float.js'] })
+    .then(() => chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => globalThis.LoopdFloat.toggle() }))
+    .catch(() => {});
+  if (EVENT_SITES.test(url)) chrome.tabs.sendMessage(tab.id, { kind: 'float' }).catch(add);
+  else add();
 });

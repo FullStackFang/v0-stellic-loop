@@ -40,8 +40,8 @@ Needs a Loopd account with a school email.
 
 **Permissions, and why:**
 - `storage`: keeps the extension's own Loopd token, your rules and the members-only events you saw, on this computer.
-- `sidePanel`: the week, picks and rules open beside the page from the toolbar button, on sites other than the event sites below.
-- `activeTab`: when you press the toolbar button, to see whether the open tab is an event site (Luma, Posh, Eventbrite, CampusGroups), where Loopd floats over the page instead of opening the side panel. Only the address of that tab, only on that press.
+- `sidePanel`: the week, picks and rules open beside the page from the toolbar button on Chrome's own pages, where nothing else may draw.
+- `activeTab` and `scripting`: when you press the toolbar button, Loopd floats over the tab you are on. Only that tab, only on that press; nothing is read from the page.
 - `identity`: asks Google for read-only free/busy on your calendar when you press Connect calendar.
 - Host access to `www.googleapis.com`: to ask Google Calendar for free/busy, from the extension only.
 - Host access to `lu.ma`, `luma.com`, `posh.vip`, `eventbrite.com` and `*.campusgroups.com`: to draw the card on their event pages, and Loopd floating over the page when you press the toolbar button there.

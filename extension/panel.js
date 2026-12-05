@@ -265,6 +265,7 @@
       return;
     }
     for (const [name, value] of Object.entries(week.kit)) document.documentElement.style.setProperty(`--${name}`, value);
+    if (FLOATING) parent.postMessage({ loopd: 'kit', kit: week.kit }, '*');
     const picks = R.topPicks(week.picks, week.events, calendar);
     root.replaceChildren(...[bar(), said && el('p', { class: 'said', role: 'alert', text: said }),
       picks.length > 0 && pickTicket(picks),

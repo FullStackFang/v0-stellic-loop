@@ -25,9 +25,8 @@
     document.documentElement.append(host);
   }
   function render() {
-    if (floatRoot) floatRoot.querySelector('style').textContent = floatStyle();
     // The panel floating over the page says all the card would: the card waits until it folds away.
-    if (closed || floatState === 'open' || !answer || answer.state === 'not_event') { remove(); return; }
+    if (closed || globalThis.LoopdFloat.isOpen() || !answer || answer.state === 'not_event') { remove(); return; }
     mount();
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -76,51 +75,10 @@
     await chrome.storage.local.set({ [ONLY_YOU]: [item, ...fresh].slice(0, MOST_KEPT) });
   }
 
-  // ---- The panel floating over the page (public/demo/mockups-ext-float.html, B) ----
-  // The toolbar button opens it on these sites (worker.js); its fold button leaves a round Loopd button in the corner.
-  // It is panel.html in a frame of the extension's own, so the page can neither read nor style it, and it stays as it
-  // was left from page to page: open, folded, or gone.
-  const FLOAT = 'float';
-  let floatHost = null, floatRoot = null, floatState = null, frame = null;
-  function floatStyle() {
-    const kit = answer?.kit ?? {}, field = kit.field || 'oklch(96.4% 0.19 117)', ink = kit.ink || 'oklch(25% 0.07 252)', action = kit.action || 'oklch(47.6% 0.13 250)';
-    return `:host { all: initial; --field: ${field}; --ink: ${ink}; --action: ${action}; --shade: color-mix(in oklch, var(--field) 72%, var(--action)); }
-[hidden] { display: none !important; }
-.panel { position: fixed; z-index: 2147483646; top: 14px; right: 22px; bottom: 22px; width: min(392px, calc(100vw - 44px)); border-radius: 22px 22px 22px 6px; overflow: hidden; background: oklch(99.3% 0.004 60); box-shadow: 0 0 0 1.5px var(--ink), 7px 7px 0 var(--shade), 0 30px 60px -30px oklch(20% 0.04 30 / .55); animation: in .45s cubic-bezier(.16, 1, .3, 1); }
-.panel iframe { width: 100%; height: 100%; border: 0; display: block; color-scheme: light; }
-.bubble { position: fixed; z-index: 2147483646; right: 22px; bottom: 22px; width: 58px; height: 58px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--field); box-shadow: 0 0 0 1.5px var(--ink), 3px 3px 0 var(--ink); cursor: pointer; animation: in .35s cubic-bezier(.16, 1, .3, 1); }
-.bubble img { width: 30px; height: 30px; display: block; }
-.bubble:active { transform: translate(2px, 2px); box-shadow: 0 0 0 1.5px var(--ink); }
-@keyframes in { from { opacity: 0; transform: translateX(28px); } }
-@media (prefers-reduced-motion: reduce) { .panel, .bubble { animation: none; } }`;
-  }
-  function drawFloat() {
-    if (!floatState) { floatHost?.remove(); floatHost = floatRoot = frame = null; render(); return; }
-    if (!floatHost?.isConnected) {
-      addFont();
-      floatHost = document.createElement('loopd-float');
-      floatRoot = floatHost.attachShadow({ mode: 'closed' });
-      const panel = document.createElement('div'), bubble = document.createElement('button'), img = document.createElement('img');
-      panel.className = 'panel';
-      frame = document.createElement('iframe');
-      frame.src = chrome.runtime.getURL('panel.html?float');
-      frame.title = 'Loopd';
-      panel.append(frame);
-      bubble.type = 'button'; bubble.className = 'bubble'; bubble.title = 'Open Loopd'; bubble.setAttribute('aria-label', 'Open Loopd');
-      img.src = chrome.runtime.getURL('icons/icon-48.png'); img.alt = '';
-      bubble.append(img);
-      bubble.addEventListener('click', () => setFloat('open'));
-      floatRoot.replaceChildren(document.createElement('style'), panel, bubble);
-      document.documentElement.append(floatHost);
-    }
-    floatRoot.querySelector('.panel').hidden = floatState !== 'open';
-    floatRoot.querySelector('.bubble').hidden = floatState !== 'folded';
-    render();
-  }
-  function setFloat(state) { floatState = state; chrome.storage.local.set({ [FLOAT]: state ?? '' }).catch(() => {}); drawFloat(); }
-  // Only the panel's own frame may fold it: a message from the page itself is not that frame.
-  window.addEventListener('message', event => { if (frame && event.source === frame.contentWindow && event.data?.loopd === 'fold') setFloat('folded'); });
-  chrome.storage.local.get(FLOAT).then(got => { if (got[FLOAT] === 'open' || got[FLOAT] === 'folded') { floatState = got[FLOAT]; drawFloat(); } }).catch(() => {});
+  // Loopd floating over the page (float.js): the card waits while it is open, and comes back when it folds away.
+  const float = globalThis.LoopdFloat;
+  float.onChange(render);
+  float.restore();
 
   /** A new address: a page that swaps itself without a reload gets a fresh look, or loses the card. */
   function check() {
@@ -135,6 +93,6 @@
   chrome.runtime.onMessage.addListener(message => {
     if (message?.kind === 'show') { closed = false; href = ''; check(); }
     // The toolbar button: open the floating panel, or put it away.
-    if (message?.kind === 'float') setFloat(floatState === 'open' ? null : 'open');
+    if (message?.kind === 'float') float.toggle();
   });
 })();
