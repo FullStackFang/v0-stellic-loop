@@ -21,7 +21,7 @@ export function leadsIntoGroups(path: string): boolean {
 }
 /** The campus app: the front door, the campus screen, share links and its sign-in. And the pages of the games Conga and Seats (app/conga, app/seats), which say who is playing: open to anyone, but the sign-in is read for it. Conga's game and its board are /conga/play and /conga/score; its pictures and scripts beside them are not read. */
 const isCampus = (path: string) => path === '/' || path === '/conga' || path === '/conga/play' || path === '/conga/score' || path === '/seats' || under(path, '/c') || under(path, '/o') || under(path, '/places') || under(path, '/sign-in') || under(path, '/ext/connect');
-const usesSignIn = (path: string) => under(path, '/emba') || under(path, '/groups') || path.startsWith('/e/') || path.startsWith('/a/') || path.startsWith('/api/emba/documents/') || under(path, '/when');
+const usesSignIn = (path: string) => under(path, '/emba') || under(path, '/groups') || path.startsWith('/e/') || path.startsWith('/a/') || path.startsWith('/api/emba/documents/') || under(path, '/when') || under(path, '/book');
 
 // Whether a signed-in account is the admin. LOOP_ADMIN may list an email address, which the session does not carry,
 // so the account is looked up, and the answer kept for a minute.

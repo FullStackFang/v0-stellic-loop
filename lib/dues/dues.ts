@@ -31,14 +31,16 @@ export function readAmount(raw: string): number | null {
 }
 /** Cents as a person reads them: "$10", "$10.50". */
 export const dollars = (cents: number) => `$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
-/** The address that opens Venmo to pay the group, with the amount and a note filled in (design D3). */
-export function venmoLink(handle: string, cents: number, group: string, round: string): string {
+/** The address that opens Venmo to pay someone, with the amount and a note filled in. */
+export function venmoPayLink(handle: string, cents: number, note: string): string {
   const link = new URL(`https://venmo.com/${encodeURIComponent(handle)}`);
   link.searchParams.set('txn', 'pay');
   link.searchParams.set('amount', (cents / 100).toFixed(2));
-  link.searchParams.set('note', `${group} dues, ${round}`);
+  link.searchParams.set('note', note);
   return link.toString();
 }
+/** The address that opens Venmo to pay the group, with the amount and a note filled in (design D3). */
+export const venmoLink = (handle: string, cents: number, group: string, round: string): string => venmoPayLink(handle, cents, `${group} dues, ${round}`);
 
 const scopeSchema = z.strictObject({ orgId: z.uuid(), loopId: z.uuid() });
 const lineSchema = z.string().trim().min(1).max(40).regex(/^[^\p{C}\p{Zl}\p{Zp}]+$/u);

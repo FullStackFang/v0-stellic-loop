@@ -1,0 +1,102 @@
+/* Group booking (public/demo/mockups-climb-booking.html), on Loopd When's pieces in when.css. */
+.bk-two { max-width: 1120px; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: start; gap: 22px 28px; }
+.bk-col, .bk-desk { display: grid; gap: 22px; align-content: start; min-width: 0; }
+@media (max-width: 900px) { .bk-two { grid-template-columns: minmax(0, 1fr); max-width: 520px; } }
+
+.bk-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.bk-price b { font-size: 22px; font-weight: 760; letter-spacing: -0.03em; color: var(--cs-ink); }
+.bk-price s { font-weight: 600; }
+.bk-fine { font-size: 13px; color: var(--cs-mute); text-align: center; text-wrap: balance; }
+.bk-said { justify-self: center; margin-top: 4px; }
+
+/* Forms keep their own layout here: when.css flattens .wn forms. */
+.wn form.bk-inline { display: flex; gap: 8px; align-items: center; }
+.wn form.bk-inline input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-size: 14.5px; font-weight: 560; color: var(--cs-ink); background: var(--cs-page); box-shadow: inset 0 0 0 1.5px var(--cs-ink); }
+.wn form.bk-inline.sm input { height: 34px; max-width: 130px; font-size: 13.5px; }
+.wn form.bk-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+.wn form.wn-acts { display: flex; }
+.wn form.bk-plan, .wn form.bk-sign { display: grid; gap: 26px; }
+
+/* The ticket a holder carries. */
+.bk-tix { display: grid; grid-template-columns: minmax(0, 1fr) 96px; margin-right: 6px; overflow: hidden; border-radius: var(--cs-r); background: var(--cs-ink); color: var(--cs-on-ink); box-shadow: 6px 6px 0 var(--cs-field-shadow); }
+.bk-tix > div:first-child { display: grid; gap: 3px; justify-items: start; padding: 14px 16px; font-size: 13px; line-height: 1.35; }
+.bk-tix small { font-size: 11px; font-weight: 720; letter-spacing: .07em; text-transform: uppercase; color: var(--cs-field); }
+.bk-tix b { font-size: 16.5px; font-weight: 720; letter-spacing: -0.015em; }
+.bk-tix .bk-tag { margin-top: 5px; }
+.bk-tix-stub { display: grid; align-content: center; justify-items: center; gap: 3px; padding: 10px 6px; border-left: 2px dashed var(--cs-field); font-size: 12px; text-align: center; }
+.bk-tix-stub .cs-face { width: 46px; height: 46px; }
+.bk-tix-stub b { font-size: 20px; color: var(--cs-field); line-height: 1; }
+
+.bk-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 680; white-space: nowrap; background: var(--cs-stub); color: var(--cs-ink); }
+.bk-tag.ok { background: color-mix(in oklch, oklch(72% 0.14 150) 45%, var(--cs-paper)); }
+.bk-tag.sun { background: var(--cs-third, oklch(90% 0.1 90)); }
+.bk-tag.ink { background: var(--cs-ink); color: var(--cs-field); }
+
+.bk-box { display: grid; gap: 9px; justify-items: start; margin-right: 6px; padding: 13px 14px; border-radius: 18px; background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-ink); font-size: 14px; line-height: 1.4; }
+.bk-box > * { max-width: 100%; }
+.bk-box form { width: 100%; }
+.bk-box.ok { background: color-mix(in oklch, oklch(72% 0.14 150) 30%, var(--cs-paper)); }
+.bk-box.sun { background: color-mix(in oklch, var(--cs-third, oklch(90% 0.1 90)) 60%, var(--cs-paper)); }
+.bk-owe { justify-items: stretch; }
+.bk-big { font-size: 20px; font-weight: 740; letter-spacing: -0.03em; } .bk-big small { margin-left: 6px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--cs-mute); }
+.cs .cs-btn.bk-venmo { background: oklch(60% 0.17 250); color: #fff; }
+
+.bk-punch { display: flex; align-items: center; gap: 12px; margin-right: 6px; padding: 12px 14px; border-radius: 18px; background: color-mix(in oklch, oklch(80% 0.08 250) 45%, var(--cs-paper)); box-shadow: inset 0 0 0 1.5px var(--cs-ink); }
+.bk-punch > div { flex: 1; display: grid; font-size: 14px; } .bk-punch span { font-size: 12.5px; color: var(--cs-mute); }
+.bk-dots { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.bk-dots i { width: 20px; height: 20px; border-radius: 50%; background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-ink); }
+.bk-dots i.on { background: var(--cs-ink); } .bk-dots i.perk { width: 30px; border-radius: 99px; background: var(--cs-field); }
+
+.bk-tick { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 10px; font-size: 14.5px; font-weight: 560; line-height: 1.35; cursor: pointer; }
+.bk-tick input { flex: none; width: 20px; height: 20px; margin-top: 1px; accent-color: var(--cs-action); }
+.bk-legal { white-space: pre-line; max-height: 260px; overflow-y: auto; scrollbar-width: none; padding: 12px 14px; margin-bottom: 18px; border-radius: 14px; background: var(--cs-page); font-size: 13.5px; line-height: 1.5; }
+.bk-legal::-webkit-scrollbar { display: none; }
+.wn-f input.bk-sig { font-family: "Segoe Script", "Brush Script MT", cursive; font-size: 20px; }
+
+/* The organizer's desk. */
+.bk-desk .wn-panel > p:not(.wn-msg):not(.bk-box) { margin-bottom: 10px; font-size: 14px; color: var(--cs-mute); }
+.bk-desk .wn-panel > .wn-acts + form, .bk-desk .wn-panel > p + .wn-acts { margin-top: 10px; }
+.bk-desk .wn-panel > .bk-box { margin-bottom: 10px; }
+.bk-rows { display: grid; gap: 2px; margin: 0 -4px; padding: 0; list-style: none; }
+.bk-rows li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 8px; border-radius: 12px; }
+.bk-rows li + li { box-shadow: 0 -1px 0 color-mix(in oklch, var(--cs-ink) 15%, transparent); }
+.bk-rows li > div { flex: 1; min-width: 0; display: grid; }
+.bk-rows li b { font-size: 14.5px; font-weight: 680; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-rows li b a { text-decoration: none; color: inherit; }
+.bk-rows li small { font-size: 12.5px; color: var(--cs-mute); }
+.bk-rows .cs-face { width: 34px; height: 34px; flex: none; }
+.bk-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.bk-sum > div { display: grid; padding: 10px 12px; border-radius: 14px; background: var(--cs-page); }
+.bk-sum > div.ok { background: color-mix(in oklch, oklch(72% 0.14 150) 30%, var(--cs-paper)); }
+.bk-sum > div.sun { background: color-mix(in oklch, var(--cs-third, oklch(90% 0.1 90)) 60%, var(--cs-paper)); }
+.bk-sum b { font-size: 21px; font-weight: 760; letter-spacing: -0.03em; } .bk-sum span { font-size: 12px; color: var(--cs-mute); }
+
+/* The receipt: paper on screen, and only the paper when printed. */
+.bk-print { flex: 1 0 auto; display: grid; gap: 22px; justify-items: center; padding: 22px 16px 40px; }
+.bk-paper { width: 100%; max-width: 820px; padding: 40px 46px 44px; background: #fff; color: #1d1d1d; box-shadow: 0 0 0 1px #cfc8c3, 8px 8px 0 rgba(42, 23, 18, .12); font-size: 13px; line-height: 1.45; }
+.bk-paper header { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 2px solid #1d1d1d; }
+.bk-mark { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; } .bk-mark small { display: block; font-size: 11.5px; font-weight: 650; letter-spacing: 0; color: #6d5c56; }
+.bk-to { display: grid; justify-items: end; text-align: right; font-size: 12.5px; } .bk-to b { font-size: 15px; }
+.bk-paper h2 { margin: 18px 0 2px; font-size: 20px; font-weight: 780; letter-spacing: -0.02em; }
+.bk-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0 18px; }
+.bk-facts div { display: grid; padding: 9px 11px; border-radius: 8px; background: #f4f1ee; } .bk-facts span { font-size: 10.5px; font-weight: 750; text-transform: uppercase; letter-spacing: .05em; color: #6d5c56; } .bk-facts b { font-size: 14px; }
+.bk-paper table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.bk-paper th { padding: 7px 9px; text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; background: #1d1d1d; color: #fff; }
+.bk-paper td { padding: 7px 9px; border-top: 1px solid #ddd; } .bk-paper td em { font-style: normal; font-weight: 700; color: #b3161b; }
+.bk-tot { display: flex; justify-content: flex-end; gap: 30px; margin-top: 12px; padding-top: 10px; border-top: 2px solid #1d1d1d; font-size: 13.5px; } .bk-tot b { font-size: 16px; }
+.bk-tot.plain { margin-top: 2px; padding-top: 0; border: 0; }
+.bk-small { margin-top: 18px; font-size: 10.5px; color: #6d5c56; }
+.bk-lines { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 26px; }
+.bk-lines div { position: relative; padding-top: 28px; border-top: 1px solid #1d1d1d; font-size: 11px; color: #6d5c56; }
+.bk-lines i { position: absolute; top: 2px; left: 0; font-family: "Segoe Script", "Brush Script MT", cursive; font-style: normal; font-size: 18px; color: #1d1d1d; }
+.bk-waiver .bk-legal { max-height: none; overflow: visible; margin: 16px 0; background: #f7f5f3; }
+.bk-waiver dl { display: grid; grid-template-columns: 180px 1fr; gap: 5px 12px; font-size: 13px; } .bk-waiver dt { color: #6d5c56; }
+@media print {
+  @page { margin: 14mm; }
+  body * { visibility: hidden; }
+  .bk-paper, .bk-paper * { visibility: visible; }
+  .bk-print { position: absolute; inset: 0 auto auto 0; display: block; width: 100%; padding: 0; }
+  .bk-noprint { display: none !important; }
+  .bk-paper { max-width: none; padding: 0; box-shadow: none; }
+  .bk-waiver { break-before: page; }
+}
