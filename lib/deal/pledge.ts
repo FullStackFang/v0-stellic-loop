@@ -9,9 +9,9 @@ export type Deal = { slug: string; title: string; when: string; where: string; o
 export const DEALS: Record<string, Deal> = {
   'granny-annies': {
     slug: 'granny-annies',
-    title: "Drinks at Granny Annie's",
-    when: 'Thursday 7–10pm',
-    where: '425 Main St · 4 min walk from campus',
+    title: 'Innovation Wrap Up',
+    when: 'Saturday, Dec 12 · 5:45pm',
+    where: "Granny Annie's, 425 Main St · 4 min walk from campus",
     organizer: 'Stephen',
     steps: [
       { at: 20, label: '20+ of you', offer: '2 drinks for $12', was: '$20 at the bar' },
