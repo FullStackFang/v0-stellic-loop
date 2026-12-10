@@ -1,0 +1,6 @@
+/* A plan with its own page (public/demo/mockups-deal-card-cover.html, A): the page's picture across the top, and the
+   whole card one link, an empty link stretched over it as on Partiful; the buttons in its foot sit above that link. */
+.cs-cover { display: block; width: 100%; aspect-ratio: 5 / 2; object-fit: cover; flex: none; }
+.cs-hit { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.cs-hit:focus-visible { outline: 3px solid var(--cs-ink); outline-offset: -3px; }
+.cs-ev:has(.cs-hit) .cs-act { position: relative; z-index: 2; }

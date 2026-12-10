@@ -4,6 +4,8 @@ import { knownTo, timesOut } from './knows';
 import { LEVELS, levelOf, textFor } from './levels';
 import { addedSchools } from './linkedin';
 import { ownPath } from '../url';
+import { DEALS } from '../deal/pledge';
+
 import { ensureDealDays } from './deals';
 import { findListing, listCampuses, weekListings, type Campus, type Listing } from './listings';
 import { schoolOf } from './schools';
@@ -24,6 +26,9 @@ import { extReady } from './ext-page';
 import { familyReady } from './family';
 import { starredAt } from './star';
 import { goStates } from './intents';
+
+/** The picture of the deal page a plan links to, if it is one. */
+const coverOf = (home: string | null) => { const slug = home?.match(/^\/deal\/([a-z0-9-]+)$/)?.[1]; return slug && Object.hasOwn(DEALS, slug) ? DEALS[slug].photo : null; };
 
 // Everything the campus screen shows one viewer (design D16, D19). What a person may see of others is decided here and
 // nowhere else: first names and photos of people they know and of the people in their own outing, a count for the rest,
@@ -217,7 +222,7 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
       ends: listing.endsAt && !listing.timeOpen ? `until ${timeLabel(tz, listing.endsAt)}` : null, source: listing.source,
       // Who posted a plan is for signed-in people only.
       by: listing.origin === 'member' ? (me && listing.postedBy ? `Posted by ${names.get(listing.postedBy)?.first ?? 'Someone'}` : null) : listing.host,
-      place: listing.placeText ?? listing.place?.name ?? null, about: listing.about, link: listing.link, home: ownPath(listing.link), tags: listing.tags, map: listing.place,
+      place: listing.placeText ?? listing.place?.name ?? null, about: listing.about, link: listing.link, home: ownPath(listing.link), cover: coverOf(ownPath(listing.link)), tags: listing.tags, map: listing.place,
       words: [...listing.words, ...(listing.timeOpen ? [] : timeWords(tz, listing.startsAt, now)), ...listing.tags],
       pull: (mine || picked.outing && invited.has(picked.outing.id) ? 4 : 0) + Math.min(knownGoing.length, 2) + (regular ? 1 : 0) + (stub.kind === 'none' ? 0 : 2) + (short ? 2 : 0) + (today ? 1 : 0),
       going: listing.going, stub, how,

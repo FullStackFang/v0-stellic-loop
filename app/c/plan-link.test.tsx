@@ -218,7 +218,7 @@ it('the list shows the @place and the event page, finds a plan by its place, and
   expect(screen.getByRole('link', { name: 'lu.ma' })).toHaveAttribute('href', LUMA);
 });
 
-it('a plan whose link is a Loopd page opens that page from its card, like Luma; a plan linked elsewhere keeps Details', async () => {
+it('a plan whose link is a Loopd page is one link to that page, the whole card, with its picture on top and no Details, as Partiful draws it; a plan linked elsewhere keeps Details', async () => {
   const ana = await person('Ana Lopez'), own = 'https://www.getloopdin.social/deal/granny-annies';
   expect(await withPortalTestSession(ana, () => postLineAction('cornell', '', { link: own, title: 'Innovation Wrap Up', starts: tomorrow() }))).toEqual({ ok: true });
   expect(await withPortalTestSession(ana, () => postLineAction('cornell', '', { link: LUMA, title: 'Special Special 10 Year Celebration', starts: tomorrow() }))).toEqual({ ok: true });
@@ -227,4 +227,9 @@ it('a plan whose link is a Loopd page opens that page from its card, like Luma; 
   render(<CampusScreen signInHref="/sign-in" screen={week} />);
   expect(screen.getByRole('link', { name: 'Innovation Wrap Up' })).toHaveAttribute('href', '/deal/granny-annies');
   expect(screen.queryByRole('link', { name: 'Special Special 10 Year Celebration' })).toBeNull();
+  const card = screen.getByRole('link', { name: 'Innovation Wrap Up' }).closest('article')!, luma = screen.getByText('Special Special 10 Year Celebration').closest('article')!;
+  expect(card.querySelector('img.cs-cover')).toHaveAttribute('src', '/deal/granny-annies.webp');
+  expect(within(card).queryByRole('button', { name: 'Details' })).toBeNull();
+  expect(within(luma).getByRole('button', { name: 'Details' })).toBeInTheDocument();
+  expect(luma.querySelector('img.cs-cover')).toBeNull();
 });

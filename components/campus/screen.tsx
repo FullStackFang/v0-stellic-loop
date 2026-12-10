@@ -25,6 +25,7 @@ import { rememberMe } from '@/components/loading/last-bar';
 import { SeatsSmall, SeatsWord } from '@/components/loading/seats';
 import { PicturesWait } from '@/components/loading/pictures-wait';
 import { FrameWait } from '@/components/loading/frame-wait';
+import './deal-card.css';
 import { INK_PAGE } from '@/lib/campus/ink';
 import { IMPRINT_PAGE } from '@/lib/campus/imprint';
 import type { Coupon, Face, Screen, Seat, Ticket, Tile as Pet } from '@/lib/campus/view';
@@ -219,7 +220,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
 
   const stub = (ticket: Ticket) => {
     const { stub: deal } = ticket, inviting = open?.id === ticket.id && open.pane === 'invite';
-    const act = <span className="cs-act">{viewer && ticket.mine && !ticket.status?.startsWith('Used') && <button className="cs-btn sm" aria-expanded={inviting} onClick={() => show(ticket.id, 'invite')}>{inviting ? 'Close' : 'Invite'}</button>}{action(ticket)}</span>;
+    const act = <span className="cs-act">{viewer?.admin && ticket.home && <button className="cs-btn sm" disabled={busy} aria-pressed={ticket.starred} aria-busy={busy && pressed === `star ${ticket.id}`} onClick={() => run(`star ${ticket.id}`, () => starAction(ticket.id))}>{say(`star ${ticket.id}`, ticket.starred ? 'Unstar' : 'Star', false)}</button>}{viewer && ticket.mine && !ticket.status?.startsWith('Used') && <button className="cs-btn sm" aria-expanded={inviting} onClick={() => show(ticket.id, 'invite')}>{inviting ? 'Close' : 'Invite'}</button>}{action(ticket)}</span>;
     // A deal's card already says what it is and who gives it, above (design D6): the stub keeps only the seats and where they stand.
     if (deal.kind === 'group') return <div className={`cs-mech ${deal.state === 'met' ? 'met' : deal.state === 'near' ? 'near' : ''}`}><Seats seats={deal.seats} /><div className="cs-what">{!ticket.deal && <><small>Group reward from {deal.giver}</small><b>{deal.text}</b></>}<span>Group of {deal.need} · {deal.say}</span></div>{act}</div>;
     if (deal.kind === 'building') return <div className="cs-mech"><span className="cs-pips" role="img" aria-label={`${deal.done} of ${deal.need}`}>{Array.from({ length: deal.need }, (_, at) => <i key={at} className={at < deal.done ? 'lit' : at === deal.done ? 'next' : ''} />)}</span><div className="cs-what"><small>Builds with activity, from {deal.giver}</small><b>{deal.text}</b><span>{deal.say}</span></div><Stack faces={deal.faces} />{act}</div>;
@@ -250,13 +251,16 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
     const spot: Point | null = wide && ticket.map ? [ticket.map.lon, ticket.map.lat] : null;
     return <article key={ticket.id} data-id={ticket.id} className={`cs-ev ${isOpen ? 'open' : ''} ${lit === ticket.id ? 'sel' : ''} ${wide && hot === ticket.id ? 'hov' : ''}`} style={{ '--i': at, ...(wide && { viewTransitionName: `ev-${ticket.id.replace(/[^a-zA-Z0-9_-]/g, '')}` }) } as React.CSSProperties}
       onMouseEnter={wide ? () => setHot(ticket.id) : undefined} onMouseLeave={wide ? () => setHot(null) : undefined}
-      onClick={event => { if ((event.target as HTMLElement).closest('button, a, input')) return; if (ticket.home) { event.currentTarget.querySelector<HTMLAnchorElement>('h3 a')?.click(); return; } if (wide) setSel(ticket.id); else show(ticket.id, 'more'); }}>
+      onClick={event => { if ((event.target as HTMLElement).closest('button, a, input')) return; if (wide) setSel(ticket.id); else show(ticket.id, 'more'); }}>
+      {/* A plan with its own page is one link, the whole card (as Partiful's cards are), with that page's picture on top; no Details. */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- one fixed picture, already sized */}
+      {ticket.home && <>{ticket.cover && <img className="cs-cover" src={ticket.cover} alt="" />}<Link className="cs-hit" href={ticket.home} aria-label={ticket.title} /></>}
       <div className="cs-top"><Tile top={ticket.day} big={ticket.time} open={!!ticket.timeOpen} met={ticket.stub.kind === 'group' && ticket.stub.state === 'met'} />
         {/* A deal leads with the deal (public/demo/mockups-campus-deals-real.html): its line, then who it is for and until when, then the place alone. */}
-        <div className="cs-body"><h3>{ticket.home ? <Link className="cs-home" href={ticket.home} style={{ color: 'inherit', textDecoration: 'none' }}>{ticket.title}</Link> : ticket.title}{ticket.starred && <Star />}</h3>{ticket.deal && <div className="cs-deal"><strong>{ticket.deal.line}</strong><span><b>Deal · {ticket.deal.need}+ of you</b>{ticket.deal.until}</span></div>}
+        <div className="cs-body"><h3>{ticket.title}{ticket.starred && <Star />}</h3>{ticket.deal && <div className="cs-deal"><strong>{ticket.deal.line}</strong><span><b>Deal · {ticket.deal.need}+ of you</b>{ticket.deal.until}</span></div>}
           <p>{ticket.source && <span className="cs-pill src">{ticket.source}</span>}{ticket.tags.map(tag => <b key={tag} className="cs-at">@{tag}</b>)}{(ticket.deal ? [ticket.place] : [ticket.by, ticket.place]).filter(Boolean).join(' · ')}</p></div>
         {spot && <span className="cs-walk"><Pin />{!drawn(ticket.map) ? 'Off the map' : you ? `${walkMinutes(you, spot)} min walk` : 'On the map'}</span>}
-        <button className="cs-more" aria-expanded={details} aria-label={details ? 'Close' : 'Details'} onClick={() => { if (wide) setSel(ticket.id); show(ticket.id, 'more'); }}><span>{details ? 'Close' : 'Details'}</span><Chevron /></button></div>
+        {!ticket.home && <button className="cs-more" aria-expanded={details} aria-label={details ? 'Close' : 'Details'} onClick={() => { if (wide) setSel(ticket.id); show(ticket.id, 'more'); }}><span>{details ? 'Close' : 'Details'}</span><Chevron /></button>}</div>
       {ticket.mine && ticket.timeOpen && when(ticket)}{ticket.setBy && <p className="cs-sent">{ticket.setBy}</p>}
       {stub(ticket)}
     </article>;
