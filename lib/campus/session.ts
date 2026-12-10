@@ -11,6 +11,7 @@ import { addedSchools } from './linkedin';
 import { campusOf } from './people';
 import { AT_COOKIE, DEFAULT_CAMPUS, schoolOf } from './schools';
 import type { Point } from './sections';
+import { linkContact } from '../people/contacts';
 
 /**
  * `kit` is whose colours they see unless they pick others: their school's, or Loopd's own for an email at no school.
@@ -49,7 +50,9 @@ export const campusViewer = cache(async (): Promise<CampusViewer | null> => {
   const school = await campusOf(db(), principal, await seemsAt());
   const admin = isAdmin(principal);
   // What follows waits only on the school: read together, not one after the other.
-  const [added, campuses, start, inked] = await Promise.all([school ? addedSchools(db(), principal.personId) : null, school ? listCampuses(db()) : [], !school && admin ? findCampus(db(), DEFAULT_CAMPUS) : null, admin || hasInk(db(), principal.personId)]);
+  const [added, campuses, start, inked] = await Promise.all([school ? addedSchools(db(), principal.personId) : null, school ? listCampuses(db()) : [], !school && admin ? findCampus(db(), DEFAULT_CAMPUS) : null, admin || hasInk(db(), principal.personId),
+    // The class directory knows people by email: tie this account to its contact (openspec people-graph, D8). Never in the way.
+    linkContact(db(), principal.personId, principal.verifiedEmail).catch(() => undefined)]);
   const theirs = school ? [schoolOf(school.slug), ...added!.added] : [];
   const visits = school ? campuses.filter(each => each.id !== school.id && theirs.includes(schoolOf(each.slug))).map(each => each.id) : [];
   // Loopd is for people at a school: an email at none has no campus. The admin, who may open any, starts at the default one.

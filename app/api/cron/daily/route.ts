@@ -6,6 +6,7 @@ import type { Proposal } from "@/lib/types";
 import { rereadLinkedEvents } from "@/lib/emba/team-event-links";
 import { rebuildTies } from "@/lib/campus/agent";
 import { suggestGroups } from "@/lib/campus/suggest-groups";
+import { deriveAll } from "@/lib/people/group-profile";
 
 // The re-read of linked events fetches one page per event.
 export const maxDuration = 300;
@@ -48,6 +49,10 @@ export async function GET(req: Request) {
   try {
     await rebuildTies(q);
     await suggestGroups(q);
+  } catch {}
+  // Group profiles are worked out again from what each group did (openspec people-graph, D4).
+  try {
+    await deriveAll(q);
   } catch {}
   return Response.json({ idled });
 }
