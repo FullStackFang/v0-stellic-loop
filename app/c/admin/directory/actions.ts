@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { campusViewer, type CampusViewer } from '@/lib/campus/session';
 import { createWorkspace } from '@/lib/emba/workspaces';
-import { COHORTS, setNote, setPull, type Cohort } from '@/lib/people/contacts';
+import { COHORTS, pasteLinkedins, setLinkedin, setNote, setPull, type Cohort } from '@/lib/people/contacts';
 import { setTie } from '@/lib/people/ties';
 import { allGroups, parseGroupKey, place, unplace } from '@/lib/people/roster';
 import { deriveProfile, saveStated, type Stated } from '@/lib/people/group-profile';
@@ -32,6 +32,21 @@ async function mark(data: FormData, run: (viewer: CampusViewer) => Promise<void>
 
 export async function setPullAction(data: FormData) { await mark(data, () => setPull(db(), id(data, 'contact'), Number(data.get('pull')))); }
 export async function setNoteAction(data: FormData) { await mark(data, () => setNote(db(), id(data, 'contact'), String(data.get('note') ?? ''))); }
+export async function setLinkedinAction(data: FormData) { await mark(data, () => setLinkedin(db(), id(data, 'contact'), text(data, 'linkedin'))); }
+
+/** LinkedIn addresses pasted for many people at once. Lines it could not match come back to be fixed. */
+export async function pasteLinkedinsAction(data: FormData) {
+  let said = '';
+  await mark(data, async () => {
+    const cohort = text(data, 'cohort');
+    if (!(cohort in COHORTS)) throw new Error('No such class.');
+    const { set, left } = await pasteLinkedins(db(), cohort, String(data.get('pasted') ?? '').slice(0, 20000));
+    said = `${set} LinkedIn ${set === 1 ? 'address' : 'addresses'} saved.${left.length ? ` Not matched (name or email, and the address, on one line): ${left.slice(0, 6).join(' / ')}${left.length > 6 ? ` and ${left.length - 6} more` : ''}` : ''}`;
+  });
+  const back = text(data, 'back');
+  if (back.startsWith('/c/admin/directory')) redirect(`${back}${back.includes('?') ? '&' : '?'}said=${encodeURIComponent(said.slice(0, 600))}`);
+}
+
 export async function setTieAction(data: FormData) { await mark(data, () => setTie(db(), id(data, 'contact'), id(data, 'other'), Number(data.get('strength')))); }
 
 export async function placeAction(data: FormData) {

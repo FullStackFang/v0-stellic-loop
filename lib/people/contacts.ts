@@ -1,4 +1,5 @@
 import type { Q } from '@/lib/db';
+import { profileOf } from '@/lib/campus/linkedin';
 
 // Contacts (openspec people-graph, design D1): one row per email Loopd knows of, with or without an account. The admin's
 // marks on them (pull, note) are the founder's private judgement: only admin pages and server jobs read them.
@@ -11,11 +12,16 @@ export const PULL = ['Not sure', 'Quiet', 'Joins in', 'Pulls people in'] as cons
 export type Contact = {
   id: string; email: string; personId: string | null; name: string | null; preferred: string | null; employer: string | null;
   title: string | null; location: string | null; cohort: string | null; pull: number; note: string; source: string;
+  /** Their LinkedIn profile address, as the admin pasted it or they gave it at sign-in. */
+  linkedin: string | null;
+  /** Whether the admin holds a photo of them (contact_photo, D16). */
+  photo: boolean;
   /** How many stated ties, and their summed strength. */
   ties: number; weight: number;
 };
 
-const columns = `c.id, c.email, c.person_id as "personId", c.name, c.preferred, c.employer, c.title, c.location, c.cohort, c.pull, c.note, c.source`;
+const columns = `c.id, c.email, c.person_id as "personId", c.name, c.preferred, c.employer, c.title, c.location, c.cohort, c.pull, c.note, c.source, c.linkedin,
+  exists(select 1 from contact_photo p where p.contact_id = c.id) as photo`;
 
 /** The name to call someone by: their preferred first name with their last name; the email's first part with no name. */
 export const callName = (contact: Pick<Contact, 'name' | 'preferred'> & { email?: string }) => {
@@ -25,7 +31,7 @@ export const callName = (contact: Pick<Contact, 'name' | 'preferred'> & { email?
 };
 
 export async function peopleReady(q: Q): Promise<boolean> {
-  const { rows: [row] } = await q.query<{ ok: boolean }>("select to_regclass('public.contact') is not null and to_regclass('public.deal_checkin') is not null as ok");
+  const { rows: [row] } = await q.query<{ ok: boolean }>("select to_regclass('public.contact_photo') is not null and to_regclass('public.deal_checkin') is not null as ok");
   return row.ok;
 }
 
@@ -51,6 +57,44 @@ export async function setPull(q: Q, id: string, pull: number): Promise<void> {
 
 export async function setNote(q: Q, id: string, note: string): Promise<void> {
   await q.query('update contact set note = $2 where id = $1', [id, note.trim().slice(0, 1000)]);
+}
+
+/** Sets or clears (empty) a contact's LinkedIn. Refuses anything that is not a profile address, and an address someone else has. */
+export async function setLinkedin(q: Q, id: string, typed: string): Promise<void> {
+  const profile = typed.trim() ? profileOf(typed) : null;
+  if (typed.trim() && !profile) throw new Error('That is not a LinkedIn profile address (linkedin.com/in/…).');
+  const { rows: [taken] } = await q.query<{ name: string | null; email: string }>('select name, email from contact where linkedin = $1 and id <> $2', [profile, id]);
+  if (taken) throw new Error(`${taken.name ?? taken.email} already has that LinkedIn.`);
+  await q.query('update contact set linkedin = $2 where id = $1', [id, profile]);
+}
+
+/**
+ * LinkedIn addresses pasted in bulk, one person per line: the address and the person's email or name, in any order
+ * ("Xiao Fang https://linkedin.com/in/…"). A name counts only when it is one person's in the cohort. Returns the lines
+ * it could not use, so they can be fixed and pasted again.
+ */
+export async function pasteLinkedins(q: Q, cohort: string, pasted: string): Promise<{ set: number; left: string[] }> {
+  const people = await contacts(q, cohort);
+  const plain = (text: string) => text.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase().replace(/[^a-z@.\s-]/g, ' ').split(/\s+/).filter(word => /[a-z@]/.test(word)).join(' ');
+  const byName = new Map<string, Contact[]>();
+  for (const person of people) for (const name of new Set([person.name, callName(person)].filter(Boolean).map(name => plain(name!)))) byName.set(name, [...(byName.get(name) ?? []), person]);
+  let set = 0; const left: string[] = [];
+  for (const line of pasted.split(/\r?\n/).map(each => each.trim()).filter(Boolean)) {
+    const address = line.match(/(?:https?:\/\/)?(?:[a-z]{1,3}\.)?linkedin\.com\/in\/[^\s,;|]+/i)?.[0];
+    const rest = address ? line.replace(address, ' ') : line;
+    const email = rest.match(/[^\s,;|<>]+@[^\s,;|<>]+/)?.[0]?.toLowerCase();
+    const found = email ? people.filter(person => person.email === email) : byName.get(plain(rest.replace(/[,;|<>\t]/g, ' '))) ?? [];
+    if (!address || found.length !== 1) { left.push(line); continue; }
+    try { await setLinkedin(q, found[0].id, address); set++; } catch { left.push(line); }
+  }
+  return { set, left };
+}
+
+/** A contact's photo, a small JPEG, or null. Only admin pages ask for it. */
+export async function photoOf(q: Q, id: string): Promise<Buffer | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { rows: [row] } = await q.query<{ image: Uint8Array }>('select image from contact_photo where contact_id = $1', [id]);
+  return row ? Buffer.from(row.image) : null;
 }
 
 /** The contact for a typed email, made if new (a pledge, an invitation). Never links an account: anyone can type an address. */

@@ -33,7 +33,7 @@ export async function openConditions(q: Q, by: { contactId?: string; planKey?: s
 const LIMIT = { ties: 15, plans: 10, outings: 10, roster: 200 };
 
 export type PersonContext = {
-  contact: { id: string; name: string; employer: string | null; title: string | null; location: string | null; cohort: string | null; hasAccount: boolean };
+  contact: { id: string; name: string; employer: string | null; title: string | null; location: string | null; linkedin: string | null; cohort: string | null; hasAccount: boolean };
   pull: { value: number; label: string; source: 'stated' } | null;
   note: { value: string; source: 'stated' } | null;
   groups: { key: string; name: string; handle: string; role: string | null; source: Source[] }[];
@@ -59,7 +59,7 @@ export async function personContext(q: Q, contactId: string): Promise<PersonCont
     `select plan_key as "planKey", at from attendance_v where contact_id = $1 or ($2::uuid is not null and person_id = $2) order by at desc limit $3`,
     [contactId, contact.personId, LIMIT.outings]);
   return {
-    contact: { id: contact.id, name: callName(contact), employer: contact.employer, title: contact.title, location: contact.location, cohort: contact.cohort, hasAccount: !!contact.personId },
+    contact: { id: contact.id, name: callName(contact), employer: contact.employer, title: contact.title, location: contact.location, linkedin: contact.linkedin, cohort: contact.cohort, hasAccount: !!contact.personId },
     pull: contact.pull ? { value: contact.pull, label: PULL[contact.pull], source: 'stated' } : null,
     note: contact.note ? { value: contact.note, source: 'stated' } : null,
     groups: groups.map(group => ({ key: `${group.orgId}/${group.loopId}`, name: group.name, handle: group.handle, role: group.role, source: [...(group.placed ? ['stated' as const] : []), ...(group.member ? ['member' as const] : [])] })),

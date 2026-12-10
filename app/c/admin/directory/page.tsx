@@ -5,13 +5,14 @@ import { db } from '@/lib/db';
 import { listCampuses } from '@/lib/campus/listings';
 import { campusViewer, signInHref } from '@/lib/campus/session';
 import { DEALS } from '@/lib/deal/pledge';
+import { animal, animalOf } from '@/lib/campus/animals';
 import { COHORTS, PULL, callName, contacts, peopleReady, type Cohort, type Contact } from '@/lib/people/contacts';
 import { TIE, statedTies } from '@/lib/people/ties';
 import { allGroups, groupKey, groupsOf, parseGroupKey, roster, type Group } from '@/lib/people/roster';
 import { CADENCES, CADENCE_LABEL, DECIDES, DECIDES_LABEL, FLOOR, profile, type Derived, type Stated } from '@/lib/people/group-profile';
 import { doorList, researchOn } from '@/lib/people/research';
 import { siteBar } from '../../site-bar';
-import { checkInAction, classGroupAction, deriveNowAction, placeAction, saveProfileAction, setNoteAction, setPullAction, setTieAction, unplaceAction } from './actions';
+import { checkInAction, classGroupAction, deriveNowAction, pasteLinkedinsAction, placeAction, saveProfileAction, setLinkedinAction, setNoteAction, setPullAction, setTieAction, unplaceAction } from './actions';
 import './directory.css';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,10 @@ type Sort = keyof typeof SORTS;
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const initials = (who: string) => who.split(/[\s-]+/).filter(Boolean).map(part => part[0]).slice(0, 2).join('').toUpperCase();
-const job = (person: Contact) => [person.title, person.employer].filter(Boolean).join(' · ');
+/** Their directory photo, or the animal they would have until they pick one. Job and title stay in the data for agents, off the page. */
+const Face = ({ person, big }: { person: Contact; big?: boolean }) =>
+  // eslint-disable-next-line @next/next/no-img-element
+  <img className={big ? 'dr-face big' : 'dr-face'} src={person.photo ? `/c/admin/directory/photo/${person.id}` : animal(animalOf(person.personId ?? person.id))} alt="" loading="lazy" data-animal={person.photo ? undefined : ''} />;
 const money = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 const share = (value: number) => `${Math.round(value * 100)}%`;
 const times = (list: { dow: number; start: string }[]) => list.map(each => `${DAY[each.dow]} ${each.start}`).join(', ');
@@ -74,7 +78,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
     const [everyone, groups] = await Promise.all([contacts(db(), cohort), allGroups(db())]);
     const find = (params.q ?? '').trim().toLowerCase();
     const shown = everyone
-      .filter(person => !find || [person.name, person.preferred, person.employer, person.title, person.location].some(field => field?.toLowerCase().includes(find)))
+      .filter(person => !find || [person.name, person.preferred, person.email, person.employer, person.title, person.location].some(field => field?.toLowerCase().includes(find)))
       .sort((x, y) => sort === 'pull' ? y.pull - x.pull : sort === 'ties' ? y.weight - x.weight : 0);
     const picked = everyone.find(person => person.id === params.c) ?? shown[0];
     const [ties, theirGroups] = picked ? await Promise.all([statedTies(db(), picked.id), groupsOf(db(), picked.id)]) : [new Map<string, number>(), []];
@@ -84,7 +88,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
     return <>
       <div className="cs-adm-top">
         <h1>{COHORTS[cohort]}</h1>
-        <p className="dr-sum">{everyone.length} people · {everyone.filter(person => person.pull).length} marked · {everyone.reduce((sum, person) => sum + person.ties, 0) / 2} ties</p>
+        <p className="dr-sum">{everyone.length} people · {everyone.filter(person => person.linkedin).length} on LinkedIn · {everyone.filter(person => person.pull).length} marked · {everyone.reduce((sum, person) => sum + person.ties, 0) / 2} ties</p>
         {placedAll && <form action={classGroupAction}>{back}<input type="hidden" name="cohort" value={cohort} />
           <button className="b">{classGroup ? 'Place everyone in the class group' : `Make ${COHORTS[cohort]} a group`}</button></form>}
       </div>
@@ -92,15 +96,22 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
         <nav className="dr-seg" aria-label="Sort">{(Object.keys(SORTS) as Sort[]).map(each => <Link key={each} href={href({ sort: each })} aria-current={each === sort ? 'true' : undefined}>{SORTS[each]}</Link>)}</nav>
         <form className="dr-find" action="/c/admin/directory">
           <input type="hidden" name="cohort" value={cohort} /><input type="hidden" name="sort" value={sort} />
-          <input name="q" defaultValue={params.q} placeholder="Name, employer, town" aria-label="Find someone" />
+          <input name="q" defaultValue={params.q} placeholder="Name, email, anything" aria-label="Find someone" />
         </form>
+        {everyone.length > 0 && <details className="dr-bulk">
+          <summary className="b">Paste LinkedIn links</summary>
+          <form action={pasteLinkedinsAction}>{back}<input type="hidden" name="cohort" value={cohort} />
+            <textarea name="pasted" rows={6} placeholder={'One person per line, their name or email and the link:\nXiao Fang  linkedin.com/in/xiaofang'} aria-label="LinkedIn links" />
+            <button className="b">Save links</button>
+          </form>
+        </details>}
       </div>
       {everyone.length === 0 ? <p className="cs-adm-lede">Nobody in this class yet. Run the class list SQL.</p> : <div className="dr-grid">
         <ol className="dr-list">
           {shown.map(person => <li key={person.id}>
             <Link href={href({ c: person.id })} aria-current={person.id === picked?.id ? 'true' : undefined}>
-              <i className="dr-ini">{initials(callName(person))}</i>
-              <span><b>{callName(person)}</b><small>{person.employer}</small></span>
+              <Face person={person} />
+              <span><b>{callName(person)}</b><small>{person.email}</small></span>
               <em className="dr-pull" data-pull={person.pull} title={PULL[person.pull]}><i /><i /><i /></em>
               <small className="dr-n">{person.ties || ''}</small>
             </Link>
@@ -109,8 +120,21 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
         </ol>
         {picked && <section className="dr-card" aria-label={callName(picked)}>
           <h2>{callName(picked)}</h2>
-          <p className="dr-job">{job(picked)}</p>
-          <p className="dr-at">{[picked.location, picked.email, picked.personId ? 'Has an account' : null].filter(Boolean).join(' · ')}</p>
+          <header className="dr-head">
+            <Face person={picked} big />
+            <div>
+              <p className="dr-links">
+                <a className="b" href={`mailto:${picked.email}`}>{picked.email}</a>
+                {picked.linkedin && <a className="b" href={picked.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>}
+                {picked.personId && <span className="dr-tag">Has an account</span>}
+              </p>
+              <form action={setLinkedinAction} className="dr-li">
+                {back}<input type="hidden" name="contact" value={picked.id} />
+                <input name="linkedin" key={picked.id} defaultValue={picked.linkedin ?? ''} placeholder="linkedin.com/in/…" aria-label="LinkedIn address" />
+                <button className="b">{picked.linkedin ? 'Change' : 'Add LinkedIn'}</button>
+              </form>
+            </div>
+          </header>
           <form action={setPullAction} className="dr-seg dr-pulls" aria-label="How much they pull people in">
             {back}<input type="hidden" name="contact" value={picked.id} />
             {PULL.map((label, n) => <button key={label} name="pull" value={n} aria-pressed={picked.pull === n}>{label}</button>)}
@@ -137,7 +161,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
           <h3>Their people <small>{ties.size} tied</small></h3>
           <ul className="dr-ties">
             {others.map(other => { const now = ties.get(other.id) ?? 0; return <li key={other.id} className={now ? `on s${now}` : undefined}>
-              <Link href={href({ c: other.id })}><b>{callName(other)}</b><small>{other.employer}</small></Link>
+              <Link href={href({ c: other.id })} className="dr-who"><Face person={other} /><b>{callName(other)}</b></Link>
               <form action={setTieAction} className="dr-seg" aria-label={`How close to ${callName(other)}`}>
                 {back}<input type="hidden" name="contact" value={picked.id} /><input type="hidden" name="other" value={other.id} />
                 {TIE.map((label, n) => <button key={label} name="strength" value={n} aria-pressed={now === n} aria-label={n ? undefined : 'No tie'}>{label}</button>)}

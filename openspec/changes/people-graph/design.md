@@ -185,6 +185,13 @@ A view over every check-in Loopd has: `campus_outing_member.checked_in_at`, `cam
 | 4 Threshold help or hurt? | `assignment_v` (threshold, stratum = club) + formation, attendance per interested person, second meeting (D14) |
 | 5 Whose commitment moves others? | `assignment_v` (invite wording) + commit rate from `campus_plan_step` / pacts |
 
+### D16. Photos, LinkedIn, and what the page shows
+
+- `contact.linkedin` holds one profile address in the spelling `profileOf` writes, unique across contacts. The admin pastes it, one at a time or many lines at once (a line = the address plus the person's email or a name only one classmate has; unmatched lines come back). Nothing is read from LinkedIn and nothing is scraped: LinkedIn forbids it, and searching classmates' names would send their details to an outside service. A classmate who gave a profile at sign-in (`campus_linkedin`) has it copied over once by the migration.
+- `contact_photo` holds one small square JPEG per contact (`source` directory or own). `scripts/people-import.mjs` reads a directory PDF in the Cornell EMBA layout, gives each headshot to the person whose email sits nearest it (left out when two are within 1.3×), and writes SQL kept outside the repo. A re-run updates directory photos and never replaces one the person chose.
+- The admin page shows face, name, email and LinkedIn. Employer, title and town stay on `contact` and in `personContext` for agents to match on: anything an agent could use to match is kept even when the page hides it. Someone without a photo shows the animal they would have until they pick one.
+- The photo is the admin's alone (served only to the admin) until the person chooses it as their face in the picker: that choice is a student-facing change and waits for a mockup.
+
 ## Risks / Trade-offs
 
 - [Classmates' details are personal data] → class list SQL stays out of git; tables have RLS on and all grants revoked; only admin pages and server jobs read them; privacy page gains a line; `/remove-me` deletes a contact by email.

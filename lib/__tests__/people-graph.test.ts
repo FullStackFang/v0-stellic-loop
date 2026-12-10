@@ -5,7 +5,7 @@ import { seedPerson } from '@/test/team-seed';
 import { createWorkspace } from '@/lib/emba/workspaces';
 import { findCampus } from '@/lib/campus/listings';
 import { goWith } from '@/lib/campus/intents';
-import { callName, contactFor, contacts, forgetLinkTries, linkContact, peopleReady, setNote, setPull } from '@/lib/people/contacts';
+import { callName, contactFor, contacts, forgetLinkTries, linkContact, pasteLinkedins, peopleReady, photoOf, setLinkedin, setNote, setPull } from '@/lib/people/contacts';
 import { setTie, statedTies, tiesOf } from '@/lib/people/ties';
 import { groupsOf, place, roster, unplace } from '@/lib/people/roster';
 import { derive, deriveProfile, profile, saveStated, type PlanFact } from '@/lib/people/group-profile';
@@ -19,7 +19,7 @@ beforeAll(async () => { t = await openTestDb(); });
 afterAll(async () => { await t?.close(); });
 beforeEach(async () => {
   await t.reset();
-  for (const table of ['deal_checkin', 'turnout_forecast', 'assignment', 'stated_condition', 'group_profile', 'group_contact', 'contact_tie', 'contact', 'deal_pledge']) await t.db.query(`delete from ${table}`);
+  for (const table of ['contact_photo', 'deal_checkin', 'turnout_forecast', 'assignment', 'stated_condition', 'group_profile', 'group_contact', 'contact_tie', 'contact', 'deal_pledge']) await t.db.query(`delete from ${table}`);
   forgetLinkTries(); vi.unstubAllEnvs();
 });
 
@@ -58,6 +58,41 @@ describe('contacts', () => {
   it('a typed pledge email links nobody', async () => {
     const id = await contactFor(t.db, 'cd34@cornell.edu', 'pledge');
     expect((await t.db.query<{ person: string | null }>('select person_id as person from contact where id = $1', [id])).rows[0].person).toBeNull();
+  });
+});
+
+describe('linkedin and photos', () => {
+  it('keeps a LinkedIn in one spelling, refuses a non-profile and one someone else has, and clears on empty', async () => {
+    const ann = await classmate('ab12@cornell.edu', 'Annabel Able'), bo = await classmate('bc34@cornell.edu', 'Bo Baker');
+    await setLinkedin(t.db, ann, 'linkedin.com/in/Annabel-Able/?utm=x');
+    expect((await contacts(t.db, 'emba-nyc-2027')).find(row => row.id === ann)?.linkedin).toBe('https://www.linkedin.com/in/annabel-able');
+    await expect(setLinkedin(t.db, bo, 'https://example.com/annabel')).rejects.toThrow(/not a LinkedIn/);
+    await expect(setLinkedin(t.db, bo, 'https://www.linkedin.com/in/annabel-able')).rejects.toThrow(/Annabel Able already has/);
+    await setLinkedin(t.db, ann, '');
+    expect((await contacts(t.db, 'emba-nyc-2027')).find(row => row.id === ann)?.linkedin).toBeNull();
+  });
+
+  it('matches pasted lines by email or by a name only one person has, and hands back the rest', async () => {
+    await classmate('ab12@cornell.edu', 'Annabel Able', 'Ann'); await classmate('jo1@cornell.edu', 'José Núñez');
+    await classmate('s1@cornell.edu', 'Sam Smith'); await classmate('s2@cornell.edu', 'Sam Smith');
+    const { set, left } = await pasteLinkedins(t.db, 'emba-nyc-2027', [
+      'Ann Able - https://www.linkedin.com/in/ann-able', 'linkedin.com/in/jose-n, jose nunez', 's2@cornell.edu\tlinkedin.com/in/sam-two',
+      'Sam Smith linkedin.com/in/sam-who', 'Nobody Here linkedin.com/in/nobody', 'Ann Able but no link', ''].join('\n'));
+    expect(set).toBe(3);
+    expect(left).toEqual(['Sam Smith linkedin.com/in/sam-who', 'Nobody Here linkedin.com/in/nobody', 'Ann Able but no link']);
+    const byEmail = new Map((await contacts(t.db, 'emba-nyc-2027')).map(row => [row.email, row.linkedin]));
+    expect([byEmail.get('ab12@cornell.edu'), byEmail.get('jo1@cornell.edu'), byEmail.get('s2@cornell.edu'), byEmail.get('s1@cornell.edu')])
+      .toEqual(['https://www.linkedin.com/in/ann-able', 'https://www.linkedin.com/in/jose-n', 'https://www.linkedin.com/in/sam-two', null]);
+  });
+
+  it('serves a photo only for a contact that has one, and says so on the list', async () => {
+    const ann = await classmate('ab12@cornell.edu', 'Annabel Able'), bo = await classmate('bc34@cornell.edu', 'Bo Baker');
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200, 1)]);
+    await t.db.query("insert into contact_photo (contact_id, image, source) values ($1, $2, 'directory')", [ann, jpeg]);
+    expect((await photoOf(t.db, ann))?.equals(jpeg)).toBe(true);
+    expect(await photoOf(t.db, bo)).toBeNull();
+    expect(await photoOf(t.db, 'not-an-id')).toBeNull();
+    expect(Object.fromEntries((await contacts(t.db, 'emba-nyc-2027')).map(row => [row.email, row.photo]))).toEqual({ 'ab12@cornell.edu': true, 'bc34@cornell.edu': false });
   });
 });
 

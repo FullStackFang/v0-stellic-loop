@@ -60,6 +60,13 @@
 - [ ] 9.1 `/remove-me` deletes the contact for an email, only after a link sent to that address is pressed (needs the confirm-link flow; today the page takes a Luma profile only)
 - [ ] 9.2 (wording to the founder first) Privacy page: one paragraph on the class directory and that the admin's marks are never shown to members
 
+## 11. Photos and LinkedIn (D16)
+
+- [x] 11.1 Migration 20261211120000_contact_linkedin_photo.sql: `contact.linkedin` (unique), `contact_photo`, copy LinkedIn from `campus_linkedin`
+- [x] 11.2 `scripts/people-import.mjs`: people and headshots from the directory PDF to SQL outside the repo (60 people, 60 photos)
+- [x] 11.3 Set one LinkedIn, paste many; photo route for the admin only; faces (photo or animal) on the list, card and ties; job and title off the page, kept in the data
+- [ ] 11.4 (mockup first) "Use my directory photo" in the avatar picker
+
 ## 10. Hand-over
 
 - [x] 10.1 Run only the affected tests, `tsc` on the changed files, eslint on `lib/people` and `app/c/admin/directory`
