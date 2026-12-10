@@ -26,6 +26,7 @@ import { SeatsSmall, SeatsWord } from '@/components/loading/seats';
 import { PicturesWait } from '@/components/loading/pictures-wait';
 import { FrameWait } from '@/components/loading/frame-wait';
 import './deal-card.css';
+import './invite-panel.css';
 import { INK_PAGE } from '@/lib/campus/ink';
 import { IMPRINT_PAGE } from '@/lib/campus/imprint';
 import type { Coupon, Face, Screen, Seat, Ticket, Tile as Pet } from '@/lib/campus/view';
@@ -142,6 +143,9 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
   const pickSpot = useCallback((tag: string) => setMapPick(was => ({ tag, n: (was?.n ?? 0) + 1 })), []);
   const byId = useMemo(() => new Map(tickets.map(ticket => [ticket.id, ticket])), [tickets]);
   const shown = [...picked.best, ...picked.rest], opened = open && shown.includes(open.id) ? byId.get(open.id) ?? null : null;
+  /** Invite opens over the page, from the right (public/demo/mockups-invite-panel.html, A), not beside its ticket. */
+  const inviting = !!opened && open!.pane === 'invite' && !!opened.mine;
+  useEffect(() => { if (!inviting) return; const key = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(null); }; addEventListener('keydown', key); return () => removeEventListener('keydown', key); }, [inviting]);
   const onMap = useMemo(() => { const left = new Set([...picked.best, ...picked.rest]); return tickets.filter(ticket => ticket.map && left.has(ticket.id)); }, [tickets, picked]);
   /** Whether a spot lies in one of the campus's sections. A plan at a place off the map is shown at that place alone, and only when it is picked. */
   const drawn = (spot: { lon: number; lat: number } | null | undefined) => !!spot && !!land && !!sectionAt(land, [spot.lon, spot.lat]);
@@ -322,6 +326,14 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
   const sheet = opened && <div key="sheet" className={`cs-sheet ${open!.fresh ? 'fresh' : ''}`}>
     <div className="cs-sheet-top"><h3>{opened.title}</h3><button className="cs-more" aria-expanded="true" onClick={() => setOpen(null)}>Close<Chevron /></button></div>
     {open!.pane === 'invite' && opened.mine ? invite(opened) : more(opened)}</div>;
+  const side = inviting && opened && <>
+    <div className="cs-shade" onClick={() => setOpen(null)} />
+    <aside key={opened.id} className="cs-side" role="dialog" aria-modal="true" aria-label={`Invite to ${opened.title}`}>
+      <div className="cs-side-top"><div><small>Invite to</small><h2>{opened.title}</h2></div><button className="cs-btn sm" autoFocus onClick={() => setOpen(null)}>Close</button></div>
+      {/* eslint-disable-next-line @next/next/no-img-element -- one fixed picture, already sized */}
+      {opened.cover && <img className="cs-side-cover" src={opened.cover} alt="" />}
+      <p className="cs-side-when"><b>{opened.day}, {opened.time}</b>{opened.place && ` · ${opened.place}`}</p>
+      {invite(opened)}</aside></>;
   const postSheet = posting && viewer && <div key="post" className="cs-sheet cs-post fresh">
     <div className="cs-sheet-top"><h3>Start something</h3><button className="cs-more" aria-expanded="true" onClick={() => setPosting(false)}>Close<Chevron /></button></div>
     <Composer campus={campus} tags={screen.places} soon={soon} onDone={() => { setDraft(''); setPosting(false); }} onReview={id => { setTyped(''); if (wide) setSel(id); show(id, 'more'); }}
@@ -332,7 +344,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
   const nothing = <div className="cs-nothing"><div className="cs-nothing-top"><Tile top="This week" big="Open" /><div><h3>{typed.trim() ? 'Nothing matches' : 'Nothing here yet'}</h3><p>{typed.trim() ? 'Try another word, or post a plan of your own.' : 'Post a plan of your own and it shows here at once.'}</p></div></div>
     <div className="cs-nothing-stub"><small>Yours could be the first this week.</small></div></div>;
   const plus = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15" /></svg>;
-  const row = (id: string, at: number) => { const ticket = byId.get(id)!; return [card(ticket, at), opened?.id === id ? sheet : null]; };
+  const row = (id: string, at: number) => { const ticket = byId.get(id)!; return [card(ticket, at), opened?.id === id && !inviting ? sheet : null]; };
   const [count, ...words] = (picked.marker ?? '').split(' ');
   // Only an event at a place Loopd knows has a spot on the map, and the line says how many do.
   const nearLine = meant(typed).length ? `${onMap.length} on the map for “${typed.trim()}”` : !shown.length ? 'Nothing on this week yet' : onMap.length === shown.length ? `${onMap.length} on the map this week` : `${onMap.length} of ${shown.length} this week are on the map`;
@@ -394,7 +406,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
       {wants && !near && !typed.trim() && <WantAsks data={wants} />}
       {near ? <>{postSheet && <div className="cs-railwrap cs-near-post"><div className="cs-rail">{postSheet}</div></div>}
         <Near swap={swap} land={land} tickets={onMap} me={viewer && { first: viewer.first, photo: viewer.photo, plan: viewer.plan }} asked={meant(typed).length ? typed.trim() : ''} onYou={setYou} placing={placing && { ...placing, onDone: () => setView('best') }} picked={opened?.id ?? null} onPick={id => { setCopied(false); setPosting(false); setOpen(id ? { id, pane: 'more', fresh: true } : null); }}>
-          {opened && <div className="cs-rail" ref={rail}>{card(opened, 0)}{sheet}</div>}</Near></>
+          {opened && <div className="cs-rail" ref={rail}>{card(opened, 0)}{inviting ? null : sheet}</div>}</Near></>
       : <div className={`cs-evs ${entering ? 'in' : ''}`} key={entering ? `${typed}|${view}` : 'row'}>
         {none ? postSheet ? <div className="cs-railwrap"><div className="cs-rail">{nothing}{postSheet}</div></div> : nothing
           : <div className="cs-railwrap"><div className="cs-rail" ref={rail} onScroll={measure}>
@@ -408,6 +420,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
       {wants && !near && <Wants data={wants} typed={typed} signIn={viewer ? undefined : signInHref} />}
       {shelf}
     </section></main>
+    {side}
   </div>;
 }
 

@@ -233,3 +233,19 @@ it('a plan whose link is a Loopd page is one link to that page, the whole card, 
   expect(within(luma).getByRole('button', { name: 'Details' })).toBeInTheDocument();
   expect(luma.querySelector('img.cs-cover')).toBeNull();
 });
+
+it('Invite opens a panel over the page, not beside the ticket, with the deal picture; Escape and the dimmed page close it', async () => {
+  const ana = await person('Ana Lopez');
+  expect(await withPortalTestSession(ana, () => postLineAction('cornell', '', { link: 'https://www.getloopdin.social/deal/granny-annies', title: 'Innovation Wrap Up', starts: tomorrow() }))).toEqual({ ok: true });
+  const { container } = render(<CampusScreen signInHref="/sign-in" screen={await campusScreen(t.db, cornell, { personId: ana.personId, admin: false })} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
+  const panel = screen.getByRole('dialog', { name: 'Invite to Innovation Wrap Up' });
+  expect(within(panel).getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+  expect(panel.querySelector('img.cs-side-cover')).toHaveAttribute('src', '/deal/granny-annies.webp');
+  expect(container.querySelector('.cs-rail .cs-sheet')).toBeNull();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
+  fireEvent.click(container.querySelector('.cs-shade')!);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});

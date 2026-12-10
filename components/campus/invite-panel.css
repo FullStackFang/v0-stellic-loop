@@ -1,0 +1,20 @@
+/* Invite opens over the page (public/demo/mockups-invite-panel.html, A): a panel from the right on a laptop, as Luma's
+   event panel is, and a sheet from the bottom on a phone. The page behind is dimmed; a press on it closes the panel. */
+.cs-shade { position: fixed; inset: 0; z-index: 60; background: rgb(20 14 10 / .32); animation: cs-shade-in .3s ease both; }
+.cs-side { position: fixed; inset: 12px 12px 12px auto; z-index: 61; width: min(440px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 14px; overflow-y: auto; scrollbar-width: none;
+  padding: 18px 20px 22px; border-radius: 22px; background: var(--cs-paper); box-shadow: 0 20px 60px -12px rgb(0 0 0 / .4); animation: cs-side-in .5s var(--cs-expo) both; }
+.cs-side::-webkit-scrollbar { display: none; }
+.cs-side-top { display: flex; align-items: flex-start; gap: 12px; }
+.cs-side-top > div { flex: 1; min-width: 0; }
+.cs-side-top small { font-size: 12.5px; font-weight: 640; color: var(--cs-mute); }
+.cs-side-top h2 { font-size: 22px; font-weight: 720; letter-spacing: -0.025em; line-height: 1.15; }
+.cs-side-cover { width: 100%; aspect-ratio: 5 / 2; object-fit: cover; border-radius: 16px 16px 16px 4px; }
+.cs-side-when { font-size: 14px; color: var(--cs-mute); }
+.cs-side-when b { color: var(--cs-ink); font-weight: 680; }
+@keyframes cs-side-in { from { translate: 105% 0; } }
+@keyframes cs-shade-in { from { opacity: 0; } }
+@media (max-width: 700px) {
+  .cs-side { inset: auto 0 0; width: auto; max-height: 86vh; border-radius: 24px 24px 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+  @keyframes cs-side-in { from { translate: 0 105%; } }
+}
+@media (prefers-reduced-motion: reduce) { .cs-side, .cs-shade { animation: none; } }
