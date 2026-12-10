@@ -1,3 +1,16 @@
+## Read this first (2026-12-10)
+
+D0b (the mechanic) and D0c (the email) are the founder's decisions and win over every other section. The sections written before them are kept for the engine's shape; for phase 1 read them with these changes:
+
+- **No wording choice and no wording test.** D6 is not built. `campus_pact` has no naming choice; `campus_pact_invite` holds, in place of the wording columns, which senders the email named and how many it counted. No `pact-wording.ts`, no `drawOne`, no `PACT_WORDING_ARMS`, no research line. The switches are `PACT_MAIL_SENDING` and `PACT_MAIL_WAIT_MINUTES`.
+- **Who is named comes from close ties**, not from a choice. D7's rule stands with "the wording is `named`" read as "sender and reader are marked close".
+- **Nobody types a friend's name or address on a deal.** D0's "Names are typed", D4's ten-a-day limit and D9's deleting of typed addresses are phase 2.
+- **One invitation email per reader per event**, after the wait, covering every pick due (D0c). So the mail queue's invitation row is per reader and event, each pick carries its own `send_after`, and the link's token carries the reader's party and the event. One answer on the page answers every pending pick of that reader.
+- **"Any one of them"** (D0b): D5's step 2 removes a person only when none of the people they added is in the set. No `min` in phase 1.
+- **The answer page (D11)** shows the nudge line, I'm in and Not this time; after a yes it links to the deal page, where Maybe is how the reader picks people of their own.
+- **The export (D12)** is counts, split by whether the email named a sender.
+- **On screen the feature says Maybe and "I'd go with…"**, never "I'm in if…".
+
 ## Context
 
 What exists and is reused:
@@ -49,13 +62,12 @@ Round 1 of the mockup put a form in the deal card (Chairs, Ticket, One sentence)
 - **Maybe opens a sheet**, one person at a time: Skip, or "[Name] too". Swiping does the same as the two buttons.
 - **A tab for each person added**, along the top of the sheet. Pressing a tab shows that person again, to take them off.
 - **The dots** at the end of the tabs: search by name; "Someone not here yet" (a link to send them); "Say it your way" (one typed line).
-- **Done** from the first person. Then one field, the sender's Cornell email, one pill for how the invitations read, and Send.
+- **Done** from the first person. Then one field, the sender's Cornell email, and Send. (The mockup's "Sent as" pill is gone: D0c decides who is named.)
 - **No "how many it takes".** He removed it: the people tapped are the people they want to go with.
 
 What this changes in the decisions below (they are otherwise unchanged):
 - **The rule is "any one of them"** (*my reading of his words; he has not said "any" or "all"*): a person is confirmed when at least one person they added is in. D5's step 2 becomes "remove anyone who added people none of whom is in the set". Two maybes that name each other confirm each other, which is "pick your people, and it only shows when they pick back". The brief's chain test still passes.
 - **The invitation line is true as written** for every person added, so D6's "true ending" is needed only for a Go with number in phase 2.
-- **The reading choice is one pill per send**, not one per person (D6's draw is still per invitation).
 - **Nobody types a friend's address on a deal page.** The deck is the people who already said I'm in or Maybe on this deal, and Loopd holds their addresses because they gave them. Anyone else gets a link the sender shares. So D9's deletion of typed addresses, and the ten-a-day limit, apply to phase 2 only. A shared link carries no wording from Loopd in the sender's own message; the wording test counts only invitations Loopd sent.
 - **"Say it your way"** is stored as the person's words and shown to them and the organizer. Loopd acts only on people and on the deal's own numbers; it does not pretend to check anything else.
 - **The limit stays three** people waiting or accepted per sender per event, from the brief.
@@ -190,7 +202,7 @@ A public page, phone first: for a deal in the deal page's own look (`app/deal/de
 An admin page per event lists everyone who committed (for a deal, every pledge and every party; for a listing, accounts and guests) with a tick. Check-ins already recorded for accounts are shown as `check_in`. `GET` of the CSV gives one row per wording: sent, opened, yes, confirmed, attended, counting only invitations whose wording was `random`; a second block gives the same for `fixed`.
 
 ### D13. Readiness and switches
-`pactReady(q)` checks the table exists, like `extReady`. Before the migration the card's answer has no `pact` and the extension shows today's buttons, Go with included. Switches: `PACT_MAIL_SENDING`, `PACT_WORDING_ARMS`.
+`pactReady(q)` checks the table exists, like `extReady`. Before the migration the card's answer has no `pact` and the extension shows today's buttons, Go with included. Switches: `PACT_MAIL_SENDING`, `PACT_MAIL_WAIT_MINUTES`.
 
 ## Risks / Trade-offs
 

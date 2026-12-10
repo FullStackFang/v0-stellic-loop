@@ -1,6 +1,6 @@
 ## Why
 
-People often go to an event only if a certain friend goes. Today a person can say "I'm in" or "Go with N" (a number), but not "I'm in if Sam is". The pilot adds that, and uses it to learn which invitation wording gets a yes and a show-up.
+People often go to an event only if a certain friend goes. Today a person can say "I'm in" or "Go with N" (a number), but not "I'd go with Sam". The pilot adds that, and records who was asked, who said yes and who showed up.
 
 ## The pilot event
 
@@ -28,28 +28,28 @@ The mechanic and the email below are what the founder approved on 2026-12-10 (de
 ### Phase 2 · the extension card (unchanged from the first plan; to be reworded to Maybe when it is built)
 
 - **BREAKING**: "Go with N" leaves the card. It stays in the side panel and on the campus page.
-- On a members-only CampusGroups event, "I'm in if…" is off, with one line saying why.
+- On a members-only CampusGroups event, Maybe is off, with one line saying why.
 - The extension's spec, README and store listing gain the line about typed friend emails.
 
 Not in this build: card payments, SMS or WhatsApp, turnout prediction, swipe screens, the full guest list for outsiders, a mobile app.
 
 **Known limit of the pilot:** once Go with N leaves the card it will be used less. A comparison of "a number" against "named people" from this pilot's data is not valid. (Granny Annie's has no Go with N at all.)
 
-**Before real users:** the wording test sends different messages to different people and records what they do. The random draw and sending are two switches, both off by default. The random draw stays off until the design has been checked with Cornell's IRB. Granny Annie's is two days after this plan was written: unless that check is already done, Saturday runs with the draw off, and gives no wording data.
+**Before real users:** sending is a switch, off by default; with it off invitations queue and none leaves. The wording test is not part of this build; if it returns, it waits for a check with Cornell's IRB.
 
 ## Capabilities
 
 ### New Capabilities
-- `im-in-if`: naming people as a condition for going, the invitation and its answer page, matching, the wording test, typed friend emails, attendance ticks and the export; on the deal page and in the extension card.
+- `im-in-if`: naming people as a condition for going, the invitation and its answer page, matching, attendance ticks and the export; on the deal page and in the extension card.
 
 ### Modified Capabilities
 - `go-with-people`: (phase 2) Go with is no longer offered in the card; a person holding both a number and named people is confirmed only when both hold.
-- `extension-panel`: (phase 2) the list of what the extension sends gains the people named in "I'm in if…" and the Can't press on any event.
+- `extension-panel`: (phase 2) the list of what the extension sends gains the people picked under Maybe and the Can't press on any event.
 
 ## Impact
 
 - **Deal page (phase 1):** `app/deal/[slug]/page.tsx`, `form.tsx`, `actions.ts`, `app/deal/deal.css`, `lib/deal/pledge.ts`. These files have uncommitted work from another session today; the build waits for it or goes after it.
-- **Server:** new `lib/campus/pact.ts`, `pact-mail.ts`, `pact-wording.ts`; `lib/campus/intent-mail.ts` (signing helper exported), `lib/campus/intents.ts` (`pickArm` shares its draw; in phase 2 `resettle` skips people whose named people are not in), `app/api/cron/intent-mail/route.ts` (also drains the new queue).
+- **Server:** new `lib/campus/pact.ts`, `pact-mail.ts`; `lib/campus/intent-mail.ts` (signing helper exported), `lib/campus/intents.ts` (phase 2 only: `resettle` skips people whose picked people are not in), `app/api/cron/intent-mail/route.ts` (also drains the new queue).
 - **Routes and pages:** `/if/[token]` (answer page, no sign-in), `/api/if-link/[token]` (confirm my address, go anyway, stop emails), an admin page for ticks and the CSV. Phase 2: `/api/ext/if`.
 - **Extension (phase 2):** `card.js`, `content.js`, `worker.js`, `README.md`, `STORE.md`.
 - **Database:** one migration, `campus_pact_*` tables, run by hand by the founder. Code runs before it with the feature off.
