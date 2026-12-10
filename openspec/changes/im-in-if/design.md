@@ -85,6 +85,18 @@ The email is built and previewed from the real template: `lib/campus/pact-mail.t
 - **No wording test.** With real names and one sentence there are no arms to draw, so `PACT_WORDING_ARMS`, `pickWording` and the research line in the email are out of phase 1. The research line returns with the test.
 - **The mechanic underneath is unchanged** (*my reading*): the sender still said "I'd go with…", and the reader's yes still confirms both. Only the email's sentence is softer.
 
+### D0d. I'm in → Bring someone (founder, 2026-12-10)
+"If someone clicks I'm in, they miss the opportunity to invite others… if it's a maybe, it's a different signal of I'd go if." He loved `public/demo/mockups-im-in-invite.html`.
+
+- **One sheet, two signals.** I'm in and Maybe open the same people sheet. After I'm in the pick is an invitation ("I'm going, come"): the sender counts at once and the reader's yes counts only the reader. After Maybe it is a condition ("I'd go if you go"), as D0b.
+- **The sheet opens by itself after I'm in**, after the one field: tab "You're in · 13th", headline "Who should come with you?", Done always there.
+- **The link first**, shown as the text it sends ("I'm in for Innovation Wrap Up… 13 so far, and at 20 it's 2 drinks for $12. Coming?") with Messages, WhatsApp, Copy link. The link carries the sender, so the page it opens can say "Maya is in and wants you there": she sent it herself. Loopd's own emails keep D0c's close-tie rule.
+- **Then the people who said Maybe**, under "tell them you're in". Picking them queues the same nudge invitation, with the same wait, limits and proof of address. Someone in is never offered (there is nothing to ask).
+- **Back on the page:** "You're in · 13th. Asked Priya and Dev, and sent your link", with Bring someone and Can't.
+- **In the Maybe sheet**, someone already in carries "In already · pick her and you're in now".
+- In the engine a pick from a going sender is the same `campus_pact` row; matching already never removes a going person, so nothing in D5 changes. The sender's commitment is `in`, not `maybe`.
+- Open Question 2 is answered: the "Send your invitations" email stays.
+
 ### D1. Name in code: `pact`
 "Picks" is taken by the weekly three events (`lib/campus/picks.ts`, the panel's "picks"). Tables are `campus_pact_*`, the library is `lib/campus/pact.ts`. On screen the feature never says "picks": the button is "I'm in if…", the list is headed "Who makes it a yes?".
 
@@ -231,7 +243,7 @@ Rollback: both switches off; the migration's header carries the drop statements.
 ## Open Questions
 
 1. **After a yes, may the recipient learn an anonymous sender's name in "It's on"?** The plan says yes, at confirmation only (D7). If the answer is never, "It's on" reads "you and a friend" for that sender, and the test extends to the confirmation email and page.
-2. Is the sender's "Send your invitations" email (D0) acceptable for Saturday, or should invitations leave on the typed address alone?
+2. ~~Is the sender's "Send your invitations" email (D0) acceptable for Saturday?~~ Yes (founder, 2026-12-10).
 2b. **Names for the deck.** The page holds only emails today. The deck needs a first name from everyone who says I'm in or Maybe (one more field at the last step), and it shows those names, inside the sheet, to anyone who presses Maybe. Today the page shows only a count and animals. Is that acceptable?
 2c. **"Any one of them"** is my reading of "the people they want to go with" (D0b). If he means all of them, D5 goes back to the brief's rule and the invitation line needs its true ending.
 3. The three-hour deadline, the 30-day keep for guests who answered, and the five-member floor are my numbers.

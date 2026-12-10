@@ -45,6 +45,8 @@ Read design.md's "Read this first" before starting: D0b and D0c are the founder'
 ## 7. Pages (after 1.3, and after the other session's deal work has landed)
 
 - [ ] 7.1 `app/deal/[slug]`: the three pills, the Maybe sheet (swipe, tabs, the dots, Done, one field), Can't, the Maybe line and the confirmed state; `deal-page.test.tsx` extended.
+- [x] 7.0 Mockup `public/demo/mockups-im-in-invite.html`: I'm in → Bring someone (design D0d). Founder loved it 2026-12-10.
+- [ ] 7.1b Bring someone (design D0d): `nameThem` takes the sender's answer (`in` writes an `in` commitment and pledges, no condition); the deck after I'm in is the Maybes only; the share link carries the sender (`?from=` signed) and the deal card says "[Name] is in and wants you there"; "In already" on the Maybe deck. Tests: an in sender's picks never hold them back, a yes counts only the reader, the link names its sender and nothing else does.
 - [ ] 7.2 `inviteView(token)`: the one read for the reader's side; it selects a sender's name only for a close tie (design D7 as changed).
 - [ ] 7.3 `app/if/[token]`: the page and its actions (I'm in, Not this time), the privacy link, the link to the deal after a yes.
 - [ ] 7.4 Test `app/if/if-page.test.tsx`: answers with no session; a GET records only "opened".

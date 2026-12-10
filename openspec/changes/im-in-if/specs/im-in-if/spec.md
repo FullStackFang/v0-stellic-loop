@@ -26,6 +26,25 @@ On a deal page the three answers SHALL be three pills in one row: I'm in, Maybe,
 - **WHEN** the sheet is open or closed
 - **THEN** the deal card is the same height as before the press
 
+### Requirement: I'm in opens Bring someone
+After a person says I'm in on a deal page, the same sheet SHALL open by itself, headed "Who should come with you?", with Done always offered. It SHALL offer first the person's own link, shown as the message it sends, then the people who said Maybe on the deal. A pick made here SHALL be an invitation and not a condition: the person is counted at once, and the reader's yes SHALL count only the reader. The look is `/demo/mockups-im-in-invite.html`.
+
+#### Scenario: Bring someone after I'm in
+- **WHEN** Maya says I'm in on a deal with 12 in, picks Priya and Dev, and presses Done
+- **THEN** the page says 13 in, and the deal card reads "You're in · 13th. Asked Priya and Dev", with Bring someone and Can't
+
+#### Scenario: A yes to someone who is in
+- **WHEN** Priya says yes to Maya's invitation
+- **THEN** the page says 14 in, and nothing about Maya changes
+
+#### Scenario: The person's own link
+- **WHEN** a friend opens the link Maya shared
+- **THEN** the deal card says "Maya is in and wants you there" above I'm in, Maybe and Can't
+
+#### Scenario: Someone already in, in the Maybe sheet
+- **WHEN** a person pressing Maybe reaches Lina, who is in
+- **THEN** Lina's card says she is in already and that picking her puts the person in now
+
 ### Requirement: Back on the page after sending
 After sending, the deal card SHALL say who the person would go with and that nobody sees this unless they say yes, with Go anyway and Can't.
 
