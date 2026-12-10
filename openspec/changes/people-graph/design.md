@@ -214,6 +214,11 @@ A view over every check-in Loopd has: `campus_outing_member.checked_in_at`, `cam
 - Nothing on the tab links away. A picker and a Next person pill (the one with fewest marks) change whose people are shown.
 - The first version, a card per pair with Name / Chat / Comes for answers, was dropped the same day: the founder found it too much.
 - Later, not built: reading other sources into the same guesses (a WhatsApp group export, team lists, professional connections), each kept as its own source so the organizer can see where a tie came from.
+### D20. Who's close, the phone game
+
+- Picked from public/demo/mockups-close-game.html ("love both versions, randomize it and mix it up"). Short rounds of random classmates; each round is one of four ways to ask, chosen at random: pick the closest of four, swipe the pair (right Close, up Hang out, left Not close), this or that, sort the crowd. Progress, "+n ties" and "Map n%" make it a game; pairs already answered are not asked again.
+- Two versions of one game (`gameDeck`, lib/people/close-game.ts). The organizer at /c/admin/close guesses about any two classmates, with directory photos; each answer is their guess both ways, as on the Who's close tab. A classmate at /c/close answers about themselves only, with animal faces (photos stay the admin's, D16); each answer is `said`, from them to the other (`sayTie`), which outranks the organizer's guess. What a classmate says is never shown to the rest of the class.
+- Close saves 3 and Hang out 2. Not close and Don't know save nothing yet: a "known not close" would need a level the tie model does not have.
 ## Risks / Trade-offs
 
 - [Classmates' details are personal data] → class list SQL stays out of git; tables have RLS on and all grants revoked; only admin pages and server jobs read them; privacy page gains a line; `/remove-me` deletes a contact by email.

@@ -9,6 +9,7 @@ import { callName, contactFor, contacts, forgetLinkTries, linkContact, pasteLink
 import { pairsOf, setTie, tieTable, tiesOf } from '@/lib/people/ties';
 import { groupsOf, place, roster, unplace } from '@/lib/people/roster';
 import { placeMap, tieMap } from '@/lib/people/tie-map';
+import { gameDeck, guessTie, pairOf, sayTie } from '@/lib/people/close-game';
 import { derive, deriveProfile, profile, saveStated, type PlanFact } from '@/lib/people/group-profile';
 import { answerCondition, assign, checkIn, correctedKinds, freezeForecasts, recordCondition, researchRows, toCsv } from '@/lib/people/research';
 import { groupContext, openConditions, personContext } from '@/lib/people/context';
@@ -169,6 +170,33 @@ describe('ties', () => {
     expect(rows.map(row => [row.from, row.to, row.level, row.means])).toEqual([[a, b, 3, 'would come because they are coming'], [b, a, 2, 'would chat at an event']]);
     expect((await tiesOf(t.db, a)).map(row => row.level)).toEqual([3, 2, 1, 1]);
   });
+});
+
+describe('who’s close game', () => {
+  it('gives the organizer the whole class with what is already guessed, and saves a guess both ways', async () => {
+    const [a, b, c] = [await classmate('a@cornell.edu', 'Ann A'), await classmate('b@cornell.edu', 'Bob B'), await classmate('c@cornell.edu', 'Cy C')];
+    await guessTie(t.db, a, b, 3, null);
+    const deck = await gameDeck(t.db, 'emba-nyc-2027', null);
+    expect([deck.mode, deck.me, deck.people.length, deck.possible, deck.known]).toEqual(['organizer', null, 3, 3, [pairOf(a, b)]]);
+    expect((await level(b, a))?.level).toBe(3);
+    await guessTie(t.db, a, c, 2, null);
+    expect((await gameDeck(t.db, 'emba-nyc-2027', null)).known).toHaveLength(2);
+  });
+
+  it('lets a classmate say their own ties, one way, over the organizer guess, and take them back', async () => {
+    const [a, b, c] = [await classmate('a@cornell.edu', 'Ann A'), await classmate('b@cornell.edu', 'Bob B'), await classmate('c@cornell.edu', 'Cy C')];
+    await guessTie(t.db, a, b, 3, null);
+    await sayTie(t.db, a, b, 2);
+    expect(await level(a, b)).toMatchObject({ level: 2, source: 'said' });
+    expect(await level(b, a)).toMatchObject({ level: 3, source: 'guess' });
+    const deck = await gameDeck(t.db, 'emba-nyc-2027', a);
+    expect([deck.mode, deck.me?.id, deck.people.map(p => p.id).sort(), deck.possible, deck.known]).toEqual(['member', a, [b, c].sort(), 2, [pairOf(a, b)]]);
+    expect(deck.people.every(p => p.face.startsWith('/animals/'))).toBe(true);
+    await sayTie(t.db, a, b, 0);
+    expect(await level(a, b)).toMatchObject({ level: 3, source: 'guess' });
+    await expect(sayTie(t.db, a, a, 2)).rejects.toThrow();
+  });
+  const level = async (from: string, to: string) => (await tieTable(t.db, [from, to], { minLevel: 0 })).find(row => row.from === from && row.to === to);
 });
 
 describe('tie map', () => {
