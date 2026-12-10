@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { SignInHere, type Door } from './sign-in-here';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { cantGoWithAction, changeCampusAction, checkInAction, faceAction, cancelPlanAction, goWithAction, imInAction, inviteAction, pickTimeAction, setTimeAction, joinAction, leaveAction, ownFaceAction, useCouponAction as markCouponUsed, useRewardAction as markRewardUsed, type ActResult } from '@/app/c/actions';
+import { cantGoWithAction, changeCampusAction, starAction, checkInAction, faceAction, cancelPlanAction, goWithAction, imInAction, inviteAction, pickTimeAction, setTimeAction, joinAction, leaveAction, ownFaceAction, useCouponAction as markCouponUsed, useRewardAction as markRewardUsed, type ActResult } from '@/app/c/actions';
 import type { BarGroup } from '@/lib/campus/bar-groups';
 import { GroupLinks, TopBar } from './top-bar';
 import { animal, CUSTOM, NAMES, PHOTO } from '@/lib/campus/animals';
@@ -67,6 +67,9 @@ function glide(change: () => void) {
   if (still || typeof document.startViewTransition !== 'function') change(); else document.startViewTransition(() => flushSync(change));
 }
 const Pin = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.800 8 14 8 14z" /><circle cx={8} cy={6.5} r={1.5} /></svg>;
+/** The admin's star on the one starred plan (lib/campus/star.ts). No words: it is the campus's pick, never a paid place. */
+const STAR_LOOK: React.CSSProperties = { display: 'inline-block', width: '1.1em', height: '1.1em', marginLeft: 7, padding: 3, verticalAlign: '-0.16em', borderRadius: '50%', background: 'var(--cs-third)', fill: 'var(--cs-ink)' };
+const Star = () => <svg className="cs-star" style={STAR_LOOK} viewBox="0 0 24 24" role="img" aria-label="Starred"><path d="M12 2.8l2.75 5.9 6.45.75-4.8 4.4 1.3 6.35L12 17l-5.7 3.2 1.3-6.35-4.8-4.4 6.45-.75z" /></svg>;
 const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" /></svg>;
 
 export function FaceDot({ face, className = '' }: { face: Face; className?: string }) {
@@ -120,7 +123,12 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
   const srcs = useRef<HTMLDivElement>(null);
   // "People" is the plans people posted, alone, in the list and on the map (openspec campus-plan-place-and-time, design D7).
   const only = view === 'people';
-  const picked = useMemo(() => pick(tickets.filter(ticket => !only || ticket.member).map((ticket): Findable => ({ id: ticket.id, title: ticket.title, host: ticket.by, place: ticket.place, source: ticket.source, words: ticket.words, pull: ticket.pull })), typed, view === 'all' ? 'all' : 'best', campus.listSource), [tickets, typed, view, only, campus.listSource]);
+  const picked = useMemo(() => {
+    const found = pick(tickets.filter(ticket => !only || ticket.member).map((ticket): Findable => ({ id: ticket.id, title: ticket.title, host: ticket.by, place: ticket.place, source: ticket.source, words: ticket.words, pull: ticket.pull })), typed, view === 'all' ? 'all' : 'best', campus.listSource);
+    // The admin's starred plan goes first in Best for you and People (and Near you, which lists as Best for you does) whenever it is in the list.
+    const star = view === 'all' ? null : tickets.find(ticket => ticket.starred)?.id;
+    return star && (found.best.includes(star) || found.rest.includes(star)) ? { ...found, best: [star, ...found.best.filter(id => id !== star)], rest: found.rest.filter(id => id !== star) } : found;
+  }, [tickets, typed, view, only, campus.listSource]);
   // While posting where places are required: what the panel has picked and shows, and a dot pressed on the map.
   const [picking, setPicking] = useState<Picking>({ tag: null, shown: [] }), [mapPick, setMapPick] = useState<{ tag: string; n: number } | null>(null);
   // The line being typed, kept while the panel moves between the list and the map on a phone.
@@ -245,7 +253,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
       onClick={event => { if ((event.target as HTMLElement).closest('button, a, input')) return; if (wide) setSel(ticket.id); else show(ticket.id, 'more'); }}>
       <div className="cs-top"><Tile top={ticket.day} big={ticket.time} open={!!ticket.timeOpen} met={ticket.stub.kind === 'group' && ticket.stub.state === 'met'} />
         {/* A deal leads with the deal (public/demo/mockups-campus-deals-real.html): its line, then who it is for and until when, then the place alone. */}
-        <div className="cs-body"><h3>{ticket.title}</h3>{ticket.deal && <div className="cs-deal"><strong>{ticket.deal.line}</strong><span><b>Deal · {ticket.deal.need}+ of you</b>{ticket.deal.until}</span></div>}
+        <div className="cs-body"><h3>{ticket.title}{ticket.starred && <Star />}</h3>{ticket.deal && <div className="cs-deal"><strong>{ticket.deal.line}</strong><span><b>Deal · {ticket.deal.need}+ of you</b>{ticket.deal.until}</span></div>}
           <p>{ticket.source && <span className="cs-pill src">{ticket.source}</span>}{ticket.tags.map(tag => <b key={tag} className="cs-at">@{tag}</b>)}{(ticket.deal ? [ticket.place] : [ticket.by, ticket.place]).filter(Boolean).join(' · ')}</p></div>
         {spot && <span className="cs-walk"><Pin />{!drawn(ticket.map) ? 'Off the map' : you ? `${walkMinutes(you, spot)} min walk` : 'On the map'}</span>}
         <button className="cs-more" aria-expanded={details} aria-label={details ? 'Close' : 'Details'} onClick={() => { if (wide) setSel(ticket.id); show(ticket.id, 'more'); }}><span>{details ? 'Close' : 'Details'}</span><Chevron /></button></div>
@@ -264,6 +272,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
         {ticket.by && <li><b>{ticket.by}</b>{ticket.source ? `Listed on ${ticket.source}` : ticket.going ? `${ticket.going} going` : 'Nobody is in yet'}</li>}
         {!map && ticket.place && <li><b>{ticket.place}</b>Where</li>}
         {ticket.page && <li><b><a className="cs-btn sm" href={ticket.page} target="_blank" rel="noopener noreferrer nofollow">Open on {ticket.source ?? 'its page'}</a></b>Register there</li>}
+        {viewer?.admin && <li><b><button className="cs-btn sm" disabled={busy} aria-pressed={ticket.starred} aria-busy={busy && pressed === `star ${ticket.id}`} onClick={() => run(`star ${ticket.id}`, () => starAction(ticket.id))}>{say(`star ${ticket.id}`, ticket.starred ? 'Unstar' : 'Star', false)}</button></b>Only you see this. One starred plan at a time, first in the week.</li>}
         {ticket.link && <li><b><a href={ticket.link} target="_blank" rel="noopener noreferrer nofollow">{ticket.link.slice('https://'.length).split('/')[0]}</a></b>Event page</li>}
         {people.map((face, at) => <li className="who" key={at}><FaceDot face={face} /><span><b>{face.first}</b>{face.why}</span></li>)}</ul></div>
       {map && <figure className="cs-map"><FrameWait key={box} title={`Map of ${map.name}`} loading="lazy" src={`https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${map.lat}%2C${map.lon}`} /><figcaption><b>{map.name}</b>{ticket.place !== map.name ? ticket.place : ''}</figcaption></figure>}

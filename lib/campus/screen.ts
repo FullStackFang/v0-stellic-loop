@@ -21,6 +21,7 @@ import type { Coupon, Face, Live, Screen, Seat, Spot, Stub, Ticket, Viewer } fro
 import { withoutOthersWantPlans } from './want-plans';
 import { extReady } from './ext-page';
 import { familyReady } from './family';
+import { starredAt } from './star';
 import { goStates } from './intents';
 
 // Everything the campus screen shows one viewer (design D16, D19). What a person may see of others is decided here and
@@ -44,7 +45,7 @@ function timeWords(tz: string, startsAt: string, now: Date): string[] {
 export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer | null, options: { now?: Date; photos?: Photos; link?: ShareLink } = {}): Promise<Screen> {
   const now = options.now ?? new Date(), tz = campus.tz, me = viewer?.personId ?? null, link = options.link;
   // Today's activity of each deal is made by the first read of the day (openspec campus-deals, design D2).
-  const deals = await ensureDealDays(db, campus, now);
+  const [deals, starred] = await Promise.all([ensureDealDays(db, campus, now), starredAt(db, campus.id)]);
   let listings: Listing[] = await weekListings(db, campus, now);
   // A share link can point at a plan beyond this week; it is shown with the week. A deal's day is shown only while it runs, so never this way.
   if (link && !listings.some(listing => listing.id === link.listingId)) {
@@ -230,7 +231,7 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
       } : null,
       // Only the line, the size and the end: what the deal really is stays on the admin page.
       deal: listing.dealId && found ? { line: found.text, need: found.reward.headCount!, until: listing.endsAt ? `until ${timeLabel(tz, listing.endsAt)}` : null } : null,
-      action, status, joinToken, go, page: pages.get(listing.id) ?? null,
+      starred: listing.id === starred, action, status, joinToken, go, page: pages.get(listing.id) ?? null,
       member, byFace: member && me && listing.postedBy ? face(listing.postedBy) : null, timeOpen, setBy,
     };
   });

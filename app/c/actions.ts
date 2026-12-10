@@ -13,6 +13,7 @@ import { customFace } from '@/lib/campus/animals';
 import { keepPicture, makeCustomFace, makeFromBase, retryCustomFace, useCustomFace } from '@/lib/campus/custom-face';
 import { planOf as inkPlan } from '@/lib/campus/ink';
 import { pickFace, placeAt } from '@/lib/campus/people';
+import { toggleStar } from '@/lib/campus/star';
 import { cancelPlan, changePlan, pickTime, postPlan, readPlanLink, setTime, type LinkFill, type PlanInput } from '@/lib/campus/plans';
 import { useBuildingReward as markBuildingUsed, useGroupReward as markGroupUsed } from '@/lib/campus/rewards';
 import { setSchools } from '@/lib/campus/linkedin';
@@ -101,6 +102,16 @@ export async function faceAction(face: number): Promise<ActResult> {
 /** A person picks one of the animals they had made, by its address. */
 export async function ownFaceAction(own: string): Promise<ActResult> {
   return act(async viewer => { await useCustomFace(db(), viewer.personId, String(own).split('/').pop() ?? '', viewer.admin); });
+}
+
+/** Star in a plan's details, the admin's only: that plan goes to the top of its campus's week, with a star, and any other loses it. */
+export async function starAction(listingId: string): Promise<ActResult> {
+  return act(async viewer => {
+    if (!viewer.admin) throw new CampusError('Only the admin can star a plan.');
+    const listing = await findListing(db(), String(listingId));
+    if (!listing) throw new CampusError('This event is no longer on the list.');
+    await toggleStar(db(), listing.campusId, listing.id);
+  });
 }
 
 /** "Change campus" in the account card: the person's own campus becomes another campus of their school. */

@@ -44,6 +44,8 @@ export type Ticket = {
    * is `map`. The week list shows it only to someone standing in that place's section; the note never reaches here.
    */
   deal: { line: string; need: number; until: string | null } | null;
+  /** The admin's one starred plan at this campus (lib/campus/star.ts): first in Best for you and People, with a star. */
+  starred?: boolean;
   /** The one next step. `join` is the share link's. `register` opens the panel, where "Register me" is. */
   action: 'in' | 'register' | 'join' | 'go' | 'checkin' | 'use' | null;
   status: string | null;
