@@ -40,7 +40,6 @@ export default async function DealPage({ params }: Props) {
     // eslint-disable-next-line @next/next/no-img-element -- an icon from public/animals
     ? <img key={k} className="dl-face" style={{ animationDelay: `${(from + k) * 45}ms` }} src={`/animals/${String((from + k) % 48 + 1).padStart(2, '0')}.webp`} alt="" />
     : <i key={k} className={`dl-chair${back ? ' back' : ''}`} />);
-  const half = (a: number, b: number) => Math.round((a + b) / 2);
   const open = second ? Math.max(0, Math.min(1, (count - first.at) / (second.at - first.at))) : 0;
 
   const join = !ready ? <p className="dl-fine">This opens soon.</p>
@@ -98,26 +97,23 @@ export default async function DealPage({ params }: Props) {
       </div>
     </section>
 
-    <section className="dl-who" aria-label={`${count} in`}>
-      <h2 className="dl-h">Who&apos;s in<span>{count}</span></h2>
-      <div className="dl-plan">
+    {/* Who's in, drawn as a printed floor plan in the campus map's Print look (app/c/campus.css .cs-near): ink lines
+        with the school colour printed a little off register, halftone for what is not open yet, a postage stamp. */}
+    <section className="dl-who dl-sheet" aria-label={`${count} in`}>
+      <header className="dl-band">
+        <p>Floor plan · {venue} · {street}</p>
+        <h2>Who&apos;s in · {count}</h2>
+      </header>
+      <div className="dl-floor">
         <div className="dl-room">
           <h3>Front table <span>{Math.min(count, first.at)} of {first.at}</span></h3>
-          <div className="dl-table">
-            <div className="dl-chairs">{chairs(0, half(0, first.at))}</div>
-            <div className="dl-wood">{venue}</div>
-            <div className="dl-chairs">{chairs(half(0, first.at), first.at)}</div>
-          </div>
+          <div className="dl-chairs">{chairs(0, first.at)}</div>
         </div>
         {second && <div className={`dl-room dl-back${count >= second.at ? ' open' : ''}`}>
           <h3>The back room <span>at {second.at}</span></h3>
-          <div className="dl-table dl-inside">
-            <div className="dl-chairs">{chairs(first.at, half(first.at, second.at), true)}</div>
-            <div className="dl-wood">Back room</div>
-            <div className="dl-chairs">{chairs(half(first.at, second.at), second.at, true)}</div>
-          </div>
+          <div className="dl-chairs dl-inside">{chairs(first.at, second.at, true)}</div>
           {count < second.at && <div className="dl-door" style={{ '--open': `${Math.round(open * 100)}%` } as CSSProperties}>
-            <span><b>{second.at - count} more</b>and the door opens</span>
+            <span className="dl-stamp"><span><b>{second.at - count} more</b><small>opens the door</small></span></span>
           </div>}
         </div>}
       </div>
