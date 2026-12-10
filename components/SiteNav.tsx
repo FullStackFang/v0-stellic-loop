@@ -37,8 +37,9 @@ const MOCKUPS = {
 /** Laptop-only menu beside the phone: the live app's screens, then the static demos and mockups (new tab). */
 export function SiteNav() {
   const path = usePathname();
-  // The team product (/groups, its /emba sign-in, and the legal pages) is a real app, not a demo: no demo menu there.
-  if (path === "/" || path.startsWith("/trip/") || path.startsWith("/groups") || path.startsWith("/emba") || path === "/privacy" || path === "/terms" || path.startsWith("/when") || path.startsWith("/c/") || path.startsWith("/conga") || path.startsWith("/o/") || path.startsWith("/sign-in") || path.startsWith("/organizers") || path.startsWith("/places/") || path.startsWith("/events/") || path.startsWith("/ext/") || path === "/run") return null;
+  // Only the old demo space (the Quorum board at /b and its plans at /p) has this menu. Every other page is the real app,
+  // and a page added later stays clean without being listed here.
+  if (!(path.startsWith("/b/") || path.startsWith("/p/"))) return null;
   return (
     <nav className="sitenav" aria-label="Site">
       <p className="lab">App</p>

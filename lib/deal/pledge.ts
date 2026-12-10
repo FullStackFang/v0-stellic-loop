@@ -4,15 +4,24 @@ import type { Q } from '@/lib/db';
 // the organizer reads the list (table deal_pledge) and writes to people by hand. public/demo/mockups-granny-annies.html.
 
 export type Step = { at: number; label: string; offer: string; was?: string };
-export type Deal = { slug: string; title: string; when: string; where: string; organizer: string; steps: Step[] };
+export type Deal = { slug: string; title: string; startsAt: string; tz: string; where: string; at: [number, number]; organizer: string; host: string; about: string; steps: Step[];
+  /** The venue's picture; a stand-in until the venue sends its own. */
+  photo: string; area: string };
 
 export const DEALS: Record<string, Deal> = {
   'granny-annies': {
     slug: 'granny-annies',
     title: 'Innovation Wrap Up',
-    when: 'Saturday, Dec 12 · 5:45pm',
-    where: "Granny Annie's, 425 Main St · 4 min walk from campus",
+    startsAt: '2026-12-12T22:45:00Z', // Saturday 5:45pm in New York
+    tz: 'America/New_York',
+    where: "Granny Annie's, 425 Main St",
+    at: [40.7586086, -73.9528404],
+    area: 'Roosevelt Island',
+    // A stand-in (Unsplash, free to use) until Granny Annie's sends a photo of its own room.
+    photo: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=1200&q=75&auto=format&fit=crop',
     organizer: 'Stephen',
+    host: 'Stephen Fang',
+    about: "End the semester with Cornell Tech at Granny Annie's. Say you're in with your Cornell email. At 20 of us, everyone gets two drinks for $12; at 40, the bar opens the back room and puts out fries.",
     steps: [
       { at: 20, label: '20+ of you', offer: '2 drinks for $12', was: '$20 at the bar' },
       { at: 40, label: '40+ of you', offer: '+ the back room & fries on the house' },

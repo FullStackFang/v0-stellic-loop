@@ -1,50 +1,109 @@
-/* A group deal opened from a QR code (/deal/[slug]); the look of public/demo/mockups-granny-annies.html. */
-.dl { --ink: #2a1712; --paper: #fcfbf7; --coral: #ffab91; --stub: #ffdccf; --red: #b3161b; --mute: #6d5c56; --line: #d9b9ad; --green: #bfe8c9; --sun: #ffe4a1;
-  max-width: 460px; margin: 0 auto; min-height: 100vh; padding-bottom: 32px; background: #eef2f6; color: var(--ink); font-family: var(--font-archivo), system-ui, sans-serif; }
-.dl-bar { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 18px; font-size: 14px; font-weight: 850; }
-.dl-bar i { width: 18px; height: 18px; border-radius: 50%; border: 3.5px solid var(--ink); }
-.dl-sp { flex: 1; }
-.dl-tag { display: inline-flex; align-items: center; justify-self: start; height: 24px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 800; background: var(--stub); white-space: nowrap; }
-.dl-tag.ink { background: var(--ink); color: var(--coral); } .dl-tag.green { background: var(--green); }
-.dl-ev, .dl-ticket { margin: 0 12px 14px; border-radius: 24px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink), 0 5px 0 var(--ink); overflow: hidden; }
-.dl-hero { height: 150px; position: relative; background:
-  radial-gradient(circle at 16% 30%, #ffe4a1 0 8px, transparent 9px), radial-gradient(circle at 30% 58%, #fff3d6 0 5px, transparent 6px),
-  radial-gradient(circle at 46% 26%, #f2a93b 0 10px, transparent 11px), radial-gradient(circle at 60% 66%, #ffe4a1 0 7px, transparent 8px),
-  radial-gradient(circle at 22% 84%, #f2a93b 0 6px, transparent 7px), linear-gradient(165deg, #8a4a1c, #2a1712 78%); }
-.dl-hero.lit { background:
-  radial-gradient(circle at 16% 30%, #ffe4a1 0 8px, transparent 9px), radial-gradient(circle at 30% 58%, #fff3d6 0 5px, transparent 6px),
-  radial-gradient(circle at 46% 26%, #ffab91 0 10px, transparent 11px), radial-gradient(circle at 60% 66%, #ffe4a1 0 7px, transparent 8px),
-  radial-gradient(circle at 22% 84%, #f2a93b 0 6px, transparent 7px), linear-gradient(165deg, #b3161b, #2a1712 82%); }
-.dl-deal { position: absolute; right: 12px; top: 12px; }
-.dl-count { position: absolute; right: 16px; bottom: 10px; color: var(--paper); text-align: right; line-height: 1; }
-.dl-count b { display: block; font-size: 52px; font-weight: 880; letter-spacing: -0.05em; } .dl-count small { font-size: 13px; font-weight: 800; }
-.dl-body { display: grid; gap: 14px; padding: 16px; }
-.dl-body h1 { font-size: 26px; font-weight: 830; font-stretch: 108%; letter-spacing: -0.03em; line-height: 1.04; }
-.dl-meta { font-size: 13px; font-weight: 650; color: var(--mute); line-height: 1.4; }
-.dl-track { position: relative; height: 14px; margin: 4px 0; border-radius: 99px; background: #efe4dc; box-shadow: inset 0 0 0 1.5px var(--ink); }
-.dl-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--red); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.dl-stop { position: absolute; top: -5px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 2px var(--ink); display: grid; place-items: center; font-size: 9.5px; font-weight: 900; }
-.dl-stop.hit { background: var(--sun); }
-.dl-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.dl-step { display: grid; gap: 3px; align-content: start; padding: 10px 11px; border-radius: 14px; background: #f4efea; box-shadow: inset 0 0 0 1.5px var(--line); }
-.dl-step.hit { background: var(--stub); box-shadow: inset 0 0 0 2px var(--ink); } .dl-step.two.hit { background: var(--sun); }
-.dl-step small { font-size: 11px; font-weight: 850; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); }
-.dl-step.hit small { color: var(--ink); }
-.dl-step b { font-size: 16px; font-weight: 850; letter-spacing: -0.02em; line-height: 1.12; }
-.dl-step s { font-size: 12px; font-weight: 700; color: var(--mute); }
-.dl-step .dl-tag { margin-top: 4px; }
-.dl-form { display: grid; gap: 8px; }
-.dl-email { display: grid; gap: 5px; font-size: 12px; font-weight: 800; color: var(--mute); }
-.dl-email input { height: 48px; padding: 0 18px; border: 0; border-radius: 99px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); font: inherit; font-size: 16px; font-weight: 650; color: var(--ink); }
-.dl-email input:focus { outline: 3px solid var(--coral); outline-offset: 1px; }
-.dl-go { height: 50px; border: 0; border-radius: 99px; font: inherit; font-size: 16px; font-weight: 820; color: var(--paper); background: var(--red); box-shadow: inset 0 0 0 1.5px var(--ink), 2px 2px 0 var(--ink); cursor: pointer; }
-.dl-go:disabled { opacity: .6; cursor: default; }
-.dl-note, .dl-said { font-size: 12.5px; font-weight: 650; color: var(--mute); text-align: center; }
-.dl-said { color: var(--red); font-weight: 750; }
-.dl-face { display: grid; gap: 4px; padding: 16px 16px 14px; border-bottom: 3px solid var(--red); }
-.dl-face small { font-size: 11.5px; font-weight: 850; text-transform: uppercase; letter-spacing: .05em; color: var(--mute); }
-.dl-face b { font-size: 19px; font-weight: 850; letter-spacing: -0.02em; }
-.dl-face p { font-size: 13.5px; font-weight: 650; line-height: 1.4; }
-.dl-not { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; background: var(--coral); font-size: 13px; font-weight: 750; }
-.dl-not span { overflow: hidden; text-overflow: ellipsis; }
-.dl-pill { flex: none; height: 30px; padding: 0 13px; border: 0; border-radius: 99px; font: inherit; font-size: 12.5px; font-weight: 800; color: var(--ink); background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); cursor: pointer; }
+/* A deal page (/deal/[slug]). Laptop: everything on one screen. The title, then when / where / host as one row of
+   three across the page, then three columns: the photo over the map | the deal card | who's in (the room) over
+   about. Phone: one column in grid-area order, the deal card on the first screen. Soft shadows only, as the
+   grown-up pass set for the campus. */
+.dl {
+  --dl-wood: oklch(62% 0.08 55); --dl-wood-edge: oklch(54% 0.08 52); --dl-floor: oklch(44% 0.05 42); --dl-wall: oklch(36% 0.04 40); --dl-door: oklch(30% 0.035 40); --dl-light: oklch(92% 0.03 60);
+  flex: 1 0 auto; width: 100%; max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; padding: 14px 16px 40px; align-content: start;
+  grid-template-columns: minmax(0, 1fr); grid-template-areas: "cover" "title" "facts" "deal" "who" "about" "map";
+}
+.dl-title { grid-area: title; } .dl-facts { grid-area: facts; } .dl-cover { grid-area: cover; } .dl-map { grid-area: map; } .dl-deal { grid-area: deal; } .dl-who { grid-area: who; } .dl-about { grid-area: about; }
+
+.dl-cover { margin: 0; aspect-ratio: 5 / 2; overflow: hidden; border-radius: 18px; background: var(--dl-wall); box-shadow: var(--cs-soft-hi); }
+.dl-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dl-title { margin-top: 2px; font-size: 40px; line-height: .98; font-weight: 820; font-stretch: 78%; letter-spacing: -0.03em; text-wrap: balance; }
+
+/* A section title, Luma-style: small, with a hairline under it. */
+.dl-h { display: flex; align-items: baseline; gap: 8px; padding-bottom: 9px; margin-bottom: 14px; font-size: 14px; font-weight: 700; color: var(--cs-ink); border-bottom: 1.5px solid var(--cs-line); }
+.dl-h span { font-weight: 600; color: var(--cs-mute); font-variant-numeric: tabular-nums; }
+
+
+/* When and where: a small tile and two lines each; both are links (calendar, directions). */
+.dl-facts { display: grid; gap: 14px; }
+.dl-fact { display: flex; align-items: center; gap: 14px; color: inherit; text-decoration: none; border-radius: 12px; }
+.dl-fact > span:last-child { display: grid; gap: 1px; font-size: 14px; color: var(--cs-mute); }
+.dl-fact b { display: inline-flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 650; color: var(--cs-ink); }
+.dl-fact b svg { width: 14px; height: 14px; color: var(--cs-mute); }
+.dl-fact:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.dl-fact:focus-visible { outline: 2.5px solid var(--cs-action); outline-offset: 4px; }
+.dl-tile { width: 44px; height: 44px; flex: none; display: grid; place-items: center; align-content: center; border-radius: 12px; background: var(--cs-paper); box-shadow: var(--cs-soft); font-size: 17px; font-weight: 750; line-height: 1; color: var(--cs-ink); }
+.dl-tile small { font-size: 9.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--cs-action); margin-bottom: 3px; }
+.dl-tile svg { width: 19px; height: 19px; }
+.dl-tile.dl-ini { border-radius: 50%; background: var(--cs-third); font-size: 16px; font-weight: 800; }
+
+/* The deal card, in the place of Luma's ticket box: a tinted strip, the offer, the steps, the sign-up. */
+.dl-deal { overflow: hidden; border-radius: 18px; background: var(--cs-paper); box-shadow: var(--cs-soft-hi); }
+.dl-deal-top { display: flex; justify-content: space-between; padding: 10px 18px; font-size: 13px; font-weight: 700; color: var(--cs-ink); background: color-mix(in oklch, var(--cs-field) 38%, var(--cs-paper)); }
+.dl-deal-top span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
+.dl-deal-body { display: grid; gap: 14px; padding: 16px 18px 18px; }
+.dl-step { display: grid; gap: 4px; }
+.dl-step b { font-size: 28px; line-height: 1.05; font-weight: 820; letter-spacing: -0.03em; }
+.dl-step s { margin-left: 8px; font-size: 15px; font-weight: 600; color: var(--cs-mute); letter-spacing: -0.01em; }
+.dl-step span { font-size: 13px; font-weight: 650; color: var(--cs-mute); }
+.dl-step-2 { padding-top: 12px; border-top: 1.5px solid var(--cs-line); }
+.dl-step.dl-step-2 b { font-size: 16px; font-weight: 720; letter-spacing: -0.015em; }
+.dl-meter { display: block; height: 8px; margin: 8px 0 3px; border-radius: 99px; overflow: hidden; background: color-mix(in oklch, var(--cs-field) 35%, var(--cs-paper)); }
+.dl-meter::after { content: ""; display: block; height: 100%; width: var(--fill, 0%); border-radius: 99px; background: var(--cs-action); animation: dl-fill 1.2s var(--cs-expo) .15s both; }
+@keyframes dl-fill { from { width: 0; } }
+
+/* How it works: three short numbered lines between the steps and the sign-up. */
+.dl-how { display: grid; gap: 8px; margin: 0; padding: 12px 0 0; list-style: none; counter-reset: how; border-top: 1.5px solid var(--cs-line); font-size: 13.5px; line-height: 1.35; color: var(--cs-ink-2, var(--cs-ink)); }
+.dl-how li { display: flex; align-items: baseline; gap: 10px; counter-increment: how; }
+.dl-how li::before { content: counter(how); flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 750; color: var(--cs-ink); background: color-mix(in oklch, var(--cs-field) 40%, var(--cs-paper)); transform: translateY(4px); }
+.dl-join { display: grid; gap: 10px; }
+.dl-form { display: grid; gap: 10px; }
+.dl-f { display: block; }
+.dl-f > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dl-f input { display: block; width: 100%; height: 52px; padding: 0 16px; border: 0; border-radius: 14px; font: inherit; font-size: 16px; font-weight: 520; color: var(--cs-ink); background: var(--cs-page); box-shadow: inset 0 0 0 1.5px var(--cs-line); appearance: none; }
+.dl-f input::placeholder { color: var(--cs-mute); font-weight: 460; }
+.dl-f input:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--cs-ink); }
+.dl-btn { height: 52px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; font-weight: 720; letter-spacing: -0.01em; color: var(--cs-paper); background: var(--cs-action); box-shadow: var(--cs-soft); cursor: pointer; transition: background .2s, transform .2s var(--cs-ease); }
+.dl-btn:hover { background: var(--cs-action-hover); } .dl-btn:active { transform: scale(.98); } .dl-btn:disabled { opacity: .7; cursor: progress; }
+.dl-btn:focus-visible, .dl-pill:focus-visible { outline: 2.5px solid var(--cs-action); outline-offset: 3px; }
+.dl-fine { font-size: 13px; line-height: 1.4; color: var(--cs-mute); text-align: center; }
+.dl-in { display: grid; gap: 8px; justify-items: start; font-size: 14px; line-height: 1.45; }
+.dl-in b { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: color-mix(in oklch, oklch(50% 0.13 150) 80%, var(--cs-ink)); }
+.dl-pill { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-size: 13px; font-weight: 650; color: var(--cs-ink); background: var(--cs-paper); box-shadow: var(--cs-soft); cursor: pointer; }
+
+.dl-about p { font-size: 16px; line-height: 1.55; max-width: 62ch; }
+.dl-map { display: block; width: 100%; height: 200px; border: 0; border-radius: 18px; box-shadow: var(--cs-soft); background: var(--cs-line); }
+
+/* Who's in: the room. The front table's chairs fill with animals; the back room waits behind a door that slides
+   back as the count climbs from the first step to the second. */
+.dl-plan { display: grid; gap: 8px; padding: 10px; border-radius: 18px; background: var(--dl-wall); box-shadow: var(--cs-soft); }
+.dl-room { position: relative; overflow: hidden; padding: 10px; border-radius: 12px; background: var(--dl-floor); }
+.dl-room h3 { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 12px; font-weight: 650; color: var(--dl-light); }
+.dl-room h3 span { font-variant-numeric: tabular-nums; }
+.dl-table { display: grid; gap: 6px; }
+.dl-chairs { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.dl-chairs > * { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 50%; }
+.dl-face { object-fit: cover; background: var(--cs-paper); box-shadow: 0 0 0 1.5px var(--cs-paper); animation: dl-sit .55s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes dl-sit { from { transform: scale(.3); opacity: 0; } }
+.dl-chair { background: oklch(54% 0.05 44); }
+.dl-chair.back { background: oklch(50% 0.045 44); }
+.dl-wood { min-height: 22px; padding: 2px 8px; border-radius: 8px; background: var(--dl-wood); box-shadow: inset 0 -3px 0 var(--dl-wood-edge); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: oklch(28% 0.05 45); }
+.dl-inside { filter: saturate(.25) brightness(.8); opacity: .6; transition: filter .6s var(--cs-ease), opacity .6s; }
+.dl-back.open .dl-inside { filter: none; opacity: 1; }
+.dl-door { position: absolute; inset: 34px 0 0; border-radius: 12px 12px 0 0; display: grid; place-items: center; text-align: center; background: var(--dl-door); color: var(--dl-light); font-size: 12.5px; font-weight: 600; clip-path: inset(0 0 0 var(--open, 0%)); animation: dl-door 1.4s var(--cs-expo) .2s both; }
+.dl-door b { display: block; font-size: 22px; font-weight: 820; font-stretch: 75%; letter-spacing: -0.02em; color: var(--cs-third); }
+@keyframes dl-door { from { clip-path: inset(0 0 0 0); } }
+
+/* On a phone the sign-up comes before how it works, so I'm in is on the first screen. */
+@media (max-width: 899px) { .dl-how { order: 2; } .dl-join { order: 1; } }
+@media (min-width: 900px) {
+  .dl { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "title title title" "facts facts facts" "cover deal who" "map deal about"; gap: 18px 22px; padding: 24px 24px 32px; }
+  .dl-title { font-size: 54px; margin: 0; }
+  .dl-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 4px; }
+  .dl-fact { padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+  .dl-fact .dl-tile { box-shadow: none; background: var(--cs-page); }
+  .dl-fact .dl-tile.dl-ini { background: var(--cs-third); }
+  .dl-cover { aspect-ratio: auto; height: 100%; min-height: 220px; }
+  .dl-map { height: 100%; min-height: 160px; }
+  .dl-deal { display: flex; flex-direction: column; }
+  .dl-deal-body { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+  .dl-join { margin-top: auto; }
+  .dl-who .dl-h, .dl-about .dl-h { margin-bottom: 10px; }
+  .dl-about p { font-size: 15px; line-height: 1.5; }
+}
+@media (prefers-reduced-motion: reduce) { .dl-face, .dl-door, .dl-meter::after { animation: none; } }

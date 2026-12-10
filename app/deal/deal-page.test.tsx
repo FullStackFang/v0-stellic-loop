@@ -25,9 +25,9 @@ const form = (email: string) => { const data = new FormData(); data.set('email',
 it('shows the count, both steps and the email box to a stranger', async () => {
   for (let i = 0; i < 14; i++) await pledge(t.db, 'granny-annies', `p${i}@cornell.edu`);
   await page();
-  expect(screen.getByText('14')).toBeTruthy();
-  expect(screen.getByText('6 to go')).toBeTruthy();
-  expect(screen.getByText('26 to go')).toBeTruthy();
+  expect(screen.getByText('14 of 20')).toBeTruthy();
+  expect(screen.getByText('20+ of you · 6 to go')).toBeTruthy();
+  expect(screen.getByText('40+ of you · 26 to go')).toBeTruthy();
   expect(screen.getByLabelText('Your Cornell email')).toBeTruthy();
 });
 
@@ -40,20 +40,20 @@ it('a Cornell email says I am in, the phone remembers it, and Not you? forgets i
   expect(await pledgeAction('granny-annies', null, form(' Ab123@Cornell.edu'))).toBeNull();
   await page();
   expect(screen.getByText("You're in · #1")).toBeTruthy();
-  expect(screen.getByText('ab123@cornell.edu')).toBeTruthy();
+  expect(screen.getByText(/ab123@cornell.edu/)).toBeTruthy();
   expect(screen.queryByLabelText('Your Cornell email')).toBeNull();
   cleanup();
   await forgetAction('granny-annies');
   await page();
   expect(screen.getByLabelText('Your Cornell email')).toBeTruthy();
-  expect(screen.getByText('1')).toBeTruthy();
+  expect(screen.getByText('1 of 20')).toBeTruthy();
 });
 
 it('says it is on at 20', async () => {
   for (let i = 0; i < 20; i++) await pledge(t.db, 'granny-annies', `p${i}@cornell.edu`);
   await page();
-  expect(screen.getAllByText("It's on")).toHaveLength(1);
-  expect(screen.getByText('20 to go')).toBeTruthy();
+  expect(screen.getByText('20+ of you · on')).toBeTruthy();
+  expect(screen.getByText('40+ of you · 20 to go')).toBeTruthy();
 });
 
 it('an unknown deal is not found', async () => {
