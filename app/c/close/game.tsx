@@ -201,9 +201,9 @@ export function CloseGame({ deck, save }: { deck: GameDeck; save: (a: string, b:
       const sh = shared(pair[0], pair[1]);
       return <>
         <span className="cg-tab cg-mid">{W(pair[0])} and {pair[1].first} are…</span>
-        <div className="cg-duo"><div className="cg-who"><Face p={pair[0]} size="lg" /><span className="cg-nm">{W(pair[0])}</span></div><span className="cg-amp">&amp;</span>
-          <div className="cg-who"><Face p={pair[1]} size="lg" /><span className="cg-nm">{pair[1].first}</span></div></div>
-        <div className="cg-shared">{sh.length ? sh.slice(0, 2).map(g => <span key={g} className="cg-gp">Both in {g}</span>) : <span className="cg-gp">No group in common</span>}</div>
+        <div className="cg-duo"><div className="cg-who"><Face p={pair[0]} size="xl" /><span className="cg-nm">{W(pair[0])}</span></div><span className="cg-amp">&amp;</span>
+          <div className="cg-who"><Face p={pair[1]} size="xl" /><span className="cg-nm">{pair[1].first}</span></div></div>
+        <div className="cg-shared">{sh.slice(0, 2).map(g => <span key={g} className="cg-gp">Both in {g}</span>)}</div>
         {top && <><span className="cg-stamp cg-s-r">Close</span><span className="cg-stamp cg-s-l">Not really</span><span className="cg-stamp cg-s-u">Hang out</span></>}
       </>;
     };
@@ -246,7 +246,7 @@ export function CloseGame({ deck, save }: { deck: GameDeck; save: (a: string, b:
       return <button type="button" key={`${side}-${p.id}`} className="cg-tile cg-enter" data-champ={q.champ === p.id || undefined}
         data-picked={fx.pick === p.id || undefined} data-gone={fx.out?.includes(p.id) ? side : undefined} onClick={e => tap(side, boxOf(e.currentTarget))}>
         {q.champ === p.id && <span className="cg-keep">Pick again for Close</span>}
-        <Face p={p} size="xl" /><span className="cg-nm">{p.first}</span><span className="cg-gp">{sh.length ? `Both in ${sh[0]}` : 'No group in common'}</span></button>;
+        <Face p={p} size="xl" /><span className="cg-nm">{p.first}</span><span className="cg-gp" data-none={sh.length ? undefined : true}>{sh.length ? `Both in ${sh[0]}` : ' '}</span></button>;
     };
     return <>
       <div className="cg-csubj"><Face p={q.who} size="sm" /><div><b>{q.who.id === me?.id ? 'Your round' : `${q.who.first}’s round`}</b>
@@ -318,13 +318,12 @@ export function CloseGame({ deck, save }: { deck: GameDeck; save: (a: string, b:
     {round.over && <div className="cg-end">
       <div className="cg-card cg-endc"><span className="cg-tab cg-lime">Round done</span>
         <h2>You marked <em>{round.ties} {round.ties === 1 ? 'tie' : 'ties'}</em></h2>
-        <div className="cg-mp"><span>Map {round.startPct}%</span><span className="cg-bar"><i style={{ width: `${pct}%` }} /></span><b>{pct}%</b></div>
+        <div className="cg-mp"><span>{round.startPct === pct ? 'Map' : `Map ${round.startPct}%`}</span><span className="cg-bar"><i style={{ width: `${pct}%` }} /></span><b>{pct}%</b></div>
         <div className="cg-list"><span className="cg-sub">This round</span><div className="cg-rows">
           {round.recs.length ? round.recs.map((rec, i) => <div key={i} className="cg-er"><span className="cg-faces">{faces(rec)}</span><span className="cg-t">{recText(rec)}</span><Tag rec={rec} /></div>)
             : <div className="cg-er"><span className="cg-t">No answers this round</span></div>}</div></div>
       </div>
-      <div className="cg-endacts"><button type="button" className="cg-btn cg-ink" onClick={again}>Play another round</button>
-        <button type="button" className="cg-btn" onClick={again}>Try another way</button></div>
+      <div className="cg-endacts"><button type="button" className="cg-btn cg-ink" onClick={again}>Play another round</button></div>
     </div>}
   </div>;
 }
