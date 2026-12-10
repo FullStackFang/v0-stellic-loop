@@ -6,6 +6,7 @@ import { db } from '@/lib/db';
 import { DEALS, cookieName, dealReady, placeOf, pledgeCount, schoolEmail } from '@/lib/deal/pledge';
 import { forgetAction } from './actions';
 import { PledgeForm } from './form';
+import { DealMap } from './map';
 
 // A group deal opened from a QR code. On a laptop the whole page fits one screen: the title, a row of when / where /
 // host across the page, then three columns: the photo over the map, the deal card with I'm in, who's in (the room,
@@ -53,7 +54,6 @@ export default async function DealPage({ params }: Props) {
 
   const calendar = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(deal.title)}&dates=${stamp(deal.startsAt)}/${stamp(end)}&location=${encodeURIComponent(`${deal.where}, ${deal.area}`)}&details=${encodeURIComponent(deal.about)}`;
   const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${deal.where}, ${deal.area}, New York`)}`;
-  const [lat, lon] = deal.at, box = [lon - .006, lat - .0025, lon + .006, lat + .0025].map(n => n.toFixed(4)).join('%2C');
   return <main className="dl">
     <h1 className="dl-title">{deal.title}</h1>
 
@@ -77,7 +77,7 @@ export default async function DealPage({ params }: Props) {
       {/* eslint-disable-next-line @next/next/no-img-element -- one fixed picture, already sized for the page */}
       <img src={deal.photo} alt={deal.title} />
     </figure>
-    <iframe className="dl-map" title={`Map of ${deal.where}`} src={`https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${lat}%2C${lon}`} />
+    <DealMap at={deal.at} venue={venue} title={deal.where} />
 
     <section className="dl-deal" aria-label="The deal">
       <p className="dl-deal-top"><span>Group deal</span><span>{count} in</span></p>

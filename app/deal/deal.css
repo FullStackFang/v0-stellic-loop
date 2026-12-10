@@ -66,6 +66,9 @@
 
 .dl-about p { font-size: 16px; line-height: 1.55; max-width: 62ch; }
 .dl-map { display: block; width: 100%; height: 200px; border: 0; border-radius: 18px; box-shadow: var(--cs-soft); background: var(--cs-line); }
+/* On the map (app/deal/[slug]/map.tsx, the Print look): the venue as the hot-ink stamp, an ink dot on the door. */
+.dl-stamp.dl-pin { display: grid; justify-items: center; }
+.dl-stamp.dl-pin::after { content: ""; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--cs-ink); box-shadow: 0 0 0 2.5px var(--pp); }
 
 /* Who's in: a printed floor plan in the campus map's Print look (app/c/campus.css .cs-near, approved 2026-11-18):
    warm paper with tooth, a band with a small caps line and a wide heading over a double ink rule, rooms and chairs

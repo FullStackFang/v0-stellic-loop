@@ -1,0 +1,31 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import type { Map as GlMap, Marker, StyleSpecification } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { GLYPHS, OMT, paints, printLayers, swatches } from '@/lib/campus/print-map';
+
+// Where the deal is, printed in the campus map's Print look (lib/campus/print-map.ts), with the venue as a postage
+// stamp in the hot ink on the spot. A still picture: no dragging or zooming, the directions link above does the rest.
+export function DealMap({ at, venue, title }: { at: [number, number]; venue: string; title: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let gone = false, made: GlMap | null = null;
+    import('maplibre-gl').then(mod => {
+      const host = box.current;
+      if (gone || !host) return;
+      const gl = ((mod as { default?: unknown }).default ?? mod) as { Map: typeof GlMap; Marker: typeof Marker };
+      const inks = paints(host), art = swatches(inks), [lat, lon] = at;
+      const style = { version: 8, glyphs: GLYPHS, sources: { omt: OMT }, layers: printLayers(inks) } as unknown as StyleSpecification;
+      const map = made = new gl.Map({ container: host, style, center: [lon, lat], zoom: 16.2, interactive: false, attributionControl: false, canvasContextAttributes: { antialias: true } });
+      map.on('styleimagemissing', (event: { id: string }) => { const swatch = art[event.id]; if (swatch && !map.hasImage(event.id)) map.addImage(event.id, swatch, { pixelRatio: 3 }); });
+      const stamp = document.createElement('div');
+      stamp.className = 'dl-stamp dl-pin';
+      stamp.innerHTML = '<span><b></b></span>';
+      stamp.querySelector('b')!.textContent = venue;
+      new gl.Marker({ element: stamp, anchor: 'bottom' }).setLngLat([lon, lat]).addTo(map);
+    });
+    return () => { gone = true; made?.remove(); };
+  }, [at, venue]);
+  return <div className="dl-map dl-sheet" ref={box} role="img" aria-label={`Map of ${title}`} />;
+}

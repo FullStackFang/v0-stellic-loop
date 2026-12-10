@@ -9,6 +9,7 @@ import type { Face, Spot as PlaceSpot, Ticket } from '@/lib/campus/view';
 import { FaceDot } from './screen';
 import { Swap, visiting, type SwapCampus } from './swap';
 import { LINE as WAIT_LINE, SeatsSmall } from '@/components/loading/seats';
+import { GLYPHS, inked, OMT, paints, printLayers, REST, swatches, lettering, type Inks } from '@/lib/campus/print-map';
 
 // "Near you": the week on a map, one section of town at a time. The look is public/demo/mockups-map-print.html: a
 // two-ink poster on paper. The ink colour draws the sheet, the school's colour is the second ink printed a little off
@@ -24,7 +25,6 @@ import { LINE as WAIT_LINE, SeatsSmall } from '@/components/loading/seats';
 
 const CLOSE = 17.2;   // as close as the view goes by itself
 const DIAL = 110;     // the height of the sheet while it holds the dial
-const REST: Point = [2.5, 2.5];   // how far off register the second ink sits, in pixels
 type Spot = { ticket: Ticket; at: Point; sec: string };
 type Where = 'wait' | 'here' | 'away' | 'off';
 type Wall = Way & { at: Point; view: string };
@@ -64,34 +64,6 @@ const Postmark = ({ town, time, day }: { town: string; time: string; day: string
   <text><textPath href="#cs-arc-under" startOffset="50%" textAnchor="middle" dominantBaseline="hanging">LOOP</textPath></text>
   <text className="day" textAnchor="middle" y={-1}>{time.toUpperCase()}</text><text textAnchor="middle" y={8}>{day.toUpperCase()}</text></svg>;
 
-/** MapLibre reads RGB only. The two inks are the page's own colours, so a school's colours reprint the map; the paper is always paper. */
-function paints(host: HTMLElement) {
-  const probe = host.appendChild(document.createElement('i')), ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-  const rgb = (css: string) => {
-    probe.style.color = css;
-    if (!ctx) return 'rgb(128,128,128)';
-    ctx.fillStyle = getComputedStyle(probe).color; ctx.fillRect(0, 0, 1, 1);
-    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-    return `rgb(${r},${g},${b})`;
-  };
-  const out = { ink: rgb('var(--cs-ink)'), second: rgb('color-mix(in oklab, var(--cs-field) 60%, var(--cs-field-shadow))'), paper: '#f0e8d4', road: '#fbf7ec', roof: '#f5eedc', water: '#3f86de' };
-  probe.remove();
-  return out;
-}
-/** The small repeating swatches the print fills parks and water with: a halftone of the second ink, and blue waves. */
-function swatches(c: ReturnType<typeof paints>) {
-  const make = (size: number, draw: (pen: CanvasRenderingContext2D) => void) => {
-    const k = 3, sheet = document.createElement('canvas'); sheet.width = sheet.height = size * k;
-    const pen = sheet.getContext('2d');
-    if (!pen) return null;
-    pen.scale(k, k); draw(pen);
-    const made = pen.getImageData(0, 0, size * k, size * k);
-    return { width: made.width, height: made.height, data: made.data };
-  };
-  return { dots: make(8, pen => { pen.fillStyle = c.second; for (const [x, y] of [[2, 2], [6, 6]]) { pen.beginPath(); pen.arc(x, y, 1.55, 0, 7); pen.fill(); } }),
-    waves: make(12, pen => { pen.strokeStyle = c.water; pen.lineWidth = 1.2; for (const y of [3, 9]) { pen.beginPath(); pen.moveTo(-1, y); pen.bezierCurveTo(2, y - 2.2, 4, y - 2.2, 6, y); pen.bezierCurveTo(8, y + 2.2, 10, y + 2.2, 13, y); pen.stroke(); } }) };
-}
-
 const line = (coordinates: Point[], properties: object = {}) => ({ type: 'Feature' as const, properties, geometry: { type: 'LineString' as const, coordinates } });
 const shape = (ring: readonly Point[]) => [...ring, ring[0]];
 /** The section's edge, always walked the same way round so the second ink prints on its outside. */
@@ -124,39 +96,19 @@ function margins(land: readonly Section[], here: Section) {
 const walkLine = (from: Point | null, to: Point | null, t = 1) => ({ type: 'FeatureCollection' as const, features: from && to ? [line([from, [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]])] : [] });
 const walkLabel = (from: Point | null, to: Point | null) => ({ type: 'FeatureCollection' as const, features: from && to ? [{ type: 'Feature' as const, properties: { name: `${walkMinutes(from, to)} min` }, geometry: { type: 'Point' as const, coordinates: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] } }] : [] });
 
-function style(c: ReturnType<typeof paints>, land: readonly Section[], here: Section): StyleSpecification {
-  const MINOR = ['minor'], MAJOR = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary'];
-  const wide = (px: number) => ['interpolate', ['exponential', 2], ['zoom'], 13, px / 8, 16, px, 19, px * 8];
-  // Only one zoom curve may sit in an expression, so the road's class is chosen inside each stop.
-  const wide2 = (minor: number, major: number) => ['interpolate', ['exponential', 2], ['zoom'], 13, ['match', ['get', 'class'], MINOR, minor / 8, major / 8], 16, ['match', ['get', 'class'], MINOR, minor, major], 19, ['match', ['get', 'class'], MINOR, minor * 8, major * 8]];
-  const omt = (id: string, type: string, layer: string, paint: object, more: object = {}) => ({ id, type, source: 'omt', 'source-layer': layer, paint, ...more });
-  const road = (id: string, classes: string[], paint: object, more: object = {}) => omt(id, 'line', 'transportation', paint,
-    { filter: ['all', ['==', ['geometry-type'], 'LineString'], ['match', ['get', 'class'], classes, true, false]], layout: { 'line-cap': 'round', 'line-join': 'round' }, ...more });
+function style(c: Inks, land: readonly Section[], here: Section): StyleSpecification {
   const geo = (data: object) => ({ type: 'geojson', data });
-  const type = (size: number, space: number, more: object = {}) => ({ 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']], 'text-font': ['Noto Sans Bold'], 'text-size': size, 'text-transform': 'uppercase', 'text-letter-spacing': space, ...more });
-  const inked = (halo = 1.6) => ({ 'text-color': c.ink, 'text-halo-color': c.paper, 'text-halo-width': halo });
-  const margin = (side: string, lift: number) => ({ id: `margin-${side}`, type: 'symbol', source: 'margins', filter: ['==', ['get', 'side'], side], paint: inked(2), layout: type(9.5, .22, { 'text-rotate': ['get', 'turn'], 'text-rotation-alignment': 'map', 'text-offset': [0, lift], 'text-max-width': 40, 'text-allow-overlap': true }) });
-  return { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-    sources: { omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, veil: geo(veil(here)), plate: geo(plate(here)), margins: geo(margins(land, here)), walk: geo(walkLine(null, null)), mins: geo(walkLabel(null, null)) },
-    layers: [{ id: 'ground', type: 'background', paint: { 'background-color': c.paper } },
-      omt('green', 'fill', 'landcover', { 'fill-pattern': 'dots' }), omt('park', 'fill', 'park', { 'fill-pattern': 'dots' }), omt('park-edge', 'line', 'park', { 'line-color': c.ink, 'line-width': .8, 'line-dasharray': [1, 3], 'line-opacity': .6 }),
-      omt('water', 'fill', 'water', { 'fill-pattern': 'waves' }), omt('water-edge', 'line', 'water', { 'line-color': c.water, 'line-width': 1.5 }), omt('stream', 'line', 'waterway', { 'line-color': c.water, 'line-width': wide(4) }),
-      road('path', ['path', 'track'], { 'line-color': c.ink, 'line-width': .9, 'line-dasharray': [2, 3], 'line-opacity': .7 }, { minzoom: 16 }),
-      road('edge', [...MINOR, ...MAJOR], { 'line-color': c.ink, 'line-width': ['match', ['get', 'class'], MINOR, .9, 1.4], 'line-opacity': .75, 'line-gap-width': wide2(8, 14) }),
-      road('minor', MINOR, { 'line-color': c.road, 'line-width': wide(8) }), road('major', MAJOR, { 'line-color': c.road, 'line-width': wide(14) }),
-      road('centre', MAJOR, { 'line-color': c.ink, 'line-width': .8, 'line-dasharray': [5, 5], 'line-opacity': .35 }, { minzoom: 16.5 }),
-      // The second ink, printed a little off register under every building.
-      omt('off', 'fill', 'building', { 'fill-color': c.second, 'fill-opacity': .75, 'fill-translate': REST, 'fill-translate-anchor': 'viewport' }),
-      omt('roofs', 'fill', 'building', { 'fill-color': c.roof }), omt('roof-line', 'line', 'building', { 'line-color': c.ink, 'line-width': 1, 'line-opacity': .6 }, { layout: { 'line-join': 'miter' } }),
-      omt('streets', 'symbol', 'transportation_name', inked(), { minzoom: 15, filter: ['match', ['get', 'class'], ['path', 'track', 'service'], false, true], layout: type(10, .14, { 'symbol-placement': 'line', 'symbol-spacing': 340 }) }),
-      omt('places', 'symbol', 'poi', inked(), { minzoom: 16, filter: ['all', ['<=', ['get', 'rank'], 4], ['match', ['get', 'class'], ['bus', 'railway'], false, true]], layout: type(9.5, .1, { 'text-max-width': 7, 'text-padding': 18 }) }),
+  const margin = (side: string, lift: number) => ({ id: `margin-${side}`, type: 'symbol', source: 'margins', filter: ['==', ['get', 'side'], side], paint: inked(c, 2), layout: lettering(9.5, .22, { 'text-rotate': ['get', 'turn'], 'text-rotation-alignment': 'map', 'text-offset': [0, lift], 'text-max-width': 40, 'text-allow-overlap': true }) });
+  return { version: 8, glyphs: GLYPHS,
+    sources: { omt: OMT, veil: geo(veil(here)), plate: geo(plate(here)), margins: geo(margins(land, here)), walk: geo(walkLine(null, null)), mins: geo(walkLabel(null, null)) },
+    layers: [...printLayers(c),
       { id: 'walk', type: 'line', source: 'walk', layout: { 'line-cap': 'round' }, paint: { 'line-color': c.ink, 'line-width': 3.6, 'line-dasharray': [.01, 2.1] } },
       { id: 'veil', type: 'fill', source: 'veil', paint: { 'fill-color': c.paper, 'fill-opacity': .84 } },
       { id: 'rim-second', type: 'line', source: 'plate', paint: { 'line-color': c.second, 'line-width': 6, 'line-offset': 5 } },
       { id: 'rim', type: 'line', source: 'plate', layout: { 'line-join': 'miter' }, paint: { 'line-color': c.ink, 'line-width': 2.2 } },
       { id: 'rim-fine', type: 'line', source: 'plate', layout: { 'line-join': 'miter' }, paint: { 'line-color': c.ink, 'line-width': .8, 'line-offset': -4.5 } },
       margin('over', -1.5), margin('under', 1.5),
-      { id: 'mins', type: 'symbol', source: 'mins', paint: inked(2.2), layout: type(10.5, .1, { 'text-field': ['get', 'name'], 'text-allow-overlap': true, 'text-offset': [0, -1] }) }] } as unknown as StyleSpecification;
+      { id: 'mins', type: 'symbol', source: 'mins', paint: inked(c, 2.2), layout: lettering(10.5, .1, { 'text-field': ['get', 'name'], 'text-allow-overlap': true, 'text-offset': [0, -1] }) }] } as unknown as StyleSpecification;
 }
 
 export type NearProps = {
@@ -326,7 +278,7 @@ export function Near({ land, tickets, me, asked, picked, onPick, children, besid
       if (gone || !canvas.current || !host.current) return;
       const gl = ((mod as { default?: unknown }).default ?? mod) as { Map: typeof GlMap; Marker: typeof Marker };
       lib.current = gl;
-      const s = live.current, inks = paints(host.current), art = swatches(inks) as Record<string, { width: number; height: number; data: Uint8ClampedArray } | null>;
+      const s = live.current, inks = paints(host.current), art = swatches(inks);
       const map = made = new gl.Map({ container: canvas.current, style: style(inks, s.land, s.here), center: middle(s.here.ring), zoom: 14.5, maxZoom: 18, canvasContextAttributes: { antialias: true }, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false });
       map.touchZoomRotate.disableRotation();
       map.on('styleimagemissing', (event: { id: string }) => { const made = art[event.id]; if (made && !map.hasImage(event.id)) map.addImage(event.id, made, { pixelRatio: 3 }); });
