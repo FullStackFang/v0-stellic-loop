@@ -7,6 +7,7 @@ import { there } from '../campus/there';
 import { dollars, duesReady } from '../dues/dues';
 import { cardTotal } from '../dues/fee';
 import type { PayApi } from './api';
+import { chipRefunded, settleChip } from '../chip/settle';
 
 // Loopd Pay: dues by card, through the group's own Stripe account (openspec group-dues, Part B). The group is the
 // merchant and Loopd never holds the money (design D7). A payment is marked paid on Stripe's word alone: what Stripe
@@ -23,11 +24,11 @@ export const payReady = async (q: Q) => await duesReady(q) && await there(q, 'gr
   "select to_regclass('group_pay_account') is not null as ok");
 
 const only = 'Only an owner or organizer of this group can do that.';
-async function manager(q: Q, principal: Principal, scope: Scope): Promise<void> {
+export async function manager(q: Q, principal: Principal, scope: Scope): Promise<void> {
   if (principal.clientId !== null || !await canAccessLoop(q, principal, scope.orgId, scope.loopId, 'manage')) throw new CampusError(only);
 }
-const accountOf = async (q: Q, scope: Scope) => (await q.query<{ account: string; ready: boolean }>('select stripe_account as account,ready from group_pay_account where org_id=$1 and loop_id=$2', [scope.orgId, scope.loopId])).rows[0] ?? null;
-const groupName = async (q: Q, scope: Scope) => (await q.query<{ name: string }>('select coalesce(l.name,o.name) as name from emba_loop l join emba_organization o on o.id=l.org_id where l.org_id=$1 and l.id=$2', [scope.orgId, scope.loopId])).rows[0]?.name ?? 'Group';
+export const accountOf = async (q: Q, scope: Scope) => (await q.query<{ account: string; ready: boolean }>('select stripe_account as account,ready from group_pay_account where org_id=$1 and loop_id=$2', [scope.orgId, scope.loopId])).rows[0] ?? null;
+export const groupName = async (q: Q, scope: Scope) => (await q.query<{ name: string }>('select coalesce(l.name,o.name) as name from emba_loop l join emba_organization o on o.id=l.org_id where l.org_id=$1 and l.id=$2', [scope.orgId, scope.loopId])).rows[0]?.name ?? 'Group';
 
 /** soon: no Stripe keys or no table. none: the group has no Stripe account. setup: it has one that cannot take payments yet. ready: it can. */
 export type PayState = 'soon' | 'none' | 'setup' | 'ready';
@@ -95,11 +96,13 @@ export async function startCheckout(db: Db, principal: Principal, input: unknown
 /**
  * Asks Stripe about one checkout on one account and, if Stripe says it is paid, marks that member's dues paid.
  * Everything is checked against Loopd's own rows: the round must belong to the group that owns the account.
- * Asking twice writes once. Answers whether the dues are now marked paid by this payment.
+ * Asking twice writes once. Answers whether the dues are now marked paid by this payment. A checkout that was for a
+ * gift (openspec chip-in, design D5) goes to the gift's rules instead, and answers the gift's id once it is paid.
  */
-export async function settle(db: Db, api: PayApi, account: string, sessionId: string): Promise<boolean> {
+export async function settle(db: Db, api: PayApi, account: string, sessionId: string): Promise<boolean | string> {
   if (!SESSION.test(sessionId) || !await payReady(db)) return false;
   const session = await api.session(account, sessionId);
+  if (session.metadata.chip) return await settleChip(db, account, session) ?? false;
   const dues = UUID.safeParse(session.metadata.dues), person = UUID.safeParse(session.metadata.person), cents = Number(session.metadata.group_cents);
   if (!session.paid || !session.intent || !dues.success || !person.success || !Number.isInteger(cents) || cents <= 0) return false;
   const { rows } = await db.query(`insert into group_dues_payment(dues_id,person_id,way,state,amount_cents,paid_at,stripe_ref)
@@ -115,12 +118,13 @@ export async function settleReturn(db: Db, principal: Principal, input: unknown,
   const scope = scopeSchema.parse(input);
   if (!api || !await payReady(db)) return false;
   const account = await accountOf(db, scope);
-  return account ? settle(db, api, account.account, sessionId).catch(() => false) : false;
+  return account ? settle(db, api, account.account, sessionId).then(done => done === true, () => false) : false;
 }
 
 /** A full refund made at Stripe (from Loopd or from the group's Stripe dashboard): the member is back to not paid. */
 export async function refunded(db: Db, account: string, intent: string): Promise<void> {
   if (!await payReady(db)) return;
+  await chipRefunded(db, account, intent);
   await db.query(`delete from group_dues_payment p using group_dues d, group_pay_account a
     where p.stripe_ref=$1 and p.way='pay' and d.id=p.dues_id and a.org_id=d.org_id and a.loop_id=d.loop_id and a.stripe_account=$2`, [intent, account]);
 }

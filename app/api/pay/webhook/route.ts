@@ -1,10 +1,13 @@
 import { db } from '@/lib/db';
 import { payApi, stripeClient } from '@/lib/pay/api';
 import { refunded, settle } from '@/lib/pay/pay';
+import { syncSub } from '@/lib/chip/settle';
 
 // What Stripe tells Loopd about payments on the groups' own Stripe accounts (openspec group-dues, design D9).
 // Set up at Stripe as an endpoint for events on connected accounts, for checkout.session.completed,
-// checkout.session.async_payment_succeeded and charge.refunded. Its signing secret is STRIPE_WEBHOOK_SECRET.
+// checkout.session.async_payment_succeeded and charge.refunded, and for monthly gifts (openspec chip-in, design D4)
+// invoice.paid, invoice.payment_failed, customer.subscription.updated and customer.subscription.deleted. Its signing
+// secret is STRIPE_WEBHOOK_SECRET.
 // Nothing in the body is believed until the signature has been checked against the raw bytes, and even then a
 // payment is marked only after Stripe is asked about that checkout directly (lib/pay/pay.ts, settle).
 export async function POST(request: Request) {
@@ -21,7 +24,11 @@ export async function POST(request: Request) {
     else if (event.type === 'charge.refunded' && event.data.object.refunded) {
       const intent = event.data.object.payment_intent;
       if (intent) await refunded(db(), event.account, typeof intent === 'string' ? intent : intent.id);
-    }
+    } else if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
+      // A month of a monthly gift. The first month is the checkout's own payment, so it is not counted again here.
+      const invoice = event.data.object, sub = invoice.parent?.subscription_details?.subscription;
+      if (sub) await syncSub(db(), api, event.account, typeof sub === 'string' ? sub : sub.id, event.type === 'invoice.paid' && invoice.billing_reason !== 'subscription_create' ? invoice.id : undefined);
+    } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') await syncSub(db(), api, event.account, event.data.object.id);
   } catch {
     // Stripe sends it again later.
     return new Response('Try again', { status: 503, headers });

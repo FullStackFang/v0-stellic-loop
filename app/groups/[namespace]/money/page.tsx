@@ -16,6 +16,9 @@ import { cardWords, payReady, payState, settleReturn, type PayState } from '@/li
 import { endDuesRound, markDuesPaid, remindDues, saveDues, sentOnVenmo, undoDuesPaid } from '../../dues-actions';
 import { connectLoopdPay, payByCard, refundLoopdPay, setLoopdPay } from '../../pay-actions';
 import { DuesCard, PaidList, SetDues, type DuesShown, type Paying } from '../money-panel';
+import { chipAdmin } from '@/lib/chip/chip';
+import { hideChipGift, refundChipGift, saveChipIn, stopChipGift } from '../../chip-actions';
+import { ChipCard } from '../chip-panel';
 
 export const dynamic = 'force-dynamic';
 // Drawing a group's picture, from the card on the group's tile, can take a minute.
@@ -43,12 +46,14 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
     const made = await customFaces(db(), [...picks].filter(([, pick]) => pick === CUSTOM).map(([id]) => id)).catch(() => new Map<string, { token: string | null }>());
     // Where the group's Stripe account stands, for those who run it; a member is offered the card only when it is on and Stripe is set up here.
     const pay: PayState = list ? await payState(db(), principal, scope, api).catch(() => 'soon' as const) : 'soon';
-    return { ready: true as const, mine, list, tile, picks, made, cards, pay, canRemind: await remindReady(db()).catch(() => false) };
+    // Chip in is run from here by the same people: its settings and who gave (openspec chip-in).
+    const chip = list ? await chipAdmin(db(), principal, scope, api).catch(() => null) : null;
+    return { ready: true as const, mine, list, tile, picks, made, cards, pay, chip, canRemind: await remindReady(db()).catch(() => false) };
   }).catch(() => null);
   if (!opened) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, data } = opened;
   if (!data.ready) return <section className="lt-editor"><h1>Money</h1><p>Dues are not set up yet.</p><Link href={`${base}/team`}>Back to the group</Link></section>;
-  const { mine, list, tile, picks, made, canRemind, cards, pay } = data;
+  const { mine, list, tile, picks, made, canRemind, cards, pay, chip } = data;
   if (!mine) return <section className="lt-editor"><h1>Money</h1><p role="alert">Dues are for the members of this group.</p><Link href={`${base}/team`}>Back to the group</Link></section>;
   const faceOf = (id: string) => { const pick = picks.get(id), own = made.get(id)?.token; return pick === CUSTOM && own ? customFace(own) : animal(pick === undefined || pick < 0 ? animalOf(id) : pick); };
   const people: Paying[] = (list?.people ?? []).map(person => ({ personId: person.personId, name: person.name, face: faceOf(person.personId), state: person.state, way: person.way, isYou: person.personId === principal.personId }));
@@ -60,6 +65,11 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
         card={mine.dues?.pay && cards ? cardWords(mine.dues.cents, mine.dues.feeOn) : null} finishing={checkout !== null && cards} actions={{ sent: sentOnVenmo, card: payByCard }} />
       {list && <SetDues key={`${list.dues?.round ?? 'none'}-${list.dues?.pay ?? false}`} scope={scope} base={base} pay={pay} dues={list.dues && shown(list.dues)} venmoHandle={list.dues?.venmoHandle ?? null} locked={people.some(person => person.state !== 'none')} actions={{ save: saveDues, end: endDuesRound, connect: connectLoopdPay, setPay: setLoopdPay }} />}
       {list?.dues && <PaidList scope={scope} round={list.dues.round} people={people} paid={list.paid} total={dollars(list.totalCents)} reminder={`${group.orgName} dues for ${list.dues.round} are ${dollars(list.dues.cents)}. Pay here: ${appUrl(`${base}/money`)}`} actions={{ mark: markDuesPaid, undo: undoDuesPaid, refund: refundLoopdPay, ...(canRemind ? { remind: remindDues } : {}) }} />}
+      {chip && <ChipCard key={`${chip.settings.on}-${chip.settings.line}-${chip.settings.presets.join()}`} scope={scope} pay={chip.state} link={appUrl(base.replace(/^\/groups/, '/chip'))} once={chip.once} monthly={chip.monthly}
+        chip={{ on: chip.settings.on, line: chip.settings.line, presets: chip.settings.presets.map(cents => dollars(cents).slice(1)) }}
+        gifts={chip.gifts.map(gift => ({ id: gift.id, name: gift.name, message: gift.message, gave: `${dollars(gift.giftCents)}${gift.kind === 'monthly' ? ' a month' : ''}`, refunded: gift.state === 'refunded', private: gift.private, hidden: gift.hidden,
+          subId: gift.subState && gift.subState !== 'ended' ? gift.subId : null, late: gift.subState === 'late' }))}
+        actions={{ save: saveChipIn, hide: hideChipGift, refund: refundChipGift, stop: stopChipGift }} />}
     </div>
   </div>;
 }

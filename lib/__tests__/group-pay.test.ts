@@ -39,6 +39,7 @@ function stripe() {
     checkout: async input => { asked.push(input); const id = `cs_test_${asked.length}0000000`; sessions.set(id, { paid: false, intent: null, metadata: input.metadata }); return `https://checkout.stripe.test/${id}`; },
     session: async (_account, id) => sessions.get(id) ?? { paid: false, intent: null, metadata: {} },
     refund: async (_account, intent) => { refunds.push(intent); },
+    windowCheckout: async () => ({ id: 'cs_test_w', secret: 'cs_test_w_secret' }), subscription: async () => 'active', stopSubscription: async () => {},
   };
   return { api, made, asked, refunds, state, pay: (id: string, intent = `pi_${id}`) => sessions.set(id, { ...sessions.get(id)!, paid: true, intent }), idOf: (url: string) => url.split('/').pop()! };
 }

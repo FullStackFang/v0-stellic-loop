@@ -24,6 +24,11 @@ vi.mock('./pay-actions', async original => {
   const wrap = <A extends unknown[], R>(run: (...args: A) => R) => (...args: A) => as(looking.who as Principal, () => run(...args));
   return { connectLoopdPay: wrap(real.connectLoopdPay), payByCard: wrap(real.payByCard), setLoopdPay: wrap(real.setLoopdPay), refundLoopdPay: wrap(real.refundLoopdPay) };
 });
+vi.mock('./chip-actions', async original => {
+  const real = await original<typeof import('./chip-actions')>(), { withPortalTestSession: as } = await import('@/lib/emba/portal-session');
+  const wrap = <A extends unknown[], R>(run: (...args: A) => R) => (...args: A) => as(looking.who as Principal, () => run(...args));
+  return { saveChipIn: wrap(real.saveChipIn), hideChipGift: wrap(real.hideChipGift), refundChipGift: wrap(real.refundChipGift), stopChipGift: wrap(real.stopChipGift) };
+});
 vi.mock('./dues-actions', async original => {
   const real = await original<typeof import('./dues-actions')>(), { withPortalTestSession: as } = await import('@/lib/emba/portal-session');
   const wrap = <A extends unknown[], R>(run: (...args: A) => R) => (...args: A) => as(looking.who as Principal, () => run(...args));
@@ -62,7 +67,7 @@ function fakeStripe() {
   const sessions = new Map<string, PaySession>(), refunds: string[] = [], state = { ready: false };
   const api: PayApi = { createAccount: async () => 'acct_test100000', accountReady: async () => state.ready, onboardingLink: async account => `https://connect.stripe.test/${account}`,
     checkout: async input => { const id = `cs_test_${sessions.size + 1}0000000`; sessions.set(id, { paid: false, intent: null, metadata: input.metadata }); return `https://checkout.stripe.test/${id}`; },
-    session: async (_account, id) => sessions.get(id) ?? { paid: false, intent: null, metadata: {} }, refund: async (_account, intent) => { refunds.push(intent); } };
+    session: async (_account, id) => sessions.get(id) ?? { paid: false, intent: null, metadata: {} }, refund: async (_account, intent) => { refunds.push(intent); }, windowCheckout: async () => ({ id: 'cs_test_w', secret: 'cs_test_w_secret' }), subscription: async () => 'active', stopSubscription: async () => {} };
   stripe.api = api;
   return { api, state, refunds, pay: (id: string) => sessions.set(id, { ...sessions.get(id)!, paid: true, intent: `pi_${id}` }) };
 }
@@ -109,7 +114,8 @@ it('an organizer sets dues, sees who has paid, and confirms', async () => {
   const list = screen.getByRole('heading', { name: /Who has paid/ }).closest('section')!;
   expect(within(list).getByText('2 of 4 · $20')).toBeTruthy();
   expect(within(list).queryByText(/Fay/)).toBeNull();
-  expect(screen.getByText('Coming soon')).toBeTruthy();
+  // Loopd Pay, and Chip in under it: neither is on this server yet.
+  expect(screen.getAllByText('Coming soon')).toHaveLength(2);
   const copied = vi.fn(async () => {}); vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: copied } });
   fireEvent.click(within(list).getByRole('button', { name: 'Copy a reminder' }));
   expect(copied).toHaveBeenCalledWith(expect.stringMatching(/^6am Crew dues for Spring 2027 are \$10\. Pay here: .*\/groups\/.*money$/));
@@ -223,4 +229,22 @@ it('Loopd Pay: with no Stripe keys a member is offered no card, even if the roun
   await money(dev);
   expect(screen.queryByRole('button', { name: /^Pay / })).toBeNull();
   expect(screen.getByRole('link', { name: 'Venmo $10' })).toBeTruthy();
+});
+
+it('an organizer switches Chip in on, gets the link to send, and a member is shown none of it', async () => {
+  const { maya, dev, scope } = await crew(), s = fakeStripe();
+  await connectPay(t.db, maya, scope, s.api, { back: URLS.back }); s.state.ready = true;
+  const first = await money(maya);
+  const card = () => within(screen.getByRole('region', { name: /^Chip in/ }));
+  expect(card().queryByRole('button', { name: 'Copy the link' })).toBeNull();
+  fireEvent.click(within(card().getByRole('group', { name: 'Chip in' })).getByRole('button', { name: 'On' }));
+  await waitFor(() => expect(card().getByText('Chip in is on.')).toBeTruthy());
+  first.unmount();
+  const second = await money(maya);
+  expect(card().getByText('board.test/chip/sixam')).toBeTruthy();
+  expect(card().getByRole('button', { name: 'Copy the link' })).toBeTruthy();
+  preview('money-chip-in');
+  second.unmount();
+  await money(dev);
+  expect(screen.queryByRole('region', { name: /^Chip in/ })).toBeNull();
 });

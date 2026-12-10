@@ -17,7 +17,7 @@ export type Paying = { personId: string; name: string; face: string; state: 'non
 
 const COVERS = { term: 'a term', year: 'a year', once: 'once' } as const;
 const WAY = { pay: 'Loopd Pay', venmo: 'Venmo', manual: 'Zelle or cash' } as const;
-const Said = ({ result, otherwise }: { result: PortalResult; otherwise?: string }) => result.message || otherwise
+export const Said = ({ result, otherwise }: { result: PortalResult; otherwise?: string }) => result.message || otherwise
   ? <p className="lp-mb-note" role={result.status === 'error' ? 'alert' : 'status'} data-warn={result.status === 'error' || undefined}>{result.message || otherwise}</p> : null;
 
 /** What a member owes, the ways to pay it, and where their own payment stands. */
@@ -48,7 +48,7 @@ export function DuesCard({ scope, base, group, dues, mine, venmoLink, card, fini
 }
 
 /** An Off / On pair, as the join link has. */
-function Switch({ on, set, label, disabled }: { on: boolean; set: (next: boolean) => void; label: string; disabled: boolean }) {
+export function Switch({ on, set, label, disabled }: { on: boolean; set: (next: boolean) => void; label: string; disabled: boolean }) {
   return <span className="lp-mb-seg" role="group" aria-label={label}>
     {([[false, 'Off'], [true, 'On']] as const).map(([value, word]) => <button key={word} type="button" aria-pressed={on === value} disabled={disabled} onClick={() => set(value)}>{word}</button>)}</span>;
 }
