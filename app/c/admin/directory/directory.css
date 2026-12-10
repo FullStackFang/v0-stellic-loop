@@ -127,6 +127,7 @@
   .dr-page .cs-adm-main { display: flex; flex-direction: column; min-height: 0; padding-bottom: 24px; overflow-y: auto; scrollbar-width: none; }
   .dr-page .cs-adm-main > * { flex: none; }
   .dr-page .cs-adm-main > .dr-grid, .dr-page .cs-adm-main > .dr-door { flex: 1 1 auto; min-height: 0; }
+  .dr-page .cs-adm-main > .tm { flex: 1 1 auto; min-height: 560px; }
   .dr-page .dr-grid { align-items: stretch; }
   .dr-page .dr-grid > .dr-list, .dr-page .dr-grid > .dr-card, .dr-page .dr-door { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; align-content: start; }
   /* The name pill sat above the card's edge; in a scrolling card it rides at the top instead. */

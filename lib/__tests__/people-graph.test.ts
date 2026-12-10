@@ -8,6 +8,7 @@ import { goWith } from '@/lib/campus/intents';
 import { callName, contactFor, contacts, forgetLinkTries, linkContact, pasteLinkedins, peopleReady, photoOf, setLinkedin, setNote, setPull } from '@/lib/people/contacts';
 import { pairsOf, setTie, tieTable, tiesOf } from '@/lib/people/ties';
 import { groupsOf, place, roster, unplace } from '@/lib/people/roster';
+import { placeMap, tieMap } from '@/lib/people/tie-map';
 import { derive, deriveProfile, profile, saveStated, type PlanFact } from '@/lib/people/group-profile';
 import { answerCondition, assign, checkIn, correctedKinds, freezeForecasts, recordCondition, researchRows, toCsv } from '@/lib/people/research';
 import { groupContext, openConditions, personContext } from '@/lib/people/context';
@@ -167,6 +168,28 @@ describe('ties', () => {
     const rows = await tieTable(t.db, [a, b]);
     expect(rows.map(row => [row.from, row.to, row.level, row.means])).toEqual([[a, b, 3, 'would come because they are coming'], [b, a, 2, 'would chat at an event']]);
     expect((await tiesOf(t.db, a)).map(row => row.level)).toEqual([3, 2, 1, 1]);
+  });
+});
+
+describe('tie map', () => {
+  it('gives every classmate a still place, one row per direction, and bigger blots to those people come for', async () => {
+    const [a, b, c] = [await classmate('a@cornell.edu', 'Ann A'), await classmate('b@cornell.edu', 'Bob B'), await classmate('c@cornell.edu', 'Cy C')];
+    await setTie(t.db, b, a, 3, 'from'); await setTie(t.db, c, a, 3, 'from');
+    const map = await tieMap(t.db, 'emba-nyc-2027'), at = (id: string) => map.people.findIndex(person => person.id === id);
+    expect(map.people).toHaveLength(3);
+    expect(map.ties).toHaveLength(4);
+    expect(map.ties).toEqual(expect.arrayContaining([{ a: at(b), b: at(a), l: 3, s: 'guess', g: 3, n: null }, { a: at(a), b: at(b), l: 2, s: 'guess', g: 2, n: null }]));
+    expect(map.people[at(a)].r).toBeGreaterThan(map.people[at(b)].r);
+    expect(map.people.every(person => Number.isFinite(person.x) && Number.isFinite(person.y))).toBe(true);
+    expect((await tieMap(t.db, 'emba-nyc-2027')).people.map(person => [person.x, person.y])).toEqual(map.people.map(person => [person.x, person.y]));
+  });
+
+  it('keeps blots from sitting on each other and pulls tied people closer than strangers', () => {
+    const r = Array.from({ length: 12 }, () => 15), { x, y } = placeMap(r, r.map(() => -1), 0, [{ a: 0, b: 1, l: 3 }, { a: 1, b: 0, l: 3 }]);
+    const far = (i: number, j: number) => Math.hypot(x[i] - x[j], y[i] - y[j]);
+    for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) expect(far(i, j)).toBeGreaterThan(30);
+    const others = Array.from({ length: 10 }, (_, k) => far(0, k + 2));
+    expect(far(0, 1)).toBeLessThan(others.reduce((s, v) => s + v) / others.length);
   });
 });
 

@@ -201,6 +201,13 @@ A view over every check-in Loopd has: `campus_outing_member.checked_in_at`, `cam
 - Old `contact_tie` marks carry over both ways as guesses (Know 1, Friends 2, Close 3) once; the table stays as an archive. `person_tie_v` keeps its columns for old readers.
 - Later: the "I'm in if" change adds its branches to `tie_evidence_v` (named, came with, went without, accepted), which needs the named person's contact kept on the pact; an event read; the organizer's map (mockup first).
 
+### D18. The organizer's tie map
+
+- A Tie map tab in /c/admin/directory, picked as A “Paper, press” from public/demo/mockups-tie-map.html. One canvas: every classmate is their animal on an ink blot (lib/campus/ink-blot.ts), bigger when more people would come for them. The directory photo is not drawn on the map (real photos made it hard to read); it shows on the Picked card, with the animal over its corner.
+- `tieMap(cohort)` (lib/people/tie-map.ts) reads people, every direction from `tie_level_v`, groups and deal pledges, and places everyone on the server with a seeded force step (`placeMap`), so the same class and ties always come out the same. Groups with one classmate, or all of them, are left out of the layout and the slices.
+- Nothing moves on its own: frames are drawn only while dragging, zooming, gliding to a searched name, or the 150 ms fade of a pressed person's lines. No lines until a press; colour says guess / said / did, an arrow says who comes for whom.
+- Panels over the canvas: slices (Everyone, each group, each deal's I'm in list), Find, Ask first (most come for them), New faces to introduce (no tie yet, with who could introduce them), the Picked card with a pill to mark their ties in People, and a key.
+
 ## Risks / Trade-offs
 
 - [Classmates' details are personal data] → class list SQL stays out of git; tables have RLS on and all grants revoked; only admin pages and server jobs read them; privacy page gains a line; `/remove-me` deletes a contact by email.

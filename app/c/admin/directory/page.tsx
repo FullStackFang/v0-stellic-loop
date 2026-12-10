@@ -11,13 +11,15 @@ import { TIE, pairsOf, type Pair } from '@/lib/people/ties';
 import { allGroups, groupKey, groupsOf, parseGroupKey, roster, type Group } from '@/lib/people/roster';
 import { CADENCES, CADENCE_LABEL, DECIDES, DECIDES_LABEL, FLOOR, profile, type Derived, type Stated } from '@/lib/people/group-profile';
 import { doorList, researchOn } from '@/lib/people/research';
+import { tieMap } from '@/lib/people/tie-map';
 import { siteBar } from '../../site-bar';
+import { TieMap } from './tie-map';
 import { checkInAction, classGroupAction, deriveNowAction, pasteLinkedinsAction, placeAction, saveProfileAction, setLinkedinAction, setNoteAction, setPullAction, setTieAction, unplaceAction } from './actions';
 import './directory.css';
 
 export const dynamic = 'force-dynamic';
 
-const TABS = { people: 'People', groups: 'Groups', door: 'Door', research: 'Research' } as const;
+const TABS = { people: 'People', map: 'Tie map', groups: 'Groups', door: 'Door', research: 'Research' } as const;
 type Tab = keyof typeof TABS;
 const SORTS = { name: 'A–Z', pull: 'Pulls people in', ties: 'Most ties' } as const;
 type Sort = keyof typeof SORTS;
@@ -77,6 +79,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   if (!await peopleReady(db())) return frame(<p className="cs-adm-lede">Not set up yet: run migration 20261211100000_people_graph.sql, then the class list.</p>);
   const back = <input type="hidden" name="back" value={here} />;
 
+  if (tab === 'map') return frame(await mapTab());
   if (tab === 'groups') return frame(await groupsTab());
   if (tab === 'door') return frame(await doorTab());
   if (tab === 'research') return frame(await researchTab());
@@ -189,6 +192,16 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
           </ul>
         </section>}
       </div>}
+    </>;
+  }
+
+  async function mapTab() {
+    const data = await tieMap(db(), cohort);
+    const pairs = new Set(data.ties.map(tie => [tie.a, tie.b].sort().join())).size;
+    return <>
+      <div className="cs-adm-top"><h1>Tie map</h1><p className="dr-sum">{data.people.length} people · {pairs} ties · {data.ties.filter(tie => tie.l === 3).length} come for someone</p></div>
+      {data.people.length === 0 ? <p className="cs-adm-lede">Nobody in this class yet. Run the class list SQL.</p>
+        : <TieMap data={data} peopleHref={`${href({ tab: 'people', c: undefined, q: undefined })}&c=`} />}
     </>;
   }
 

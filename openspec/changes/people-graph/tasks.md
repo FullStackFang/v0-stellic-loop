@@ -74,7 +74,7 @@
 - [x] 12.3 People tab: Name / Chat / Comes for, the follow row, "Out together N×"
 - [ ] 12.4 "I'm in if" evidence branches (with the im-in-if change; needs the named contact on the pact)
 - [ ] 12.5 An event read (`eventContext`) for one plan's invitees
-- [ ] 12.6 (mockup first) The organizer's map: who to ask first, new faces to introduce
+- [x] 12.6 (mockup first; A picked, built as the Tie map tab, D18) The organizer's map: who to ask first, new faces to introduce
 
 ## 10. Hand-over
 

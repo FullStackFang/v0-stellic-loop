@@ -1,0 +1,121 @@
+/* The organizer's tie map (/c/admin/directory?tab=map), A "Paper, press" from public/demo/mockups-tie-map.html: the canvas
+   is the whole picture, the panels lie over it. Soft shadows, a pill on everything that can be pressed, no bar drawn. */
+.tm { --t-guess-bg: oklch(95% 0.006 250); --t-said-bg: oklch(93% 0.06 75); --t-did: oklch(47.6% 0.15 250);
+  position: relative; flex: 1 1 auto; min-height: 560px; font-size: 14px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.tm * { scrollbar-width: none; } .tm ::-webkit-scrollbar { display: none; }
+:where(.tm) button { font: inherit; color: inherit; letter-spacing: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+:where(.tm) h2, :where(.tm) p { margin: 0; }
+
+.tm-stage { position: absolute; inset: 0; border-radius: 20px; overflow: hidden; background: var(--cs-paper); box-shadow: var(--cs-soft-hi); }
+.tm-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.tm-stage canvas.drag { cursor: grabbing; } .tm-stage canvas.over { cursor: pointer; }
+.tm-top { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; pointer-events: none; z-index: 4; }
+.tm-top > * { pointer-events: auto; }
+.tm-left { position: absolute; left: 14px; top: 64px; bottom: 14px; width: 252px; display: flex; flex-direction: column; gap: 22px; padding-top: 14px; overflow-y: auto; z-index: 3; }
+.tm-right { position: absolute; right: 14px; top: 64px; width: 336px; max-height: calc(100% - 78px); padding-top: 14px; overflow-y: auto; z-index: 3; }
+.tm-bottom { position: absolute; left: 276px; right: 360px; bottom: 14px; display: flex; justify-content: center; align-items: flex-end; gap: 8px; z-index: 3; pointer-events: none; }
+.tm-bottom > * { pointer-events: auto; flex: none; }
+
+.tm-card { position: relative; flex: none; border-radius: 18px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.tm-card.hi { box-shadow: var(--cs-soft-hi); }
+.tm-tab { position: absolute; top: -13px; left: 14px; z-index: 2; display: inline-flex; align-items: center; gap: 8px; height: 27px; padding: 0 13px; border-radius: 99px; background: var(--cs-ink); color: var(--cs-paper); font-size: 13px; font-weight: 660; white-space: nowrap; }
+.tm-tab small { font-weight: 520; opacity: .72; }
+.tm-tab.lime { background: var(--cs-field); color: var(--cs-ink); box-shadow: var(--cs-soft); }
+.tm-sub { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 11px; border-radius: 99px; font-size: 12.5px; font-weight: 660; background: color-mix(in oklch, var(--cs-field) 40%, var(--cs-paper)); }
+.tm-sub small { font-weight: 540; opacity: .7; font-size: 12px; }
+
+.tm-seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 99px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.tm-seg button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 620; white-space: nowrap; }
+.tm-seg button small { font-weight: 540; opacity: .65; }
+.tm-seg button:hover { background: color-mix(in oklch, var(--cs-ink) 6%, var(--cs-paper)); }
+.tm-seg button[aria-pressed="true"] { background: var(--cs-ink); color: var(--cs-paper); }
+
+.tm-find { position: relative; }
+.tm-find label { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px 0 14px; border-radius: 99px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.tm-find label b { font-size: 12.5px; font-weight: 660; }
+.tm-find input { width: 120px; height: 26px; padding: 0 10px; border: 0; border-radius: 99px; font: inherit; font-size: 13px; background: color-mix(in oklch, var(--cs-ink) 5%, var(--cs-paper)); outline: 0; }
+.tm-hits { position: absolute; top: 44px; left: 0; width: 260px; display: grid; gap: 4px; padding: 8px; border-radius: 16px; background: var(--cs-paper); box-shadow: var(--cs-soft-hi); }
+
+.tm-pp { display: inline-flex; align-items: center; gap: 9px; min-width: 0; height: 38px; padding: 0 14px 0 4px; border-radius: 99px; background: var(--cs-paper); box-shadow: var(--cs-soft); text-align: left; }
+.tm-pp:hover { box-shadow: var(--cs-soft-hi); }
+.tm-pp[aria-pressed="true"] { background: var(--cs-ink); color: var(--cs-paper); box-shadow: none; }
+.tm-who { display: grid; line-height: 1.15; min-width: 0; }
+.tm-pp b { font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-pp small { font-size: 11.5px; opacity: .68; white-space: nowrap; }
+.tm-pp.sm { height: 28px; padding: 0 10px 0 3px; gap: 6px; box-shadow: none; background: color-mix(in oklch, var(--cs-field) 34%, var(--cs-paper)); }
+.tm-pp.sm b { font-size: 12.5px; font-weight: 620; }
+.tm-n3 { margin-left: auto; padding-left: 8px; font-weight: 740; font-size: 15px; letter-spacing: -0.03em; }
+/* A face on its own blot, drawn once to a small picture. */
+.tm-fb { width: 32px; height: 32px; flex: none; object-fit: contain; }
+.tm-pp.sm .tm-fb { width: 24px; height: 24px; }
+.tm-fb.big { width: 76px; height: 76px; margin: -6px; }
+
+.tm-tg { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 99px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.tm-tg.guess { background: var(--t-guess-bg); color: var(--cs-mute); }
+.tm-tg.said { background: var(--t-said-bg); color: oklch(38% 0.09 60); }
+.tm-tg.did { background: var(--t-did); color: #fff; }
+.tm-tg.was { color: var(--cs-mute); box-shadow: inset 0 0 0 1px var(--cs-line); }
+.tm-tg.each { background: var(--cs-field); color: var(--cs-ink); }
+.tm-over { color: var(--cs-mute); font-size: 11.5px; }
+
+.tm-rail { padding: 22px 10px 10px; }
+.tm-list { display: grid; gap: 5px; }
+.tm-list .tm-pp { width: 100%; }
+.tm-nf { display: grid; gap: 4px; padding: 6px; border-radius: 14px; background: color-mix(in oklch, var(--cs-field) 18%, var(--cs-paper)); }
+.tm-nf + .tm-nf { margin-top: 5px; }
+.tm-nf > .tm-pp { height: 34px; box-shadow: none; }
+.tm-via { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding-left: 4px; font-size: 12px; color: var(--cs-mute); }
+.tm-via .tm-pp.sm { height: 26px; }
+.tm-more { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; margin-top: 6px; border-radius: 99px; font-size: 12px; font-weight: 620; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+
+.tm-pc { padding: 18px 14px 12px; }
+.tm-head { display: flex; align-items: center; gap: 12px; }
+.tm-head h2 { font-size: 18px; font-weight: 720; letter-spacing: -0.03em; line-height: 1.15; }
+.tm-gs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.tm-gch { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 99px; font-size: 11.5px; font-weight: 600; background: color-mix(in oklch, var(--cs-ink) 7%, var(--cs-paper)); }
+.tm-gch.mark { background: var(--cs-field); color: var(--cs-ink); }
+.tm-gch.go { background: var(--cs-action); color: var(--cs-paper); transition: background .15s; }
+.tm-gch.go:hover { background: var(--cs-action-hover); }
+.tm-sec { position: relative; margin-top: 18px; padding: 16px 6px 6px; border-radius: 14px; background: color-mix(in oklch, var(--cs-ink) 3.5%, var(--cs-paper)); }
+.tm-sec > .tm-sub { position: absolute; top: -11px; left: 10px; }
+.tm-row { display: grid; grid-template-columns: 24px auto minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; padding: 4px 6px; border-radius: 11px; text-align: left; background: var(--cs-paper); box-shadow: 0 1px 2px var(--cs-shade); }
+.tm-row + .tm-row { margin-top: 3px; }
+.tm-row:hover { box-shadow: var(--cs-soft); }
+.tm-row .tm-fb { width: 24px; height: 24px; }
+.tm-row b { font-size: 13px; font-weight: 640; white-space: nowrap; }
+.tm-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
+.tm-empty { padding: 4px 8px; font-size: 12.5px; color: var(--cs-mute); }
+.tm-stackrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--cs-mute); }
+.tm-stack { display: flex; }
+.tm-stack button { margin-left: -8px; border-radius: 50%; } .tm-stack button:first-child { margin-left: 0; }
+.tm-stack .tm-fb { width: 26px; height: 26px; }
+.tm-intro, .tm-hint { margin-top: 14px; padding: 12px; border-radius: 14px; font-size: 13px; background: color-mix(in oklch, var(--cs-field) 22%, var(--cs-paper)); }
+.tm-hint { margin-top: 4px; }
+.tm-pps { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+
+/* The key: how many come for each person as a small histogram, and what each line means. */
+.tm-key { display: flex; align-items: flex-end; gap: 14px; padding: 18px 14px 10px; }
+.tm-hist { display: flex; align-items: flex-end; gap: 3px; height: 34px; }
+.tm-hist span { display: grid; justify-items: center; gap: 2px; font-size: 10px; color: var(--cs-mute); }
+.tm-hist i { width: 14px; border-radius: 3px 3px 1px 1px; background: var(--cs-field-shadow); }
+.tm-lines { display: grid; gap: 3px; font-size: 11px; color: var(--cs-mute); }
+.tm-lines span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tm-zoom { display: inline-flex; gap: 3px; padding: 3px; border-radius: 99px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.tm-zoom button { min-width: 30px; height: 30px; padding: 0 10px; border-radius: 99px; font-weight: 700; font-size: 14px; background: color-mix(in oklch, var(--cs-ink) 5%, var(--cs-paper)); transition: background .15s, color .15s; }
+.tm-zoom button:hover { background: var(--cs-ink); color: var(--cs-paper); }
+
+/* A phone: the picture first at a fixed height, the panels after it in the page's own scroll. */
+@media (max-width: 899px) {
+  .tm { min-height: 0; display: flex; flex-direction: column; gap: 22px; }
+  .tm-stage { position: relative; height: 440px; order: 1; }
+  .tm-top { position: static; order: 0; }
+  .tm-bottom { position: static; order: 2; justify-content: flex-start; flex-wrap: wrap; }
+  .tm-right { position: static; order: 3; width: auto; max-height: none; padding-top: 12px; overflow: visible; }
+  .tm-left { position: static; order: 4; width: auto; padding-top: 0; overflow: visible; }
+}
+
+/* The picked person's directory photo, only here: the map itself draws everyone as their animal, with that animal
+   on its blot tucked over the photo's corner so the two are read as one person. */
+.tm-photo { position: relative; flex: none; width: 92px; height: 92px; margin: 0 6px 6px 0; }
+.tm-photo img:first-child { display: block; width: 92px; height: 92px; border-radius: 22px; object-fit: cover; box-shadow: var(--cs-soft); }
+.tm-photo .tm-fb { position: absolute; right: -12px; bottom: -12px; width: 40px; height: 40px; }
