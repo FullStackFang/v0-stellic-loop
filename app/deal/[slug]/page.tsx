@@ -74,8 +74,8 @@ export default async function DealPage({ params }: Props) {
     </div>
 
     <figure className="dl-cover">
-      {/* eslint-disable-next-line @next/next/no-img-element -- a stand-in photo from Unsplash until the venue sends one */}
-      <img src={deal.photo} alt={`Inside ${venue}`} />
+      {/* eslint-disable-next-line @next/next/no-img-element -- one fixed picture, already sized for the page */}
+      <img src={deal.photo} alt={deal.title} />
     </figure>
     <iframe className="dl-map" title={`Map of ${deal.where}`} src={`https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${lat}%2C${lon}`} />
 

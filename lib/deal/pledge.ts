@@ -17,8 +17,8 @@ export const DEALS: Record<string, Deal> = {
     where: "Granny Annie's, 425 Main St",
     at: [40.7586086, -73.9528404],
     area: 'Roosevelt Island',
-    // A stand-in (Unsplash, free to use) until Granny Annie's sends a photo of its own room.
-    photo: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=1200&q=75&auto=format&fit=crop',
+    // The night's own artwork (chatgibbity-hero.png), widened to 5:2 with stretched fabric so a phone's crop keeps it all.
+    photo: '/deal/granny-annies.webp',
     organizer: 'Stephen',
     host: 'Stephen Fang',
     about: "End the semester with Cornell Tech at Granny Annie's. Say you're in with your Cornell email. At 20 of us, everyone gets two drinks for $12; at 40, the bar opens the back room and puts out fries.",
