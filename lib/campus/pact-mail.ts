@@ -112,6 +112,41 @@ export function pactInviteMail(from: PactFrom, about: PactAbout, links: PactLink
   };
 }
 
+/**
+ * To the sender, once, after Maybe: nothing goes to the people they picked until they press this, so nobody can send
+ * invitations in someone else's name by typing their address.
+ */
+export function pactProveMail(about: PactAbout, links: PactLinks & { send: string }): PactMail {
+  const buttons: [string, string][] = [['Send my invitations', links.send]];
+  return {
+    subject: 'Send your invitations',
+    text: plain(['Send your invitations for', ...told(about), '', 'Nothing goes to the people you picked until you press this. If you did not say Maybe, ignore this email.'], buttons, links),
+    html: frame({ preview: `Nothing goes out until you press it · ${about.title}`, lead: 'Send your invitations for', about, buttons, links }),
+  };
+}
+
+/** To a sender, once per no: gentle, with Go anyway and Pick someone else. `who` is the person they picked, if named. */
+export function pactDeclinedMail(who: string | null, about: PactAbout, links: PactLinks & { go: string }): PactMail {
+  const line = `${who ?? 'One of your people'} can’t make it to`;
+  const buttons: [string, string][] = [['Go anyway', links.go], ['Pick someone else', links.page]];
+  return {
+    subject: `${who ?? 'One of your people'} can’t make it`,
+    text: plain([`${line} ${about.title}.`, '', ...told(about).slice(1)], buttons, links),
+    html: frame({ preview: `${about.title} · ${when(about)}`, lead: line, about, buttons, links }),
+  };
+}
+
+/** To a sender, once, when the deadline passes with picks unanswered. `names` are those picks, as the sender named them. */
+export function pactExpiredMail(names: string[], about: PactAbout, links: PactLinks & { go: string }): PactMail {
+  const who = names.length ? list(names) : 'your people';
+  const buttons: [string, string][] = [['Go anyway', links.go]];
+  return {
+    subject: `No answer from ${who}`,
+    text: plain([`No answer from ${who} for ${about.title}.`, '', ...told(about).slice(1)], buttons, links),
+    html: frame({ preview: `${about.title} · ${when(about)}`, lead: `No answer from ${who} for`, about, buttons, links }),
+  };
+}
+
 /** "It's on": sent once to each person confirmed together. `withNames` are the others, as they may be named to this reader. */
 export function pactOnMail(withNames: string[], about: PactAbout, links: PactLinks): PactMail {
   const others = list(withNames), say = others ? `You and ${others} are in.` : 'You’re in.';

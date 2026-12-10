@@ -2,7 +2,7 @@
 // something the code does not send. Run: npx tsx scripts/pact-mail-preview.ts
 // Output: public/demo/mockups-im-in-if-email.html (not tracked), open at /demo/mockups-im-in-if-email.html
 import { writeFileSync } from 'node:fs';
-import { pactInviteMail, pactOnMail, type PactMail } from '../lib/campus/pact-mail';
+import { pactDeclinedMail, pactExpiredMail, pactInviteMail, pactOnMail, pactProveMail, type PactMail } from '../lib/campus/pact-mail';
 
 // The deal's own stand-in photo (lib/deal/pledge.ts), cut square.
 const about = { title: 'Innovation Wrap Up', photo: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=228&h=228&q=75&auto=format&fit=crop', date: { month: 'Dec', day: '12', full: 'Saturday, December 12' }, time: '5:45 PM', where: "Granny Annie's", offer: { line: '2 drinks for $12', at: 20 }, going: 12 };
@@ -53,6 +53,11 @@ ${phone('Close: named', pactInviteMail({ names: ['Maya'], others: 0 }, about, li
 ${phone('Not close: no name', pactInviteMail({ names: [], others: 1 }, about, links))}
 ${phone('Three asked in the wait', pactInviteMail({ names: ['Maya'], others: 2 }, about, links))}
 ${phone('It’s on', pactOnMail(['Sam'], { ...about, going: 14 }, links))}
+</div>
+<div class="row" style="margin-top:34px">
+${phone('To the sender: prove the address', pactProveMail(about, { ...links, send: '#send' }))}
+${phone('To the sender: a no', pactDeclinedMail('Sam', about, { ...links, go: '#go' }))}
+${phone('To the sender: no answer', pactExpiredMail(['Priya', 'Dev'], about, { ...links, go: '#go' }))}
 </div>
 </body></html>`;
 writeFileSync('public/demo/mockups-im-in-if-email.html', page);

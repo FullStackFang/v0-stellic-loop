@@ -22,21 +22,28 @@ const ATTEMPTS = 4, BATCH = 50, CLAIM_MS = 120_000;
 
 // ---- Signed links: one person, one plan, one action. No sign-in needed to press one. ----
 
-const mac = (body: string) => createHmac('sha256', sessionSecret()).update(`intent-link:${body}`).digest('base64url');
-export function linkToken(personId: string, planId: string, action: LinkAction): string {
-  const body = Buffer.from(JSON.stringify([personId, planId, action])).toString('base64url');
-  return `${body}.${mac(body)}`;
+const mac = (prefix: string, body: string) => createHmac('sha256', sessionSecret()).update(`${prefix}${body}`).digest('base64url');
+/** A signed token of a few strings. The prefix keeps one kind of link from being read as another. */
+export function signed(prefix: string, parts: string[]): string {
+  const body = Buffer.from(JSON.stringify(parts)).toString('base64url');
+  return `${body}.${mac(prefix, body)}`;
 }
-export function readLinkToken(token: string): { personId: string; planId: string; action: LinkAction } | null {
+/** The strings a token signed under this prefix carries, or null when it is not one. */
+export function readSigned(prefix: string, token: string): unknown[] | null {
   const dot = token.indexOf('.');
   if (dot < 1 || token.length > 400) return null;
-  const body = token.slice(0, dot), given = Buffer.from(token.slice(dot + 1)), want = Buffer.from(mac(body));
+  const body = token.slice(0, dot), given = Buffer.from(token.slice(dot + 1)), want = Buffer.from(mac(prefix, body));
   if (given.length !== want.length || !timingSafeEqual(given, want)) return null;
   try {
-    const [personId, planId, action] = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as unknown[];
-    if (typeof personId !== 'string' || typeof planId !== 'string' || !['can', 'cant', 'leave', 'again'].includes(action as string)) return null;
-    return { personId, planId, action: action as LinkAction };
+    const parts = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as unknown;
+    return Array.isArray(parts) ? parts : null;
   } catch { return null; }
+}
+export const linkToken = (personId: string, planId: string, action: LinkAction): string => signed('intent-link:', [personId, planId, action]);
+export function readLinkToken(token: string): { personId: string; planId: string; action: LinkAction } | null {
+  const [personId, planId, action] = readSigned('intent-link:', token) ?? [];
+  if (typeof personId !== 'string' || typeof planId !== 'string' || !['can', 'cant', 'leave', 'again'].includes(action as string)) return null;
+  return { personId, planId, action: action as LinkAction };
 }
 export const linkUrl = (personId: string, planId: string, action: LinkAction) => appUrl(`/api/intent-link/${linkToken(personId, planId, action)}`);
 
