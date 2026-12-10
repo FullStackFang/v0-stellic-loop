@@ -6,7 +6,7 @@ import { createWorkspace } from '@/lib/emba/workspaces';
 import { findCampus } from '@/lib/campus/listings';
 import { goWith } from '@/lib/campus/intents';
 import { callName, contactFor, contacts, forgetLinkTries, linkContact, pasteLinkedins, peopleReady, photoOf, setLinkedin, setNote, setPull } from '@/lib/people/contacts';
-import { pairsOf, setTie, tieTable, tiesOf } from '@/lib/people/ties';
+import { nextPair, pairKey, pairsOf, setTie, tieTable, tiesOf } from '@/lib/people/ties';
 import { groupsOf, place, roster, unplace } from '@/lib/people/roster';
 import { placeMap, tieMap } from '@/lib/people/tie-map';
 import { derive, deriveProfile, profile, saveStated, type PlanFact } from '@/lib/people/group-profile';
@@ -168,6 +168,18 @@ describe('ties', () => {
     const rows = await tieTable(t.db, [a, b]);
     expect(rows.map(row => [row.from, row.to, row.level, row.means])).toEqual([[a, b, 3, 'would come because they are coming'], [b, a, 2, 'would chat at an event']]);
     expect((await tiesOf(t.db, a)).map(row => row.level)).toEqual([3, 2, 1, 1]);
+  });
+});
+
+describe('guess', () => {
+  it('asks about pairs with no guess yet, follows a person along, and leaves out the ones skipped', async () => {
+    const [a, b, c] = [await classmate('a@cornell.edu', 'Ann A'), await classmate('b@cornell.edu', 'Bob B'), await classmate('c@cornell.edu', 'Cy C')];
+    await setTie(t.db, a, b, 2);
+    for (let i = 0; i < 5; i++) expect(pairKey(...(await nextPair(t.db, 'emba-nyc-2027'))!)).not.toBe(pairKey(a, b));
+    const next = await nextPair(t.db, 'emba-nyc-2027', { from: b });
+    expect(next).toEqual([b, c]);
+    expect(await nextPair(t.db, 'emba-nyc-2027', { skip: [pairKey(a, c), pairKey(b, c)] })).toBeNull();
+    expect(await nextPair(t.db, 'emba-nyc-2027', { from: b, skip: [pairKey(b, c)] })).toEqual(expect.arrayContaining([a, c]));
   });
 });
 

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { listCampuses } from '@/lib/campus/listings';
@@ -7,19 +8,19 @@ import { campusViewer, signInHref } from '@/lib/campus/session';
 import { DEALS } from '@/lib/deal/pledge';
 import { animal, animalOf } from '@/lib/campus/animals';
 import { COHORTS, PULL, callName, contacts, peopleReady, type Cohort, type Contact } from '@/lib/people/contacts';
-import { TIE, pairsOf, type Pair } from '@/lib/people/ties';
+import { SKIPPED, TIE, nextPair, pairsOf, type Pair } from '@/lib/people/ties';
 import { allGroups, groupKey, groupsOf, parseGroupKey, roster, type Group } from '@/lib/people/roster';
 import { CADENCES, CADENCE_LABEL, DECIDES, DECIDES_LABEL, FLOOR, profile, type Derived, type Stated } from '@/lib/people/group-profile';
 import { doorList, researchOn } from '@/lib/people/research';
 import { tieMap } from '@/lib/people/tie-map';
 import { siteBar } from '../../site-bar';
 import { TieMap } from './tie-map';
-import { checkInAction, classGroupAction, deriveNowAction, pasteLinkedinsAction, placeAction, saveProfileAction, setLinkedinAction, setNoteAction, setPullAction, setTieAction, unplaceAction } from './actions';
+import { checkInAction, classGroupAction, guessAction, deriveNowAction, pasteLinkedinsAction, placeAction, saveProfileAction, setLinkedinAction, setNoteAction, setPullAction, setTieAction, unplaceAction } from './actions';
 import './directory.css';
 
 export const dynamic = 'force-dynamic';
 
-const TABS = { people: 'People', map: 'Tie map', groups: 'Groups', door: 'Door', research: 'Research' } as const;
+const TABS = { people: 'People', map: 'Tie map', guess: 'Guess', groups: 'Groups', door: 'Door', research: 'Research' } as const;
 type Tab = keyof typeof TABS;
 const SORTS = { name: 'A–Z', pull: 'Pulls people in', ties: 'Most ties' } as const;
 type Sort = keyof typeof SORTS;
@@ -43,7 +44,7 @@ const money = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}
 const share = (value: number) => `${Math.round(value * 100)}%`;
 const times = (list: { dow: number; start: string }[]) => list.map(each => `${DAY[each.dow]} ${each.start}`).join(', ');
 
-type Search = { cohort?: string; tab?: string; c?: string; g?: string; sort?: string; q?: string; deal?: string; said?: string };
+type Search = { cohort?: string; tab?: string; c?: string; g?: string; sort?: string; q?: string; deal?: string; said?: string; with?: string; pair?: string; last?: string };
 
 /**
  * The admin's people graph (openspec people-graph): the class, who is close to whom and how much each pulls people
@@ -80,6 +81,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   const back = <input type="hidden" name="back" value={here} />;
 
   if (tab === 'map') return frame(await mapTab());
+  if (tab === 'guess') return frame(await guessTab());
   if (tab === 'groups') return frame(await groupsTab());
   if (tab === 'door') return frame(await doorTab());
   if (tab === 'research') return frame(await researchTab());
@@ -202,6 +204,39 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
       <div className="cs-adm-top"><h1>Tie map</h1><p className="dr-sum">{data.people.length} people · {pairs} ties · {data.ties.filter(tie => tie.l === 3).length} come for someone</p></div>
       {data.people.length === 0 ? <p className="cs-adm-lede">Nobody in this class yet. Run the class list SQL.</p>
         : <TieMap data={data} peopleHref={`${href({ tab: 'people', c: undefined, q: undefined })}&c=`} />}
+    </>;
+  }
+
+  async function guessTab() {
+    const everyone = await contacts(db(), cohort), byId = new Map(everyone.map(person => [person.id, person]));
+    const skip = ((await cookies()).get(SKIPPED)?.value ?? '').split(',').filter(Boolean);
+    const asked = params.pair?.split('.') ?? [];
+    const pair = asked.length === 2 && asked.every(each => byId.has(each)) ? asked as [string, string] : await nextPair(db(), cohort, { from: params.with ?? null, skip });
+    const { rows: [{ n }] } = await db().query<{ n: number }>(
+      `select count(distinct (least(m.from_id, m.to_id), greatest(m.from_id, m.to_id)))::int as n
+         from contact_tie_mark m join contact c on c.id = m.from_id where m.source = 'organizer' and c.cohort = $1`, [cohort]);
+    const all = everyone.length * (everyone.length - 1) / 2;
+    const [la, lb, said] = params.last?.split('.') ?? [], lastA = byId.get(la ?? ''), lastB = byId.get(lb ?? '');
+    const answers = (a: Contact, b: Contact): Record<string, string> => ({ 1: 'Know each other by name', 2: 'Would chat', 3: 'Come for each other', '3from': `${first(a)} comes for ${first(b)}`, '3to': `${first(b)} comes for ${first(a)}`, skip: 'Not sure' });
+    const pairFields = (a: string, b: string) => <><input type="hidden" name="contact" value={a} /><input type="hidden" name="other" value={b} /><input type="hidden" name="cohort" value={cohort} /><input type="hidden" name="back" value={href({ tab: 'guess' })} /></>;
+    const [a, b] = pair ? [byId.get(pair[0])!, byId.get(pair[1])!] : [];
+    return <>
+      <div className="cs-adm-top"><h1>Guess</h1><p className="dr-sum">{n} of {all.toLocaleString()} pairs guessed · {skip.length} not sure</p></div>
+      {!a || !b ? <p className="cs-adm-lede">Every pair has a guess or a Not sure. Change any of them on a person’s card in People.</p> : <section className="dr-card dr-guess" aria-label="How close are they">
+        <h2>How close are they?</h2>
+        <div className="dr-two">
+          {[a, b].map(person => <Link key={person.id} href={href({ tab: 'people', c: person.id })} className="dr-one"><Face person={person} big /><b>{callName(person)}</b></Link>)}
+        </div>
+        <form action={guessAction} className="dr-answers">{pairFields(a.id, b.id)}
+          <div className="dr-seg">{(['1', '2'] as const).map(key => <button key={key} name="answer" value={key}>{answers(a, b)[key]}</button>)}
+            <button name="answer" value="skip" className="dr-unsure">Not sure</button></div>
+          <div className="dr-seg dr-close"><span>Close</span>{(['3', '3from', '3to'] as const).map(key => <button key={key} name="answer" value={key}>{answers(a, b)[key]}</button>)}</div>
+        </form>
+        <p className="dr-tip">Chat or close keeps {first(b)} for the next pair, so you can follow their friends along.</p>
+      </section>}
+      {lastA && lastB && said && <form action={guessAction} className="dr-last">{pairFields(lastA.id, lastB.id)}
+        <span className="dr-tag">Last: {callName(lastA)} and {callName(lastB)} · {answers(lastA, lastB)[said] ?? said}</span>
+        <button className="b" name="answer" value="undo">Undo</button></form>}
     </>;
   }
 

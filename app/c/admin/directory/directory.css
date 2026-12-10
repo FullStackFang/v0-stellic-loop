@@ -147,3 +147,23 @@
 .dr-ties .dr-follow { grid-column: 1 / -1; justify-self: end; background: color-mix(in oklch, var(--cs-field) 30%, var(--cs-paper)); }
 .dr-ties .dr-evid { height: 24px; white-space: nowrap; color: var(--cs-ink); background: color-mix(in oklch, var(--cs-action) 16%, var(--cs-paper)); }
 @media (max-width: 899px) { .dr-ties li { grid-template-columns: minmax(0, 1fr) auto; } .dr-ties li > .dr-seg { grid-column: 1 / -1; } }
+
+/* Guess (people-graph D19): the organizer guesses how close two classmates are, one pair per card, and the next comes. */
+.dr-guess { max-width: 720px; display: grid; gap: 18px; justify-items: center; padding: 34px 24px 22px; }
+.dr-page .cs-adm-main > .dr-guess { flex: none; }
+.dr-two { display: flex; justify-content: center; gap: 48px; }
+.dr-one { display: grid; justify-items: center; gap: 10px; padding: 10px 14px; border-radius: 18px; transition: background .15s; }
+.dr-one:hover { background: color-mix(in oklch, var(--cs-ink) 5%, transparent); }
+.dr-one .dr-face.big { width: 132px; height: 132px; }
+.dr-one b { font-size: 16px; font-weight: 680; }
+.dr-answers { display: grid; justify-items: center; gap: 10px; }
+.dr-answers .dr-seg > button { height: 36px; padding: 0 16px; font-size: 14px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.dr-answers .dr-seg > button:hover { background: var(--cs-ink); color: var(--cs-paper); }
+.dr-answers .dr-seg { gap: 6px; padding: 5px; }
+.dr-answers .dr-unsure { color: var(--cs-mute); }
+.dr-close { align-items: center; background: color-mix(in oklch, var(--cs-field) 45%, var(--cs-paper)); }
+.dr-close > span { display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 700; background: var(--cs-ink); color: var(--cs-field); }
+.dr-tip { padding: 8px 14px; border-radius: 99px; font-size: 12.5px; color: var(--cs-mute); background: color-mix(in oklch, var(--cs-ink) 4%, var(--cs-paper)); }
+.dr-last { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.dr-last .b { border: 0; cursor: pointer; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+@media (max-width: 899px) { .dr-two { gap: 16px; } .dr-one .dr-face.big { width: 96px; height: 96px; } }

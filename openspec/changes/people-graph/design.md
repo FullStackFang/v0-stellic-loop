@@ -208,6 +208,11 @@ A view over every check-in Loopd has: `campus_outing_member.checked_in_at`, `cam
 - Nothing moves on its own: frames are drawn only while dragging, zooming, gliding to a searched name, or the 150 ms fade of a pressed person's lines. No lines until a press; colour says guess / said / did, an arrow says who comes for whom.
 - Panels over the canvas: slices (Everyone, each group, each deal's I'm in list), Find, Ask first (most come for them), New faces to introduce (no tie yet, with who could introduce them), the Picked card with a pill to mark their ties in People, and a key.
 
+### D19. Guess: the organizer seeds ties a pair at a time
+
+- A Guess tab in /c/admin/directory, admin only: two classmates (directory photos, to recognise them) and how close they are, as one card. Answers: Know each other by name, Would chat, Not sure, and under Close: Come for each other, A comes for B, B comes for A. Each answer is the organizer's guess through `setTie`, the same as the People tab, so behaviour still overrides it.
+- `nextPair` picks a pair with no guess yet: after Chat or Close it keeps the second person, so guesses follow friendships along (A and B, then B and C); otherwise it starts from the people guessed about least, people who share a group first. Not sure keeps a pair out for 30 days in a cookie (short ids, at most 200 pairs). The last answer can be undone, which brings the pair back.
+- Later, not built: reading other sources into the same guesses (a WhatsApp group export, team lists, professional connections), each kept as its own source so the organizer can see where a tie came from.
 ## Risks / Trade-offs
 
 - [Classmates' details are personal data] → class list SQL stays out of git; tables have RLS on and all grants revoked; only admin pages and server jobs read them; privacy page gains a line; `/remove-me` deletes a contact by email.
