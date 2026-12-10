@@ -132,6 +132,9 @@
   /* The name pill sat above the card's edge; in a scrolling card it rides at the top instead. */
   .dr-page .dr-grid > .dr-card { padding-top: 14px; }
   .dr-page .dr-grid > .dr-card > h2 { position: sticky; top: -14px; z-index: 2; width: fit-content; margin: 0 0 12px; box-shadow: 0 0 0 10px var(--cs-paper); }
+  /* The person's face, email and LinkedIn stay pinned under the name pill while their ties scroll beneath: paper
+     across the card's full width (and up behind the pill), a hairline under it. top = pill 29 + gap 12 - padding 14. */
+  .dr-page .dr-grid > .dr-card > .dr-head { position: sticky; top: 27px; z-index: 1; margin: 0 -22px; padding: 0 22px 12px; background: var(--cs-paper); border-bottom: 1px solid var(--cs-line); box-shadow: 0 -41px 0 var(--cs-paper); }
   .dr-page .cs-adm-rail::-webkit-scrollbar, .dr-page .cs-adm-main::-webkit-scrollbar, .dr-page .dr-grid > .dr-list::-webkit-scrollbar,
   .dr-page .dr-grid > .dr-card::-webkit-scrollbar, .dr-page .dr-door::-webkit-scrollbar { display: none; }
 }
