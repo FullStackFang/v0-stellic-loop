@@ -54,7 +54,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
     return `/c/admin/directory?${next}`;
   };
   const here = href({});
-  const frame = (body: ReactNode) => <div className="cs">{bar}<main className="cs-adm">
+  const frame = (body: ReactNode) => <div className="cs dr-page">{bar}<main className="cs-adm">
     <aside className="cs-adm-rail">
       <nav aria-label="Sections">
         <Link href="/c/admin">Admin</Link>

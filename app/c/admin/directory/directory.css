@@ -117,3 +117,21 @@
 .dr-bulk textarea { padding: 9px 12px; border: 0; border-radius: 12px; font: inherit; font-size: 13px; line-height: 1.45; resize: vertical; background: color-mix(in oklch, var(--cs-ink) 4%, var(--cs-paper)); box-shadow: inset 0 0 0 1px var(--cs-line); }
 .dr-bulk form .b { justify-self: end; border: 0; cursor: pointer; background: var(--cs-action); color: var(--cs-paper); }
 @media (max-width: 899px) { .dr-face.big { width: 64px; height: 64px; } .dr-li { flex-wrap: wrap; } }
+
+/* On a laptop the page fits the window: the list and the card each scroll in their own frame, no bar drawn (as
+   .cs-own-scroll and the account card do). A phone keeps one column and the page's own scroll. */
+@media (min-width: 900px) {
+  .cs.dr-page { height: 100dvh; min-height: 0; }
+  .dr-page .cs-adm { min-height: 0; }
+  .dr-page .cs-adm-rail { overflow-y: auto; scrollbar-width: none; }
+  .dr-page .cs-adm-main { display: flex; flex-direction: column; min-height: 0; padding-bottom: 24px; overflow-y: auto; scrollbar-width: none; }
+  .dr-page .cs-adm-main > * { flex: none; }
+  .dr-page .cs-adm-main > .dr-grid, .dr-page .cs-adm-main > .dr-door { flex: 1 1 auto; min-height: 0; }
+  .dr-page .dr-grid { align-items: stretch; }
+  .dr-page .dr-grid > .dr-list, .dr-page .dr-grid > .dr-card, .dr-page .dr-door { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; align-content: start; }
+  /* The name pill sat above the card's edge; in a scrolling card it rides at the top instead. */
+  .dr-page .dr-grid > .dr-card { padding-top: 14px; }
+  .dr-page .dr-grid > .dr-card > h2 { position: sticky; top: -14px; z-index: 2; width: fit-content; margin: 0 0 12px; box-shadow: 0 0 0 10px var(--cs-paper); }
+  .dr-page .cs-adm-rail::-webkit-scrollbar, .dr-page .cs-adm-main::-webkit-scrollbar, .dr-page .dr-grid > .dr-list::-webkit-scrollbar,
+  .dr-page .dr-grid > .dr-card::-webkit-scrollbar, .dr-page .dr-door::-webkit-scrollbar { display: none; }
+}
