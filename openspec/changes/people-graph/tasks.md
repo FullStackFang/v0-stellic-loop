@@ -75,7 +75,7 @@
 - [ ] 12.4 "I'm in if" evidence branches (with the im-in-if change; needs the named contact on the pact)
 - [ ] 12.5 An event read (`eventContext`) for one plan's invitees
 - [x] 12.6 (mockup first; A picked, built as the Tie map tab, D18) The organizer's map: who to ask first, new faces to introduce
-- [x] 12.7 Guess tab: the organizer guesses ties a pair at a time, following friendships along (D19)
+- [x] 12.7 Who's close tab: the organizer drags classmates into Close and Hang out for one person at a time (D19)
 
 ## 10. Hand-over
 

@@ -88,28 +88,3 @@ export async function tiesOf(q: Q, id: string, limit = 15): Promise<TieRow[]> {
   return (await tieTable(q, [id, ...rows.map(row => row.other)])).filter(row => row.from === id || row.to === id);
 }
 
-/**
- * The next two classmates for the organizer to guess about (the Guess tab): a pair with no guess yet and not skipped.
- * Given `from`, the pair keeps that person, so guesses follow a friendship along (A and B, then B and C). Otherwise it
- * starts from the people guessed about least. People who share a group come first; the rest is left to chance.
- */
-export async function nextPair(q: Q, cohort: string, { from = null, skip = [] }: { from?: string | null; skip?: string[] } = {}): Promise<[string, string] | null> {
-  const { rows: [row] } = await q.query<{ a: string; b: string }>(
-    `with c as (select id from contact where cohort = $1),
-          marked as (select distinct least(from_id, to_id) as a, greatest(from_id, to_id) as b from contact_tie_mark where source = 'organizer'),
-          known as (select c.id, count(m.a) as k from c left join marked m on m.a = c.id or m.b = c.id group by c.id),
-          shared as (select distinct x.contact_id as a, y.contact_id as b from group_contact x join group_contact y
-                      on y.org_id = x.org_id and y.loop_id = x.loop_id and y.contact_id <> x.contact_id)
-     select x.id as a, y.id as b from known x join known y on x.id <> y.id
-      where ($2::uuid is null or x.id = $2) and ($2::uuid is not null or x.id < y.id)
-        and not exists (select 1 from marked m where m.a = least(x.id, y.id) and m.b = greatest(x.id, y.id))
-        and not (left(least(x.id, y.id)::text, 8) || '.' || left(greatest(x.id, y.id)::text, 8) = any($3::text[]))
-      order by exists (select 1 from shared s where s.a = x.id and s.b = y.id) desc, x.k + y.k, random() limit 1`,
-    [cohort, from && /^[0-9a-f-]{36}$/i.test(from) ? from : null, skip]);
-  if (!row && from) return nextPair(q, cohort, { skip });
-  return row ? [row.a, row.b] : null;
-}
-/** How a pair is named in the skip list: the start of each id, short enough for 200 pairs in one cookie. */
-export const pairKey = (a: string, b: string) => (a < b ? [a, b] : [b, a]).map(id => id.slice(0, 8)).join('.');
-/** The cookie holding the pairs the organizer was not sure about, so the Guess tab does not ask them again. */
-export const SKIPPED = 'dr_guess_skip';

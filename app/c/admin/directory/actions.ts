@@ -1,13 +1,12 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { campusViewer, type CampusViewer } from '@/lib/campus/session';
 import { createWorkspace } from '@/lib/emba/workspaces';
 import { COHORTS, pasteLinkedins, setLinkedin, setNote, setPull, type Cohort } from '@/lib/people/contacts';
-import { SKIPPED, pairKey, setTie } from '@/lib/people/ties';
+import { setTie } from '@/lib/people/ties';
 import { allGroups, parseGroupKey, place, unplace } from '@/lib/people/roster';
 import { deriveProfile, saveStated, type Stated } from '@/lib/people/group-profile';
 import { checkIn, uncheck } from '@/lib/people/research';
@@ -135,24 +134,11 @@ export async function checkInAction(data: FormData) {
   });
 }
 
-/**
- * One answer in the Guess tab: how close two classmates are, saved as the organizer's guess, then the next pair. A
- * "Chat" or "Comes for" keeps the second person for the next pair, so guesses follow a friendship along; "Not sure"
- * keeps the pair out of the deck for a month, in a cookie.
- */
-export async function guessAction(data: FormData) {
-  const a = id(data, 'contact'), b = id(data, 'other'), answer = text(data, 'answer'), cohort = text(data, 'cohort');
-  const [level, follows] = ({ '1': [1, 'both'], '2': [2, 'both'], '3': [3, 'both'], '3from': [3, 'from'], '3to': [3, 'to'], undo: [0, 'both'] } as const)[answer as '1'] ?? [null, 'both'];
-  await mark(data, async viewer => {
-    if (!a || !b) throw new Error('Pick two people.');
-    if (level !== null) await setTie(db(), a, b, level, follows, viewer.personId);
-    if (level === null || answer === 'undo') {
-      const jar = await cookies(), skipped = (jar.get(SKIPPED)?.value ?? '').split(',').filter(key => key && key !== pairKey(a, b));
-      jar.set(SKIPPED, [...skipped, ...answer === 'undo' ? [] : [pairKey(a, b)]].slice(-200).join(','), { path: '/c/admin/directory', maxAge: 60 * 60 * 24 * 30, httpOnly: true, sameSite: 'lax', secure: true });
-    }
-  });
-  const next = new URLSearchParams({ cohort: cohort in COHORTS ? cohort : 'emba-nyc-2027', tab: 'guess' });
-  if (answer === 'undo') next.set('pair', `${a}.${b}`);
-  else { next.set('last', `${a}.${b}.${answer}`); if (level && level >= 2) next.set('with', b); }
-  redirect(`/c/admin/directory?${next}`);
+/** One drop in Who's close: the organizer's guess between two classmates, both ways. 3 is Close, 2 Hang out, 0 none. */
+export async function closeToAction(contact: string, other: string, level: number): Promise<void> {
+  const viewer = await campusViewer();
+  if (!viewer?.admin) throw new Error('Only the admin can do this.');
+  const uuid = /^[0-9a-f-]{36}$/i;
+  if (!uuid.test(contact) || !uuid.test(other) || ![0, 2, 3].includes(level)) throw new Error('Not a pair.');
+  await setTie(db(), contact, other, level, 'both', viewer.personId);
 }
