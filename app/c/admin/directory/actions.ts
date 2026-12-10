@@ -47,7 +47,10 @@ export async function pasteLinkedinsAction(data: FormData) {
   if (back.startsWith('/c/admin/directory')) redirect(`${back}${back.includes('?') ? '&' : '?'}said=${encodeURIComponent(said.slice(0, 600))}`);
 }
 
-export async function setTieAction(data: FormData) { await mark(data, () => setTie(db(), id(data, 'contact'), id(data, 'other'), Number(data.get('strength')))); }
+export async function setTieAction(data: FormData) {
+  const follows = text(data, 'follows');
+  await mark(data, viewer => setTie(db(), id(data, 'contact'), id(data, 'other'), Number(data.get('strength')), follows === 'from' || follows === 'to' ? follows : 'both', viewer.personId));
+}
 
 export async function placeAction(data: FormData) {
   await mark(data, async viewer => {

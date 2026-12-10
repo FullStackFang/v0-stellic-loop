@@ -192,6 +192,15 @@ A view over every check-in Loopd has: `campus_outing_member.checked_in_at`, `cam
 - The admin page shows face, name, email and LinkedIn. Employer, title and town stay on `contact` and in `personContext` for agents to match on: anything an agent could use to match is kept even when the page hides it. Someone without a photo shows the animal they would have until they pick one.
 - The photo is the admin's alone (served only to the admin) until the person chooses it as their face in the picker: that choice is a student-facing change and waits for a mockup.
 
+### D17. Ties have a direction and a source; behaviour overrides the guess
+
+- A level says what to expect from one person toward another: 1 knows them by name, 2 would chat at an event, 3 would come because they are coming. "A comes for B" and "B comes for A" are separate rows. Nothing can hold dislike: no mark is a blank.
+- `contact_tie_mark` holds hand-entered levels only: the organizer's (`organizer`, a guess) and a member's own (`member`, said). `tie_evidence_v` lists every piece of evidence; `tie_level_v` resolves each direction: a pact kept (did) > what they said > the organizer's guess, which going out together (`campus_tie`: 2 events give 1, weight 0.75 gives 2) can raise but never lower, since it cannot see who follows whom. The founder: the guess "is just a default state, and a source of information" — it is never deleted, and agents see it beside what overrode it.
+- One press sets both directions; at "Comes for" a second row says Each other / A comes for B / B comes for A (the other way is then 2). A row shows "Out together N×" when there is evidence.
+- Agents get `tieTable(ids)`: one row per direction among the given people (an event's invitees, a group's roster, a person and their ties), strongest and most trusted first, capped. `personContext` and `groupContext` use it; the group read adds who the most people would come for.
+- Old `contact_tie` marks carry over both ways as guesses (Know 1, Friends 2, Close 3) once; the table stays as an archive. `person_tie_v` keeps its columns for old readers.
+- Later: the "I'm in if" change adds its branches to `tie_evidence_v` (named, came with, went without, accepted), which needs the named person's contact kept on the pact; an event read; the organizer's map (mockup first).
+
 ## Risks / Trade-offs
 
 - [Classmates' details are personal data] → class list SQL stays out of git; tables have RLS on and all grants revoked; only admin pages and server jobs read them; privacy page gains a line; `/remove-me` deletes a contact by email.

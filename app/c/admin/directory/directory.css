@@ -138,3 +138,11 @@
   .dr-page .cs-adm-rail::-webkit-scrollbar, .dr-page .cs-adm-main::-webkit-scrollbar, .dr-page .dr-grid > .dr-list::-webkit-scrollbar,
   .dr-page .dr-grid > .dr-card::-webkit-scrollbar, .dr-page .dr-door::-webkit-scrollbar { display: none; }
 }
+
+/* Ties with a direction (people-graph D17): a row is the person, what was seen (when anything was), the guess, and at
+   "Comes for" a second row saying who comes for whom. */
+.dr-ties li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; justify-content: initial; }
+.dr-ties li > .dr-seg { justify-self: end; }
+.dr-ties .dr-follow { grid-column: 1 / -1; justify-self: end; background: color-mix(in oklch, var(--cs-field) 30%, var(--cs-paper)); }
+.dr-ties .dr-evid { height: 24px; white-space: nowrap; color: var(--cs-ink); background: color-mix(in oklch, var(--cs-action) 16%, var(--cs-paper)); }
+@media (max-width: 899px) { .dr-ties li { grid-template-columns: minmax(0, 1fr) auto; } .dr-ties li > .dr-seg { grid-column: 1 / -1; } }

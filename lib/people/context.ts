@@ -3,7 +3,7 @@ import { DEALS } from '@/lib/deal/pledge';
 import { callName, contactById, PULL } from './contacts';
 import { profile, type Derived, type Stated } from './group-profile';
 import { groupsOf, roster } from './roster';
-import { tiesOf, TIE } from './ties';
+import { tieTable, tiesOf, type Tier } from './ties';
 
 // What an agent reads to pair people, suggest groups and decide when a plan is on (openspec people-graph, design D5,
 // D6). Server-side only: these hold the admin's private marks. Never import this from a member page or an assistant
@@ -30,14 +30,21 @@ export async function openConditions(q: Q, by: { contactId?: string; planKey?: s
   return rows;
 }
 
-const LIMIT = { ties: 15, plans: 10, outings: 10, roster: 200 };
+const LIMIT = { ties: 15, groupTies: 60, plans: 10, outings: 10, roster: 200 };
+
+/**
+ * A tie as an agent reads it: one direction, what it means, and its source. Trust `did` over `said` over `guess`;
+ * `guess` is the organizer's view, a default that what people do overrides (D17).
+ */
+export type TieFact = { from: string; to: string; level: number; means: string; source: Tier; organizerGuess: number | null; eventsTogether: number | null };
 
 export type PersonContext = {
   contact: { id: string; name: string; employer: string | null; title: string | null; location: string | null; linkedin: string | null; cohort: string | null; hasAccount: boolean };
   pull: { value: number; label: string; source: 'stated' } | null;
   note: { value: string; source: 'stated' } | null;
   groups: { key: string; name: string; handle: string; role: string | null; source: Source[] }[];
-  ties: { contactId: string; name: string; stated: string | null; eventsTogether: number | null; source: Source[] }[];
+  /** Both directions between this person and their strongest ties, names given; at most 15 people. */
+  ties: (TieFact & { contactId: string })[];
   interests: { word: string; source: 'member' }[];
   outings: { planKey: string; at: string; source: 'observed' }[];
   conditions: Condition[];
@@ -50,7 +57,7 @@ export async function personContext(q: Q, contactId: string): Promise<PersonCont
   const [groups, ties, conditions] = await Promise.all([groupsOf(q, contactId), tiesOf(q, contactId, LIMIT.ties), openConditions(q, { contactId })]);
   const names = new Map<string, string>();
   if (ties.length) {
-    const { rows } = await q.query<{ id: string; name: string | null; preferred: string | null; email: string }>('select id, name, preferred, email from contact where id = any($1::uuid[])', [ties.map(tie => tie.other)]);
+    const { rows } = await q.query<{ id: string; name: string | null; preferred: string | null; email: string }>('select id, name, preferred, email from contact where id = any($1::uuid[])', [[...new Set(ties.flatMap(tie => [tie.from, tie.to]))]]);
     for (const row of rows) names.set(row.id, callName(row));
   }
   const { rows: interests } = contact.personId ? await q.query<{ word: string }>(
@@ -63,7 +70,8 @@ export async function personContext(q: Q, contactId: string): Promise<PersonCont
     pull: contact.pull ? { value: contact.pull, label: PULL[contact.pull], source: 'stated' } : null,
     note: contact.note ? { value: contact.note, source: 'stated' } : null,
     groups: groups.map(group => ({ key: `${group.orgId}/${group.loopId}`, name: group.name, handle: group.handle, role: group.role, source: [...(group.placed ? ['stated' as const] : []), ...(group.member ? ['member' as const] : [])] })),
-    ties: ties.map(tie => ({ contactId: tie.other, name: names.get(tie.other) ?? 'Someone', stated: tie.stated ? TIE[tie.stated] : null, eventsTogether: tie.observedEvents, source: [...(tie.stated ? ['stated' as const] : []), ...(tie.observedEvents ? ['observed' as const] : [])] })),
+    ties: ties.map(tie => ({ contactId: tie.from === contactId ? tie.to : tie.from, from: tie.from === contactId ? callName(contact) : names.get(tie.from) ?? 'Someone', to: tie.to === contactId ? callName(contact) : names.get(tie.to) ?? 'Someone',
+      level: tie.level, means: tie.means, source: tie.source, organizerGuess: tie.guess, eventsTogether: tie.seenTogether })),
     interests: interests.map(row => ({ word: row.word, source: 'member' })),
     outings: outings.map(row => ({ ...row, source: 'observed' })),
     conditions,
@@ -75,7 +83,8 @@ export type GroupContext = {
   /** The stated value is the one to use; the derived one is shown beside it so a disagreement is visible. */
   profile: { stated: Stated; derived: Derived | null; derivedAt: string | null };
   roster: { people: { contactId: string | null; name: string; role: string | null; source: Source[] }[]; total: number; cut: boolean };
-  ties: { pairs: number; tiedPairs: number; strongest: { a: string; b: string; stated: string | null; eventsTogether: number | null }[] };
+  /** Directed ties inside the roster, strongest first (at most 60), and who the most people would come for. */
+  ties: { directions: number; cut: boolean; table: TieFact[]; comeFor: { name: string; people: number }[] };
   plans: { planKey: string; startsAt: string; costCents: number; going: number; on: boolean; lapsed: boolean; source: 'observed' }[];
 };
 
@@ -90,9 +99,7 @@ export async function groupContext(q: Q, orgId: string, loopId: string): Promise
   if (!group) return null;
   const [shape, people] = await Promise.all([profile(q, orgId, loopId), roster(q, orgId, loopId, LIMIT.roster)]);
   const ids = people.rows.map(row => row.contactId).filter((id): id is string => !!id);
-  const { rows: pairs } = await q.query<{ a: string; b: string; stated: number | null; events: number | null }>(
-    `select a, b, stated, observed_events as events from person_tie_v where a = any($1::uuid[]) and b = any($1::uuid[])
-      order by coalesce(stated, 0) desc, coalesce(observed_weight, 0) desc`, [ids]);
+  const table = await tieTable(q, ids);
   const nameOf = new Map(people.rows.filter(row => row.contactId).map(row => [row.contactId!, row.name]));
   const { rows: plans } = await q.query<{ planKey: string; startsAt: string; costCents: number; going: number; on: boolean; lapsed: boolean }>(
     `select 'plan:' || p.id as "planKey", l.starts_at as "startsAt", p.cost_cents as "costCents",
@@ -103,7 +110,12 @@ export async function groupContext(q: Q, orgId: string, loopId: string): Promise
     group: { key: `${orgId}/${loopId}`, ...group },
     profile: shape,
     roster: { people: people.rows.map(row => ({ contactId: row.contactId, name: row.name, role: row.role, source: [...(row.placed ? ['stated' as const] : []), ...(row.member ? ['member' as const] : [])] })), total: people.total, cut: people.cut },
-    ties: { pairs: ids.length * (ids.length - 1) / 2, tiedPairs: pairs.length, strongest: pairs.slice(0, LIMIT.ties).map(pair => ({ a: nameOf.get(pair.a) ?? 'Someone', b: nameOf.get(pair.b) ?? 'Someone', stated: pair.stated ? TIE[pair.stated] : null, eventsTogether: pair.events })) },
+    ties: {
+      directions: table.length, cut: table.length > LIMIT.groupTies,
+      table: table.slice(0, LIMIT.groupTies).map(tie => ({ from: nameOf.get(tie.from) ?? 'Someone', to: nameOf.get(tie.to) ?? 'Someone', level: tie.level, means: tie.means, source: tie.source, organizerGuess: tie.guess, eventsTogether: tie.seenTogether })),
+      comeFor: [...table.filter(tie => tie.level === 3).reduce((count, tie) => count.set(tie.to, (count.get(tie.to) ?? 0) + 1), new Map<string, number>())]
+        .sort((x, y) => y[1] - x[1]).slice(0, 5).map(([id, people]) => ({ name: nameOf.get(id) ?? 'Someone', people })),
+    },
     plans: plans.map(plan => ({ ...plan, source: 'observed' })),
   };
 }

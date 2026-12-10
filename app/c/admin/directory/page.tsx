@@ -7,7 +7,7 @@ import { campusViewer, signInHref } from '@/lib/campus/session';
 import { DEALS } from '@/lib/deal/pledge';
 import { animal, animalOf } from '@/lib/campus/animals';
 import { COHORTS, PULL, callName, contacts, peopleReady, type Cohort, type Contact } from '@/lib/people/contacts';
-import { TIE, statedTies } from '@/lib/people/ties';
+import { TIE, pairsOf, type Pair } from '@/lib/people/ties';
 import { allGroups, groupKey, groupsOf, parseGroupKey, roster, type Group } from '@/lib/people/roster';
 import { CADENCES, CADENCE_LABEL, DECIDES, DECIDES_LABEL, FLOOR, profile, type Derived, type Stated } from '@/lib/people/group-profile';
 import { doorList, researchOn } from '@/lib/people/research';
@@ -28,6 +28,15 @@ const initials = (who: string) => who.split(/[\s-]+/).filter(Boolean).map(part =
 const Face = ({ person, big }: { person: Contact; big?: boolean }) =>
   // eslint-disable-next-line @next/next/no-img-element
   <img className={big ? 'dr-face big' : 'dr-face'} src={person.photo ? `/c/admin/directory/photo/${person.id}` : animal(animalOf(person.personId ?? person.id))} alt="" loading="lazy" data-animal={person.photo ? undefined : ''} />;
+/** First name only, for the follow pills. */
+const first = (person: Contact) => callName(person).split(' ')[0];
+/** What people did or said about a pair, when it says more than the organizer's guess. Shown beside the guess, never instead of it. */
+const evidence = (pair: Pair | undefined) => {
+  if (!pair) return null;
+  const said = [pair.out, pair.back].some(side => side?.tier === 'said');
+  const seen = pair.seen ? `Out together ${pair.seen}×` : null;
+  return [seen, said ? 'Said in I’m in if' : null].filter(Boolean).join(' · ') || null;
+};
 const money = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 const share = (value: number) => `${Math.round(value * 100)}%`;
 const times = (list: { dow: number; start: string }[]) => list.map(each => `${DAY[each.dow]} ${each.start}`).join(', ');
@@ -81,8 +90,9 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
       .filter(person => !find || [person.name, person.preferred, person.email, person.employer, person.title, person.location].some(field => field?.toLowerCase().includes(find)))
       .sort((x, y) => sort === 'pull' ? y.pull - x.pull : sort === 'ties' ? y.weight - x.weight : 0);
     const picked = everyone.find(person => person.id === params.c) ?? shown[0];
-    const [ties, theirGroups] = picked ? await Promise.all([statedTies(db(), picked.id), groupsOf(db(), picked.id)]) : [new Map<string, number>(), []];
-    const others = picked ? everyone.filter(person => person.id !== picked.id).sort((x, y) => (ties.get(y.id) ?? 0) - (ties.get(x.id) ?? 0) || (x.name ?? '').localeCompare(y.name ?? '')) : [];
+    const [ties, theirGroups] = picked ? await Promise.all([pairsOf(db(), picked.id), groupsOf(db(), picked.id)]) : [new Map<string, Pair>(), []];
+    const strength = (id: string) => { const pair = ties.get(id); return pair ? pair.guess * 10 + Math.max(pair.out?.level ?? 0, pair.back?.level ?? 0) : 0; };
+    const others = picked ? everyone.filter(person => person.id !== picked.id).sort((x, y) => strength(y.id) - strength(x.id) || (x.name ?? '').localeCompare(y.name ?? '')) : [];
     const classGroup = groups.find(each => each.handle === `@${cohort}/workspace`);
     const placedAll = everyone.length > 0;
     return <>
@@ -158,15 +168,24 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
               <button className="b">Place</button>
             </form>
           </div>
-          <h3>Their people <small>{ties.size} tied</small></h3>
+          <h3>Their people <small>{[...ties.values()].filter(pair => pair.guess).length} marked</small></h3>
           <ul className="dr-ties">
-            {others.map(other => { const now = ties.get(other.id) ?? 0; return <li key={other.id} className={now ? `on s${now}` : undefined}>
-              <Link href={href({ c: other.id })} className="dr-who"><Face person={other} /><b>{callName(other)}</b></Link>
-              <form action={setTieAction} className="dr-seg" aria-label={`How close to ${callName(other)}`}>
-                {back}<input type="hidden" name="contact" value={picked.id} /><input type="hidden" name="other" value={other.id} />
-                {TIE.map((label, n) => <button key={label} name="strength" value={n} aria-pressed={now === n} aria-label={n ? undefined : 'No tie'}>{label}</button>)}
-              </form>
-            </li>; })}
+            {others.map(other => {
+              const pair = ties.get(other.id), now = pair?.guess ?? 0, shown = evidence(pair), me = first(picked), them = first(other);
+              return <li key={other.id} className={[now ? `on s${now}` : '', shown ? 'seen' : ''].join(' ').trim() || undefined}>
+                <Link href={href({ c: other.id })} className="dr-who"><Face person={other} /><b>{callName(other)}</b></Link>
+                {shown && <span className="dr-tag dr-evid">{shown}</span>}
+                <form action={setTieAction} className="dr-seg" aria-label={`${callName(picked)} and ${callName(other)}`}>
+                  {back}<input type="hidden" name="contact" value={picked.id} /><input type="hidden" name="other" value={other.id} />
+                  {TIE.map((label, n) => <button key={label} name="strength" value={n} aria-pressed={now === n} aria-label={n ? undefined : 'No mark'}>{label}</button>)}
+                </form>
+                {now === 3 && <form action={setTieAction} className="dr-seg dr-follow" aria-label="Who comes for whom">
+                  {back}<input type="hidden" name="contact" value={picked.id} /><input type="hidden" name="other" value={other.id} /><input type="hidden" name="strength" value={3} />
+                  {([['both', 'Each other'], ['from', `${me} comes for ${them}`], ['to', `${them} comes for ${me}`]] as const).map(([value, label]) =>
+                    <button key={value} name="follows" value={value} aria-pressed={pair?.follows === value}>{label}</button>)}
+                </form>}
+              </li>;
+            })}
           </ul>
         </section>}
       </div>}

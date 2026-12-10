@@ -39,7 +39,8 @@ export async function peopleReady(q: Q): Promise<boolean> {
 export async function contacts(q: Q, cohort: string): Promise<Contact[]> {
   const { rows } = await q.query<Contact>(
     `select ${columns}, count(t.strength)::int as ties, coalesce(sum(t.strength), 0)::int as weight
-       from contact c left join contact_tie t on t.a = c.id or t.b = c.id
+       from contact c left join (select least(from_id, to_id) as a, greatest(from_id, to_id) as b, max(level) as strength
+                               from contact_tie_mark where source = 'organizer' group by 1, 2) t on t.a = c.id or t.b = c.id
       where c.cohort = $1 group by c.id order by c.name, c.email`, [cohort]);
   return rows;
 }

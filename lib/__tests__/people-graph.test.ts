@@ -6,7 +6,7 @@ import { createWorkspace } from '@/lib/emba/workspaces';
 import { findCampus } from '@/lib/campus/listings';
 import { goWith } from '@/lib/campus/intents';
 import { callName, contactFor, contacts, forgetLinkTries, linkContact, pasteLinkedins, peopleReady, photoOf, setLinkedin, setNote, setPull } from '@/lib/people/contacts';
-import { setTie, statedTies, tiesOf } from '@/lib/people/ties';
+import { pairsOf, setTie, tieTable, tiesOf } from '@/lib/people/ties';
 import { groupsOf, place, roster, unplace } from '@/lib/people/roster';
 import { derive, deriveProfile, profile, saveStated, type PlanFact } from '@/lib/people/group-profile';
 import { answerCondition, assign, checkIn, correctedKinds, freezeForecasts, recordCondition, researchRows, toCsv } from '@/lib/people/research';
@@ -19,7 +19,7 @@ beforeAll(async () => { t = await openTestDb(); });
 afterAll(async () => { await t?.close(); });
 beforeEach(async () => {
   await t.reset();
-  for (const table of ['contact_photo', 'deal_checkin', 'turnout_forecast', 'assignment', 'stated_condition', 'group_profile', 'group_contact', 'contact_tie', 'contact', 'deal_pledge']) await t.db.query(`delete from ${table}`);
+  for (const table of ['contact_photo', 'deal_checkin', 'turnout_forecast', 'assignment', 'stated_condition', 'group_profile', 'group_contact', 'contact_tie_mark', 'contact_tie', 'contact', 'deal_pledge']) await t.db.query(`delete from ${table}`);
   forgetLinkTries(); vi.unstubAllEnvs();
 });
 
@@ -97,25 +97,76 @@ describe('linkedin and photos', () => {
 });
 
 describe('ties', () => {
-  it('keeps one stated tie per pair from either side, takes it away at 0, and refuses a tie to oneself', async () => {
-    const [a, b] = [await classmate('a@cornell.edu', 'Ann A'), await classmate('b@cornell.edu', 'Bob B')];
-    await setTie(t.db, b, a, 2); await setTie(t.db, a, b, 3);
-    expect(await statedTies(t.db, a)).toEqual(new Map([[b, 3]]));
-    expect((await tiesOf(t.db, b)).map(tie => [tie.other, tie.stated])).toEqual([[a, 3]]);
-    await setTie(t.db, a, b, 0);
-    expect((await statedTies(t.db, a)).size).toBe(0);
-    await expect(setTie(t.db, a, a, 1)).rejects.toThrow();
-  });
-  it('reads observed ties beside stated ones, and the nightly rebuild leaves stated ties alone', async () => {
+  async function pair() {
     const [p1, p2] = [await seedPerson(t.db, 11, 'Ann'), await seedPerson(t.db, 12, 'Bob')];
     const [a, b] = [await classmate('a@cornell.edu', 'Ann A'), await classmate('b@cornell.edu', 'Bob B')];
     await linkContact(t.db, p1.personId, 'a@cornell.edu'); await linkContact(t.db, p2.personId, 'b@cornell.edu');
+    const out = async (events: number, weight: number) => {
+      const [x, y] = [p1.personId, p2.personId].sort();
+      await t.db.query('delete from campus_tie');
+      await t.db.query('insert into campus_tie (a, b, a_person, b_person, events, weight, last_at) values ($1, $2, true, true, $3, $4, now())', [x, y, events, weight]);
+    };
+    return { a, b, out };
+  }
+  const level = async (from: string, to: string) => (await tieTable(t.db, [from, to], { minLevel: 0 })).find(row => row.from === from && row.to === to);
+
+  it('sets a guess both ways in one press, one way at "comes for", clears it at 0, and refuses a tie to oneself', async () => {
+    const [a, b] = [await classmate('a@cornell.edu', 'Ann A'), await classmate('b@cornell.edu', 'Bob B')];
+    await setTie(t.db, b, a, 2);
+    expect([(await level(a, b))?.level, (await level(b, a))?.level]).toEqual([2, 2]);
+    await setTie(t.db, a, b, 3, 'from');
+    expect([(await level(a, b))?.level, (await level(b, a))?.level, (await level(a, b))?.source]).toEqual([3, 2, 'guess']);
+    expect((await pairsOf(t.db, b)).get(a)).toMatchObject({ guess: 3, follows: 'to' });
+    expect((await pairsOf(t.db, a)).get(b)).toMatchObject({ guess: 3, follows: 'from' });
+    await setTie(t.db, a, b, 0);
+    expect((await pairsOf(t.db, a)).size).toBe(0);
+    await expect(setTie(t.db, a, a, 1)).rejects.toThrow();
+  });
+
+  it('lets going out together raise a guess but never lower it, and one event counts for nothing', async () => {
+    const { a, b, out } = await pair();
+    await setTie(t.db, a, b, 1);
+    await out(1, 1);
+    expect([(await level(a, b))?.level, (await level(a, b))?.source]).toEqual([1, 'guess']);
+    await out(3, 0.9);
+    expect(await level(a, b)).toMatchObject({ level: 2, source: 'did', guess: 1, seenTogether: 3 });
     await setTie(t.db, a, b, 3);
-    const [x, y] = [p1.personId, p2.personId].sort();
-    await t.db.query(`insert into campus_tie (a, b, a_person, b_person, events, weight, last_at) values ($1, $2, true, true, 4, 2.5, now())`, [x, y]);
-    expect((await tiesOf(t.db, a)).map(tie => [tie.stated, tie.observedEvents])).toEqual([[3, 4]]);
-    await t.db.query('delete from campus_tie');
-    expect((await tiesOf(t.db, a)).map(tie => [tie.stated, tie.observedEvents])).toEqual([[3, null]]);
+    expect(await level(a, b)).toMatchObject({ level: 3, source: 'guess', seenTogether: 3 });
+    await t.db.query('delete from contact_tie_mark');
+    expect(await level(a, b)).toMatchObject({ level: 2, source: 'did', guess: null });
+  });
+
+  it('puts what a person said over the organizer guess', async () => {
+    const { a, b } = await pair();
+    await setTie(t.db, a, b, 3);
+    await t.db.query("insert into contact_tie_mark (from_id, to_id, source, level) values ($1, $2, 'member', 2)", [a, b]);
+    expect(await level(a, b)).toMatchObject({ level: 2, source: 'said', guess: 3 });
+    expect(await level(b, a)).toMatchObject({ level: 3, source: 'guess' });
+  });
+
+  it('carries an old undirected mark over both ways as a guess, once', async () => {
+    const [a, b] = [await classmate('a@cornell.edu', 'Ann A'), await classmate('b@cornell.edu', 'Bob B')];
+    const [x, y] = [a, b].sort();
+    await t.db.query('insert into contact_tie (a, b, strength) values ($1, $2, 3)', [x, y]);
+    const carry = async () => {
+      await t.db.query(`insert into contact_tie_mark (from_id, to_id, source, level, basis, updated_at)
+        select v.f, v.t, 'organizer', ct.strength, 'v1:' || (array['know','friends','close'])[ct.strength], ct.updated_at
+          from contact_tie ct cross join lateral (values (ct.a, ct.b), (ct.b, ct.a)) as v(f, t) where ct.carried_at is null
+        on conflict (from_id, to_id, source) do nothing`);
+      await t.db.query('update contact_tie set carried_at = now() where carried_at is null');
+    };
+    await carry();
+    expect((await pairsOf(t.db, a)).get(b)).toMatchObject({ guess: 3, follows: 'both' });
+    await setTie(t.db, a, b, 0); await carry();
+    expect((await pairsOf(t.db, a)).size).toBe(0);
+  });
+
+  it('gives an agent only the slice it asks for, strongest first', async () => {
+    const [a, b, c] = [await classmate('a@cornell.edu', 'Ann A'), await classmate('b@cornell.edu', 'Bob B'), await classmate('c@cornell.edu', 'Cy C')];
+    await setTie(t.db, a, b, 3, 'from'); await setTie(t.db, a, c, 1);
+    const rows = await tieTable(t.db, [a, b]);
+    expect(rows.map(row => [row.from, row.to, row.level, row.means])).toEqual([[a, b, 3, 'would come because they are coming'], [b, a, 2, 'would chat at an event']]);
+    expect((await tiesOf(t.db, a)).map(row => row.level)).toEqual([3, 2, 1, 1]);
   });
 });
 
@@ -224,7 +275,10 @@ describe('agent context', () => {
     const got = (await personContext(t.db, ann))!;
     expect(got.contact).toMatchObject({ name: 'Ann A', hasAccount: true });
     expect(got.pull).toEqual({ value: 3, label: 'Pulls people in', source: 'stated' });
-    expect(got.ties).toEqual([expect.objectContaining({ contactId: bob, name: 'Bob B', stated: 'Friends', source: ['stated'] })]);
+    expect(got.ties).toHaveLength(2);
+    expect(got.ties).toEqual(expect.arrayContaining([
+      expect.objectContaining({ contactId: bob, from: 'Ann A', to: 'Bob B', level: 2, means: 'would chat at an event', source: 'guess', organizerGuess: 2 }),
+      expect.objectContaining({ contactId: bob, from: 'Bob B', to: 'Ann A', level: 2, source: 'guess' })]));
     expect(got.conditions).toContainEqual(expect.objectContaining({ planKey: `plan:${made.planId}`, kind: 'at_least', n: 4, source: 'go_with' }));
     expect(await openConditions(t.db, { planKey: `plan:${made.planId}` })).toHaveLength(1);
     expect(await personContext(t.db, '00000000-0000-4000-8000-000000000000')).toBeNull();

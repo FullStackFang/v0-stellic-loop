@@ -67,6 +67,15 @@
 - [x] 11.3 Set one LinkedIn, paste many; photo route for the admin only; faces (photo or animal) on the list, card and ties; job and title off the page, kept in the data
 - [ ] 11.4 (mockup first) "Use my directory photo" in the avatar picker
 
+## 12. Ties with direction (D17)
+
+- [x] 12.1 Migration 20261212100000_tie_direction.sql: `contact_tie_mark`, `tie_evidence_v`, `tie_level_v`, carry `contact_tie` over, `person_tie_v` from marks
+- [x] 12.2 `setTie` with a direction, `pairsOf`, `tieTable`; person and group reads on the directed table
+- [x] 12.3 People tab: Name / Chat / Comes for, the follow row, "Out together N×"
+- [ ] 12.4 "I'm in if" evidence branches (with the im-in-if change; needs the named contact on the pact)
+- [ ] 12.5 An event read (`eventContext`) for one plan's invitees
+- [ ] 12.6 (mockup first) The organizer's map: who to ask first, new faces to introduce
+
 ## 10. Hand-over
 
 - [x] 10.1 Run only the affected tests, `tsc` on the changed files, eslint on `lib/people` and `app/c/admin/directory`
