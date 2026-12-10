@@ -120,7 +120,7 @@ export default async function DealPage({ params }: Props) {
     </section>
 
     <section className="dl-about">
-      <h2 className="dl-h">About</h2>
+      <h2 className="dl-deal-top">About</h2>
       <p>{deal.about}</p>
     </section>
   </main>;

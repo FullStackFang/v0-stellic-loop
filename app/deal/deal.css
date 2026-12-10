@@ -64,7 +64,9 @@
 .dl-in b { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: color-mix(in oklch, oklch(50% 0.13 150) 80%, var(--cs-ink)); }
 .dl-pill { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-size: 13px; font-weight: 650; color: var(--cs-ink); background: var(--cs-paper); box-shadow: var(--cs-soft); cursor: pointer; }
 
-.dl-about p { font-size: 16px; line-height: 1.55; max-width: 62ch; }
+.dl-about { overflow: hidden; border-radius: 18px; background: var(--cs-paper); box-shadow: var(--cs-soft-hi); align-self: start; }
+.dl-about .dl-deal-top { margin: 0; }
+.dl-about p { padding: 14px 18px 16px; font-size: 16px; line-height: 1.55; max-width: 62ch; }
 .dl-map { display: block; width: 100%; height: 200px; border: 0; border-radius: 18px; box-shadow: var(--cs-soft); background: var(--cs-line); }
 /* On the map (app/deal/[slug]/map.tsx, the Print look): the venue as the hot-ink stamp, an ink dot on the door. */
 .dl-stamp.dl-pin { display: grid; justify-items: center; }
@@ -120,7 +122,7 @@
   .dl-deal { display: flex; flex-direction: column; }
   .dl-deal-body { flex: 1; display: flex; flex-direction: column; gap: 14px; }
   .dl-join { margin-top: auto; }
-  .dl-who .dl-h, .dl-about .dl-h { margin-bottom: 10px; }
+  .dl-who .dl-h { margin-bottom: 10px; }
   .dl-about p { font-size: 15px; line-height: 1.5; }
 }
 @media (prefers-reduced-motion: reduce) { .dl-face, .dl-door, .dl-meter::after { animation: none; } }
