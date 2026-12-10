@@ -217,3 +217,14 @@ it('the list shows the @place and the event page, finds a plan by its place, and
   fireEvent.click(screen.getByRole('button', { name: /Details/ }));
   expect(screen.getByRole('link', { name: 'lu.ma' })).toHaveAttribute('href', LUMA);
 });
+
+it('a plan whose link is a Loopd page opens that page from its card, like Luma; a plan linked elsewhere keeps Details', async () => {
+  const ana = await person('Ana Lopez'), own = 'https://www.getloopdin.social/deal/granny-annies';
+  expect(await withPortalTestSession(ana, () => postLineAction('cornell', '', { link: own, title: 'Innovation Wrap Up', starts: tomorrow() }))).toEqual({ ok: true });
+  expect(await withPortalTestSession(ana, () => postLineAction('cornell', '', { link: LUMA, title: 'Special Special 10 Year Celebration', starts: tomorrow() }))).toEqual({ ok: true });
+  const week = await campusScreen(t.db, cornell, { personId: ana.personId, admin: false });
+  expect(week.tickets.map(ticket => ticket.home)).toEqual(expect.arrayContaining(['/deal/granny-annies', null]));
+  render(<CampusScreen signInHref="/sign-in" screen={week} />);
+  expect(screen.getByRole('link', { name: 'Innovation Wrap Up' })).toHaveAttribute('href', '/deal/granny-annies');
+  expect(screen.queryByRole('link', { name: 'Special Special 10 Year Celebration' })).toBeNull();
+});

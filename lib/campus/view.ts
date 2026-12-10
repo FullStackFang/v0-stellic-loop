@@ -24,6 +24,8 @@ export type Ticket = {
   source: string | null; by: string | null; place: string | null; about: string | null;
   /** The event page a posted plan was filled from. */
   link: string | null;
+  /** The plan's own Loopd page, when its link is one (a deal page): the card opens it, as Luma's and Partiful's cards do. */
+  home?: string | null;
   /** The tags of a posted plan, in the order typed, without the @. */
   tags: string[];
   map: { name: string; lat: number; lon: number } | null;

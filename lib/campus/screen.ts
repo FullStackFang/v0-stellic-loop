@@ -3,6 +3,7 @@ import type { Db } from '../db';
 import { knownTo, timesOut } from './knows';
 import { LEVELS, levelOf, textFor } from './levels';
 import { addedSchools } from './linkedin';
+import { ownPath } from '../url';
 import { ensureDealDays } from './deals';
 import { findListing, listCampuses, weekListings, type Campus, type Listing } from './listings';
 import { schoolOf } from './schools';
@@ -216,7 +217,7 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
       ends: listing.endsAt && !listing.timeOpen ? `until ${timeLabel(tz, listing.endsAt)}` : null, source: listing.source,
       // Who posted a plan is for signed-in people only.
       by: listing.origin === 'member' ? (me && listing.postedBy ? `Posted by ${names.get(listing.postedBy)?.first ?? 'Someone'}` : null) : listing.host,
-      place: listing.placeText ?? listing.place?.name ?? null, about: listing.about, link: listing.link, tags: listing.tags, map: listing.place,
+      place: listing.placeText ?? listing.place?.name ?? null, about: listing.about, link: listing.link, home: ownPath(listing.link), tags: listing.tags, map: listing.place,
       words: [...listing.words, ...(listing.timeOpen ? [] : timeWords(tz, listing.startsAt, now)), ...listing.tags],
       pull: (mine || picked.outing && invited.has(picked.outing.id) ? 4 : 0) + Math.min(knownGoing.length, 2) + (regular ? 1 : 0) + (stub.kind === 'none' ? 0 : 2) + (short ? 2 : 0) + (today ? 1 : 0),
       going: listing.going, stub, how,
