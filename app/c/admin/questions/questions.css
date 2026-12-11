@@ -1,0 +1,24 @@
+/* The admin's club questions page (openspec club-games-nyt D8). Everything under .qa. */
+.qa { flex: 1; width: 100%; max-width: 880px; margin: 0 auto; padding: 18px 16px 40px; display: flex; flex-direction: column; gap: 14px; }
+.qa :is(h1, p, ul) { margin: 0; }
+.qa-hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.qa-tab { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 720; color: var(--cs-paper); background: var(--cs-ink); }
+.qa-tab.qa-big { height: 36px; padding: 0 16px; font-size: 17px; }
+.qa-pill { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-size: 13px; font-weight: 680; text-decoration: none; cursor: pointer; color: var(--cs-ink); background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-line); }
+.qa-pill.qa-ink { color: var(--cs-paper); background: var(--cs-ink); box-shadow: none; }
+.qa-pill:disabled { opacity: .6; cursor: default; }
+.qa-note { padding: 12px 16px; border-radius: 16px; font-size: 14px; color: var(--cs-mute); background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.qa-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px; border-radius: 18px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.qa-add input, .qa-add select { height: 36px; padding: 0 12px; border: 0; border-radius: 99px; font: inherit; font-size: 14px; color: var(--cs-ink); background: var(--cs-page); box-shadow: inset 0 0 0 1.5px var(--cs-line); }
+.qa-add input[name="words"] { flex: 1 1 220px; } .qa-add input:not([name="words"]) { flex: 0 1 140px; min-width: 0; }
+.qa-add [role="alert"] { flex-basis: 100%; font-size: 13.5px; font-weight: 600; color: var(--cs-action); }
+.qa-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.qa-q { padding: 12px 14px; border-radius: 16px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.qa-q[data-state="stopped"], .qa-q[data-state="settled"] { opacity: .72; }
+.qa-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.qa-top b { flex: 1 1 220px; font-size: 15px; }
+.qa-top form { margin: 0; }
+.qa-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 660; color: var(--cs-mute); background: var(--cs-page); }
+.qa-chip[data-state="live"] { color: var(--cs-ink); background: var(--cs-field); }
+.qa-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 13px; color: var(--cs-mute); }
+.qa-facts b { color: var(--cs-ink); }

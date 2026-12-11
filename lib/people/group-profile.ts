@@ -121,12 +121,27 @@ export async function planFacts(q: Q, orgId: string, loopId: string, now: Date):
   return { plans, minimums: mins.map(row => row.min) };
 }
 
-export type Profile = { stated: Stated; derived: Derived | null; derivedAt: string | null };
+/** What the group's members said when asked (openspec club-games-nyt D7): by field, the settled side and how many answered. */
+export type Answered = Record<string, { value: string; n: number; source: 'answered'; sure: { before: number | null; after: number }; at: string }>;
+export type Profile = { stated: Stated; derived: Derived | null; derivedAt: string | null; answered: Answered };
 
 export async function profile(q: Q, orgId: string, loopId: string): Promise<Profile> {
-  const { rows: [row] } = await q.query<{ stated: Stated; derived: Derived | null; derivedAt: string | null }>(
-    `select stated, nullif(derived, '{}'::jsonb) as derived, derived_at as "derivedAt" from group_profile where org_id = $1 and loop_id = $2`, [orgId, loopId]);
-  return row ? { stated: statedSchema.parse(row.stated), derived: row.derived, derivedAt: row.derivedAt } : { stated: {}, derived: null, derivedAt: null };
+  // `answered` is read through to_jsonb so the profile still reads before the club-games migration has run.
+  const { rows: [row] } = await q.query<{ stated: Stated; derived: Derived | null; derivedAt: string | null; answered: Answered | null }>(
+    `select stated, nullif(derived, '{}'::jsonb) as derived, derived_at as "derivedAt", to_jsonb(p) -> 'answered' as answered
+       from group_profile p where org_id = $1 and loop_id = $2`, [orgId, loopId]);
+  return row ? { stated: statedSchema.parse(row.stated), derived: row.derived, derivedAt: row.derivedAt, answered: row.answered ?? {} } : { stated: {}, derived: null, derivedAt: null, answered: {} };
+}
+
+/**
+ * Adds what a group answered as evidence on one field (openspec club-games-nyt D7): a settled This or that question.
+ * Kept beside the stated and derived halves, never over them, labelled 'answered' with how sure the agent was before and after.
+ */
+export async function addProfileEvidence(q: Q, orgId: string, loopId: string, field: string, value: string, n: number, source: 'answered', sure: { before: number | null; after: number }, now = new Date()): Promise<void> {
+  const entry = { [field]: { value, n, source, sure, at: now.toISOString() } };
+  await q.query(
+    `insert into group_profile (org_id, loop_id, answered) values ($1, $2, $3)
+     on conflict (org_id, loop_id) do update set answered = group_profile.answered || excluded.answered`, [orgId, loopId, JSON.stringify(entry)]);
 }
 
 /** Saves the stated half; values outside the shapes are refused with the field named. */

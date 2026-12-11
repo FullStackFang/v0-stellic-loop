@@ -45,12 +45,3 @@ export async function clubGames(principal: Principal, route: GroupRoute): Promis
   return { ...base, group: { namespace: club.namespace, slug: ROOT_SLUG, orgName: club.name }, tile: { scope, picture, pane: null }, money: false, manager: false, member: false, canStart: false, inside: [] };
 }
 
-/** The Who's close ticket's numbers: whose animals are on its strip (never a photo), how many are placed, and how many have played. */
-export async function closeTicket(club: { orgId: string; loopId: string }): Promise<{ faces: string[]; people: number; played: number }> {
-  const [{ rows: people }, { rows: [played] }] = await Promise.all([
-    db().query<{ id: string; personId: string | null }>('select c.id, c.person_id as "personId" from contact c join group_contact gc on gc.contact_id = c.id and gc.org_id = $1 and gc.loop_id = $2 order by c.name, c.email', [club.orgId, club.loopId]),
-    db().query<{ n: number }>(
-      `select count(distinct m.from_id)::int as n from contact_tie_mark m join group_contact gc on gc.contact_id = m.from_id and gc.org_id = $1 and gc.loop_id = $2 where m.source = 'member'`, [club.orgId, club.loopId]),
-  ]);
-  return { faces: people.slice(0, 12).map(each => each.personId ?? each.id), people: people.length, played: played?.n ?? 0 };
-}

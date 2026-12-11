@@ -20,7 +20,8 @@ import { activityKeys, goodFor } from './words';
 
 export const MOST_WANTS = 10, MOST_PEOPLE = 50;
 export type Conditions = { minPeople?: number | null; maxCents?: number | null };
-export type Via = 'typed' | 'assistant';
+/** How a person came in: typed, through their assistant, or from Would you go in a club's games (openspec club-games-nyt D6). */
+export type Via = 'typed' | 'assistant' | 'game';
 type Campus = { id: string; tz: string; slug?: string };
 type Who = { personId: string; admin?: boolean };
 

@@ -14,6 +14,9 @@ import MembersPage from './[namespace]/page';
 import InnerTeamPage from './[namespace]/in/[slug]/team/page';
 import GamesPage from './[namespace]/games/page';
 import ClubClosePage from './[namespace]/games/close/page';
+import AdminQuestionsPage from '@/app/c/admin/questions/page';
+import { addQuestion, BIT, markPlayed, recordAnswer } from '@/lib/games/store';
+import { dayOf } from '@/lib/games/clock';
 
 // Spec: openspec/changes/official-club.
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -97,11 +100,10 @@ describe('the head', () => {
 });
 
 describe('games and joining', () => {
-  it('gives a member the Who’s close ticket with Play, and the groups in the club', async () => {
+  it('gives a member Who’s close with Play on the Today list, and the groups in the club', async () => {
     const w = await world();
     await show(w.ann, GamesPage, 'emba-nyc-2027');
-    expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/groups/emba-nyc-2027/games/close');
-    expect(screen.getByText('2 min · 0 played')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Who’s close' })).getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/groups/emba-nyc-2027/games/close');
     cleanup();
     await show(w.owner, GamesPage, 'emba-nyc-2027');
     const row = screen.getByRole('navigation', { name: 'Groups in this club' });
@@ -113,7 +115,7 @@ describe('games and joining', () => {
     const w = await world();
     await show(w.bo, GamesPage, 'emba-nyc-2027');
     expect(screen.getByText('Official club')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Join the club' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Join the club' }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: 'Play' })).toBeNull();
     cleanup();
     await show(w.bo, MembersPage, 'emba-nyc-2027');
@@ -137,7 +139,75 @@ describe('games and joining', () => {
     const w = await world();
     await show(w.ann, ClubClosePage, 'emba-nyc-2027');
     expect(screen.getByRole('heading', { level: 1, name: 'EMBA NYC 2027' })).toBeInTheDocument();
+    // It opens on the splash; Play moves into the board on the same page.
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     expect(document.querySelector('.cs-close .cg')).not.toBeNull();
     await expect(withPortalTestSession(w.bo, () => ClubClosePage(params('emba-nyc-2027')))).rejects.toMatchObject({ digest: expect.stringContaining('/groups/emba-nyc-2027/games') });
   });
+});
+
+describe('Today on the club’s Games', () => {
+  const day = () => dayOf('America/New_York', new Date());
+  it('shows a game part played with Finish and how far, and the results card once the day is done', async () => {
+    const w = await world();
+    for (const [words, l, r] of [['Dinner or drinks?', 'Dinner', 'Drinks'], ['Early or late?', 'Early', 'Late']])
+      await addQuestion(t.db, w.club, { kind: 'this_or_that', words, left: l, right: r, madeBy: 'starter', checks: {} });
+    const [first] = (await t.db.query<{ id: string }>("select id from game_question order by words")).rows;
+    await recordAnswer(t.db, first.id, w.ann.personId, 'left');
+    await show(w.ann, GamesPage, 'emba-nyc-2027');
+    const tot = screen.getByRole('region', { name: 'This or that' });
+    expect(within(tot).getByRole('link', { name: 'Finish' })).toHaveAttribute('href', '/groups/emba-nyc-2027/games/this-or-that');
+    expect(within(tot).getByText('1 of 2 done')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Today’s done' })).toBeNull();
+    cleanup();
+    await t.db.query("update game_question set state = 'stopped'");
+    await markPlayed(t.db, w.ann.personId, w.club, day(), BIT.close | BIT.tot);
+    await show(w.ann, GamesPage, 'emba-nyc-2027');
+    const done = screen.getByRole('region', { name: 'Today’s done' });
+    expect(within(done).getByRole('button', { name: 'Share with the class' })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Who’s close' })).getByText('Done')).toBeInTheDocument();
+  });
+
+  it('opens the questions page to the admin only', async () => {
+    const w = await world();
+    await addQuestion(t.db, w.club, { kind: 'this_or_that', words: 'Dinner or drinks?', left: 'Dinner', right: 'Drinks', madeBy: 'starter', checks: { field: 'does' } });
+    const page = () => AdminQuestionsPage({ searchParams: Promise.resolve({ club: 'emba-nyc-2027' }) });
+    await expect(withPortalTestSession(w.ann, page)).rejects.toMatchObject({ digest: expect.stringContaining('404') });
+    vi.stubEnv('LOOP_ADMIN', 'owner@example.test');
+    render(await withPortalTestSession(w.owner, page) as React.ReactElement);
+    expect(screen.getByText('Dinner or drinks?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+    expect(screen.getByRole('form', { name: 'Add a question' })).toBeInTheDocument();
+  });
+});
+
+// PREVIEW_DIR=… writes the games' screens as static pages, with the real stylesheets, for screenshots.
+it.skipIf(!process.env.PREVIEW_DIR)('previews', async () => {
+  const { writeFileSync } = await import('node:fs'), { pathToFileURL } = await import('node:url');
+  const { TotGame } = await import('./[namespace]/games/tot-game'), { GoGame } = await import('./[namespace]/games/go-game');
+  const ThisOrThatPage = (await import('./[namespace]/games/this-or-that/page')).default, PlayedPage = (await import('@/app/c/played/[club]/[token]/page')).default;
+  const { shareToken } = await import('@/lib/games/share');
+  const at = (file: string) => process.env.PREVIEW_ASSETS ? `${process.env.PREVIEW_ASSETS}/${file}` : pathToFileURL(file).href;
+  const sheet = (file: string) => `<link rel="stylesheet" href="${at(file)}">`;
+  const save = (name: string, inner: string, wrap = true) => writeFileSync(`${process.env.PREVIEW_DIR}/${name}.html`, `<!doctype html><html data-kit="cornell"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="http://localhost:3000/"><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">${['app/loop.css', 'app/c/campus.css', 'app/groups/campus-look.css', 'app/groups/group-picture.css', 'app/groups/suite.css', 'app/groups/[namespace]/games/games.css', 'app/c/close/game.css', 'app/c/admin/questions/questions.css', 'components/campus/club.css'].map(sheet).join('')}<style>@font-face{font-family:SS4;src:url(${at('public/fonts/SourceSerif4.woff2')})}body{margin:0}.cs,.lp{--font-archivo:Archivo}:root{--font-serif4:SS4}</style></head><body>${wrap ? `<div class="cs gb"><div class="lp"><main class="lp-main"><div class="lp-wrap">${inner}</div></main></div></div>` : inner}</body></html>`);
+  const page = async (name: string, p: P, el: () => Promise<React.ReactNode>, wrap = true) => { render(await withPortalTestSession(p, el) as React.ReactElement); save(name, document.body.firstElementChild!.innerHTML, wrap); cleanup(); };
+  const w = await world();
+  vi.stubEnv('SESSION_SECRET', 'a-test-secret-of-enough-length');
+  for (const [words, l, r] of [['Dinner or drinks?', 'Dinner', 'Drinks'], ['Weeknight or weekend?', 'Weeknight', 'Weekend'], ['Early or late?', 'Early', 'Late']])
+    await addQuestion(t.db, w.club, { kind: 'this_or_that', words, left: l, right: r, madeBy: 'starter', checks: { field: 'when' } });
+  await page('games-today', w.ann, () => GamesPage(params('emba-nyc-2027')));
+  await page('games-join', w.bo, () => GamesPage(params('emba-nyc-2027')));
+  await page('games-tot-splash', w.ann, () => ThisOrThatPage(params('emba-nyc-2027')));
+  const cards = (await t.db.query<{ id: string; words: string; left: string; right: string }>('select id, words, "left", "right" from game_question order by words')).rows;
+  render(<div className="kg"><div className="kg-play"><TotGame cards={cards} answered={0} answer={async () => ({ split: { n: 9, left: 67, right: 33 }, done: false })} /></div></div>);
+  fireEvent.click(screen.getByRole('button', { name: cards[0].left }));
+  save('games-tot-picked', document.body.firstElementChild!.innerHTML); cleanup();
+  render(<div className="kg"><div className="kg-play"><GoGame cards={[{ id: 'x', title: 'Korean barbecue after class', tags: ['food', 'k-town'], when: 'Thursday 7:30 PM', place: 'Jongro BBQ', count: 3 }, { id: 'y', title: 'Sunday long run', tags: [], when: null, place: null, count: 1 }]} answered={0} answer={async () => ({ count: 4, done: false })} /></div></div>);
+  save('games-go', document.body.firstElementChild!.innerHTML); cleanup();
+  await t.db.query("update game_question set state = 'stopped'");
+  await markPlayed(t.db, w.ann.personId, w.club, dayOf('America/New_York', new Date()), BIT.close | BIT.tot);
+  await page('games-done', w.ann, () => GamesPage(params('emba-nyc-2027')));
+  await page('games-played', w.out, () => PlayedPage({ params: Promise.resolve({ club: 'emba-nyc-2027', token: shareToken('emba-nyc-2027', dayOf('America/New_York', new Date()), w.ann.personId) }) }), false);
+  vi.stubEnv('LOOP_ADMIN', 'owner@example.test');
+  await page('games-admin', w.owner, () => AdminQuestionsPage({ searchParams: Promise.resolve({ club: 'emba-nyc-2027' }) }), false);
 });

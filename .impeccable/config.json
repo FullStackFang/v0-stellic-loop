@@ -81,6 +81,15 @@
         ],
         "createdAt": "2026-12-11T04:46:24.553Z",
         "reason": "Claude: mockup draws app cards inside a browser/phone frame on purpose; the frame is device chrome, not a card"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "public/demo/mockups-know-your-class-nyt.html"
+        ],
+        "createdAt": "2026-12-11T14:11:18.005Z",
+        "reason": "Founder-approved NYT Games mockup (memory know-your-class-nyt-look): its paper colours are the chosen palette; this session only repointed its font url"
       }
     ]
   }

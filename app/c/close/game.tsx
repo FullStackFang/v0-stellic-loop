@@ -1,15 +1,17 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { inkBlot } from '@/lib/campus/ink-blot';
 import type { GameDeck, GamePerson } from '@/lib/people/close-game';
 import { pairOf } from '@/lib/people/pair-key';
 import './game.css';
 
-// Who's close, the phone game (people-graph D20), ported from public/demo/mockups-close-game.html. Each round asks in
-// one of four ways, picked at random and never the same way twice running: A pick the closest, B swipe the pair,
-// C this or that, D sort the crowd. Close (3) and Hang out (2) save at once; every other answer saves nothing and only
-// keeps the pair from being asked again in this visit.
+// Who's close, the phone game (people-graph D20), ported from public/demo/mockups-close-game.html and drawn on the Puzzle
+// box board (openspec club-games-nyt D4). Each round asks in one of four ways, picked at random and never the same way
+// twice running: A pick the closest (pick a tile, then Submit), B swipe the pair, C who's closer, D sort the crowd. Close
+// (3) and Hang out (2) save as they are given; every other answer saves nothing and only keeps the pair from being asked
+// again in this visit.
 
 type P = GamePerson;
 type Way = 'A' | 'B' | 'C' | 'D';
@@ -115,7 +117,11 @@ const ARROW = { l: 'M13 8H3M7 4L3 8l4 4', r: 'M3 8h10M9 4l4 4-4 4', u: 'M8 13V3M
 const Arrow = ({ d }: { d: keyof typeof ARROW }) => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ARROW[d]} /></svg>;
 const Tag = ({ rec }: { rec: Rec }) => <span className={`cg-lv cg-lv${rec.lv ?? 0}`}>{rec.label}</span>;
 
-export function CloseGame({ deck, save }: { deck: GameDeck; save: (a: string, b: string, level: number) => Promise<void> }) {
+/**
+ * `onRound` is told when a round is played through (a club's games count it as Who's close played today); `back`, when
+ * given, is where "Back to Today" leads from the end of a round.
+ */
+export function CloseGame({ deck, save, onRound, back }: { deck: GameDeck; save: (a: string, b: string, level: number) => Promise<void>; onRound?: () => Promise<void>; back?: string }) {
   const seed = useSyncExternalStore(still, () => SEED, () => '');
   const rnd = useMemo(() => runFrom(seed), [seed]);
   const [known, setKnown] = useState(() => new Set(deck.known));
@@ -146,7 +152,7 @@ export function CloseGame({ deck, save }: { deck: GameDeck; save: (a: string, b:
     const n = round.n + 1, q = n < round.len ? next(c) : null;
     setFailed(false); setFx({});
     setRound(r => r && { ...r, n, recs: [...r.recs, { a, bs, lv, label }], ties: r.ties + (lv ? bs.length : 0), q: q ?? r.q });
-    if (!q) wait(box, 260, () => setRound(r => r && { ...r, over: true }));
+    if (!q) { onRound?.().catch(() => {}); wait(box, 260, () => setRound(r => r && { ...r, over: true })); }
   }
   const again = () => {
     const last = round?.q.way ?? null;
@@ -161,21 +167,25 @@ export function CloseGame({ deck, save }: { deck: GameDeck; save: (a: string, b:
 
   const q = round.q, last = round.recs[round.recs.length - 1];
 
-  /* ---------- A · Pick the closest ---------- */
+  /* ---------- A · Pick the closest: pick a tile (pick again to change it), then Submit ---------- */
   const playA = (q: Extract<Q, { way: 'A' }>) => {
-    const pick = (p: P, box: HTMLElement) => { if (waiting(box)) return; setFx({ pick: p.id }); wait(box, 380, () => answer(box, q.top, [p], 3, 'Close', c => askA(c, me ? me : p, q.top))); };
-    const none = (box: HTMLElement) => { if (waiting(box)) return; setFx({ out: q.opts.map(p => p.id) }); wait(box, 240, () => answer(box, q.top, q.opts, null, q.opts.length > 1 ? 'None of these' : 'Not close', c => askA(c, me))); };
+    const picked = q.opts.find(p => p.id === fx.pick);
+    const submit = (box: HTMLElement) => { if (waiting(box) || !picked) return; wait(box, 220, () => answer(box, q.top, [picked], 3, 'Close', c => askA(c, me ? me : picked, q.top))); };
+    const none = (box: HTMLElement) => { if (waiting(box)) return; setFx({ out: q.opts.map(p => p.id) }); wait(box, 240, () => answer(box, q.top, q.opts, null, 'Not sure', c => askA(c, me))); };
     return <>
       <div className="cg-subj">
         <Face p={q.top} size="md" /><span className="cg-nm cg-big">{W(q.top)}</span>
         {q.from && !me && <span className="cg-chain">Picked for {q.from.first}</span>}
       </div>
-      <div className="cg-card cg-q"><span className="cg-tab">Who {isAre(q.top)} {w(q.top)} closest to?</span>
-        <div className="cg-grid4">{q.opts.map((p, i) => <button type="button" key={`${round.n}-${p.id}`} className="cg-tile cg-enter" style={{ animationDelay: `${i * 35}ms` }}
-          data-picked={fx.pick === p.id || undefined} data-dim={(fx.pick && fx.pick !== p.id) || fx.out?.includes(p.id) || undefined} onClick={e => pick(p, boxOf(e.currentTarget))}>
-          <Face p={p} size="md" /><span className="cg-nm">{p.first}</span></button>)}</div>
+      <p className="cg-ql">Who {isAre(q.top)} {w(q.top)} closest to?</p>
+      <div className="cg-grid4">{q.opts.map((p, i) => <button type="button" key={`${round.n}-${p.id}`} className="cg-tile cg-enter" style={{ animationDelay: `${i * 35}ms` }}
+        aria-pressed={fx.pick === p.id} data-dim={fx.out?.includes(p.id) || undefined}
+        onClick={e => { if (!waiting(boxOf(e.currentTarget))) setFx({ pick: p.id }); }}>
+        <Face p={p} size="md" /><span className="cg-nm">{p.first}</span></button>)}</div>
+      <div className="cg-foot">
+        <button type="button" className="cg-btn cg-out" onClick={e => none(boxOf(e.currentTarget))}>Not sure</button>
+        <button type="button" className="cg-btn cg-ink" disabled={!picked} onClick={e => submit(boxOf(e.currentTarget))}>Submit</button>
       </div>
-      <div className="cg-foot"><button type="button" className="cg-btn cg-out" onClick={e => none(boxOf(e.currentTarget))}>{q.opts.length > 1 ? 'None of these' : 'Not close'}</button></div>
     </>;
   };
 
@@ -228,7 +238,7 @@ export function CloseGame({ deck, save }: { deck: GameDeck; save: (a: string, b:
     </>;
   };
 
-  /* ---------- C · This or that ---------- */
+  /* ---------- C · Who's closer (never "This or that": that is a club game of its own) ---------- */
   const playC = (q: Extract<Q, { way: 'C' }>) => {
     const tap = (side: 'l' | 'r', box: HTMLElement) => {
       if (waiting(box)) return;
@@ -251,7 +261,7 @@ export function CloseGame({ deck, save }: { deck: GameDeck; save: (a: string, b:
     return <>
       <div className="cg-csubj"><Face p={q.who} size="sm" /><div><b>{q.who.id === me?.id ? 'Your round' : `${q.who.first}’s round`}</b>
         {q.who.groups.length > 0 && <small>{q.who.groups.slice(0, 2).map(g => deck.groups[g]).join(' · ')}</small>}</div></div>
-      <div className="cg-card cg-q"><span className="cg-tab">Who {isAre(q.who)} {w(q.who)} closer to?</span>
+      <div className="cg-card cg-q"><span className="cg-tab">Who’s closer</span><p className="cg-ql">Who {isAre(q.who)} {w(q.who)} closer to?</p>
         <div className="cg-duel">{tile('l')}<span className="cg-or">or</span>{tile('r')}</div>
       </div>
       <div className="cg-acts2"><button type="button" className="cg-btn cg-out" onClick={e => both(null, boxOf(e.currentTarget))}>Neither</button><button type="button" className="cg-btn cg-hang" onClick={e => both(2, boxOf(e.currentTarget))}>Both</button></div>
@@ -308,7 +318,7 @@ export function CloseGame({ deck, save }: { deck: GameDeck; save: (a: string, b:
       <button type="button" className="cg-quit" aria-label="End this round" onClick={e => { if (!waiting(boxOf(e.currentTarget))) setRound(r => r && { ...r, over: true }); }}>
         <svg viewBox="0 0 14 14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" /></svg></button>
     </div>
-    <div className="cg-pr"><div className="cg-segs">{segs}<b>{Math.min(round.n + 1, round.len)} of {round.len}</b></div>
+    <div className="cg-pr"><div className="cg-segs"><b>Question {Math.min(round.n + 1, round.len)} of {round.len}</b>{segs}</div>
       <span className="cg-ties">+{round.ties} {round.ties === 1 ? 'tie' : 'ties'}{last?.lv && <span key={round.n} className="cg-pop">+{last.bs.length}</span>}</span></div>
     <div className="cg-game">{q.way === 'A' ? playA(q) : q.way === 'B' ? playB(q) : q.way === 'C' ? playC(q) : playD(q)}</div>
     <div key={round.n} className={`cg-sv${last ? ' cg-flash' : ''}`}><span className="cg-tab">Saves</span>
@@ -323,7 +333,10 @@ export function CloseGame({ deck, save }: { deck: GameDeck; save: (a: string, b:
           {round.recs.length ? round.recs.map((rec, i) => <div key={i} className="cg-er"><span className="cg-faces">{faces(rec)}</span><span className="cg-t">{recText(rec)}</span><Tag rec={rec} /></div>)
             : <div className="cg-er"><span className="cg-t">No answers this round</span></div>}</div></div>
       </div>
-      <div className="cg-endacts"><button type="button" className="cg-btn cg-ink" onClick={again}>Play another round</button></div>
+      <div className="cg-endacts">
+        {back && <Link className="cg-btn cg-ink" href={back}>Back to Today</Link>}
+        <button type="button" className={`cg-btn ${back ? 'cg-out' : 'cg-ink'}`} onClick={again}>Play another round</button>
+      </div>
     </div>}
   </div>;
 }

@@ -7,6 +7,8 @@ import { rereadLinkedEvents } from "@/lib/emba/team-event-links";
 import { rebuildTies } from "@/lib/campus/agent";
 import { suggestGroups } from "@/lib/campus/suggest-groups";
 import { deriveAll } from "@/lib/people/group-profile";
+import { writeQuestions } from "@/lib/games/questions";
+import { gatewayQuestionWriter } from "@/lib/campus/intent-reader-gateway";
 
 // The re-read of linked events fetches one page per event.
 export const maxDuration = 300;
@@ -53,6 +55,10 @@ export async function GET(req: Request) {
   // Group profiles are worked out again from what each group did (openspec people-graph, D4).
   try {
     await deriveAll(q);
+  } catch {}
+  // Tomorrow's club game questions, from what the profiles are unsure of and the clubs' open wants (openspec club-games-nyt, D7).
+  try {
+    await writeQuestions(q, new Date(), gatewayQuestionWriter);
   } catch {}
   return Response.json({ idled });
 }

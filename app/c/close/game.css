@@ -6,7 +6,7 @@
 @keyframes cg-flash { from { background: color-mix(in oklch, var(--cs-field) 70%, var(--cs-paper)); } }
 @keyframes cg-rise { from { transform: translateY(28px); opacity: 0; } }
 
-.cs-close { --cg-hang: oklch(91.5% 0.05 250); --cg-hang-ink: oklch(32% 0.1 252); --cg-none: color-mix(in oklch, var(--cs-ink) 8%, var(--cs-paper));
+.cs-close { --cg-tile: rgb(239 239 230); --cg-tile-on: rgb(90 89 78); --cg-serif: var(--font-serif4, Georgia), Georgia, serif; --cg-hang: oklch(91.5% 0.05 250); --cg-hang-ink: oklch(32% 0.1 252); --cg-none: color-mix(in oklch, var(--cs-ink) 8%, var(--cs-paper));
   flex: 1; display: flex; justify-content: center; padding: 8px 0 20px; background: linear-gradient(color-mix(in srgb, var(--cs-field) 50%, var(--cs-page)), var(--cs-page) 300px); }
 .cs-close * { scrollbar-width: none; } .cs-close ::-webkit-scrollbar { display: none; }
 .cs-close button { font: inherit; color: inherit; letter-spacing: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
@@ -18,7 +18,7 @@
 .cs-close .cg { position: relative; isolation: isolate; width: 100%; max-width: 420px; height: clamp(600px, calc(100dvh - 90px), 820px); display: flex; flex-direction: column; overflow: hidden; }
 
 /* Shared pieces */
-.cs-close .cg-card { position: relative; border-radius: 22px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.cs-close .cg-card { position: relative; border-radius: 14px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
 .cs-close .cg-tab { position: absolute; top: -14px; left: 16px; z-index: 2; display: inline-flex; align-items: center; height: 28px; padding: 0 13px; border-radius: 99px; background: var(--cs-ink); color: var(--cs-paper); font-size: 13.5px; font-weight: 660; white-space: nowrap; }
 .cs-close .cg-tab.cg-lime { background: var(--cs-field); color: var(--cs-ink); box-shadow: var(--cs-soft); }
 .cs-close .cg-tab.cg-mid { left: 50%; transform: translateX(-50%); }
@@ -26,6 +26,7 @@
 .cs-close .cg-btn:active { transform: scale(.95); }
 .cs-close .cg-btn svg { width: 16px; height: 16px; flex: none; }
 .cs-close .cg-btn.cg-ink { background: var(--cs-ink); color: var(--cs-paper); }
+.cs-close .cg-btn:disabled { opacity: .35; cursor: default; transform: none; }
 .cs-close .cg-btn.cg-lime { background: var(--cs-field); }
 .cs-close .cg-btn.cg-hang { background: var(--cg-hang); color: var(--cg-hang-ink); }
 .cs-close .cg-btn.cg-out { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--cs-ink) 20%, transparent); }
@@ -58,11 +59,11 @@
 .cs-close .cg-quit { margin-left: auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 99px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
 .cs-close .cg-quit svg { width: 14px; height: 14px; }
 .cs-close .cg-pr { flex: none; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; }
-.cs-close .cg-segs { flex: 1; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 6px 0 12px; border-radius: 99px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
-.cs-close .cg-segs i { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in oklch, var(--cs-ink) 10%, var(--cs-paper)); }
-.cs-close .cg-segs i[data-on="done"] { background: var(--cs-ink); }
-.cs-close .cg-segs i[data-on="now"] { background: var(--cs-field-shadow); }
-.cs-close .cg-segs b { margin-left: 6px; display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 99px; font-size: 12px; font-weight: 700; background: color-mix(in oklch, var(--cs-ink) 6%, var(--cs-paper)); white-space: nowrap; }
+/* The questions left, as a row of dots (the Puzzle box board, openspec club-games-nyt D4) */
+.cs-close .cg-segs { flex: 1; display: flex; align-items: center; gap: 7px; height: 32px; font-family: var(--cg-serif); font-size: 15px; }
+.cs-close .cg-segs i { flex: none; width: 12px; height: 12px; border-radius: 99px; background: rgb(0 0 0 / .14); }
+.cs-close .cg-segs i[data-on="done"], .cs-close .cg-segs i[data-on="now"] { background: var(--cs-ink); }
+.cs-close .cg-segs b { margin-right: 4px; font-weight: 400; white-space: nowrap; }
 .cs-close .cg-ties { position: relative; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 99px; background: var(--cs-ink); color: var(--cs-field); font-weight: 720; font-size: 13px; white-space: nowrap; }
 .cs-close .cg-pop { position: absolute; right: 8px; top: -6px; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 99px; background: var(--cs-field); color: var(--cs-ink); font-weight: 780; font-size: 12px; box-shadow: var(--cs-soft); pointer-events: none; animation: cg-pop .62s var(--cs-ease) forwards; }
 
@@ -83,15 +84,19 @@
 .cs-close .cg-chain { display: inline-flex; align-items: center; height: 24px; margin-top: 6px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 620; background: var(--cs-paper); box-shadow: var(--cs-soft); color: var(--cs-ink-2); white-space: nowrap; }
 .cs-close .cg-q { flex: 1; min-height: 0; margin-top: 26px; padding: 26px 12px 12px; display: flex; flex-direction: column; }
 .cs-close .cg-grid4 { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; }
-.cs-close .cg-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 4px; border-radius: 18px; background: color-mix(in oklch, var(--cs-ink) 3.5%, var(--cs-paper)); transition: transform .14s var(--cs-ease), background-color .14s, opacity .18s, box-shadow .14s; }
-.cs-close .cg-tile:hover { background: color-mix(in oklch, var(--cs-field) 22%, var(--cs-paper)); }
+.cs-close .cg-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 4px; border-radius: 10px; background: var(--cg-tile); transition: transform .14s var(--cs-ease), background-color .14s, color .14s, opacity .18s; }
+.cs-close .cg-tile:hover { background: color-mix(in srgb, var(--cg-tile) 88%, var(--cg-tile-on)); }
 .cs-close .cg-tile:active { transform: scale(.96); }
 .cs-close .cg-tile .cg-nm { margin-top: -16px; }
 .cs-close .cg-tile .cg-gp { margin-top: 6px; }
 .cs-close .cg-gp[data-none] { visibility: hidden; }
-.cs-close .cg-tile[data-picked] { background: var(--cs-field); box-shadow: var(--cs-soft-hi); transform: scale(1.04); }
+.cs-close .cg-tile:is([data-picked], [aria-pressed="true"]) { background: var(--cg-tile-on); color: #fff; }
 .cs-close .cg-tile[data-dim] { opacity: .3; transform: scale(.96); }
-.cs-close .cg-foot { flex: none; display: flex; margin-top: 12px; }
+.cs-close .cg-foot { flex: none; display: flex; gap: 10px; margin-top: 12px; }
+/* The question as one serif line, as the board asks it */
+.cs-close .cg-ql { flex: none; margin: 12px 0 0; font-family: var(--cg-serif); font-size: 19px; line-height: 1.25; text-align: center; text-wrap: balance; }
+.cs-close .cg-q .cg-ql { margin: 0 0 12px; }
+.cs-close .cg-game > .cg-grid4 { flex: 1; min-height: 0; margin-top: 12px; }
 .cs-close .cg-foot .cg-btn { flex: 1; }
 
 /* B · Swipe the pair */
@@ -121,7 +126,7 @@
 .cs-close .cg-duel { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .cs-close .cg-duel .cg-tile { padding: 8px 4px 12px; }
 .cs-close .cg-duel .cg-face { width: 100%; max-width: 150px; height: auto; aspect-ratio: 1; }
-.cs-close .cg-tile[data-champ] { background: color-mix(in oklch, var(--cs-field) 30%, var(--cs-paper)); }
+.cs-close .cg-tile[data-champ] { background: color-mix(in srgb, var(--cg-tile) 70%, var(--cg-tile-on)); }
 .cs-close .cg-tile[data-gone="l"] { transform: translateX(-30px) scale(.9); opacity: 0; }
 .cs-close .cg-tile[data-gone="r"] { transform: translateX(30px) scale(.9); opacity: 0; }
 .cs-close .cg-or { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--cs-ink); color: var(--cs-field); font-weight: 760; font-size: 14px; box-shadow: var(--cs-soft); pointer-events: none; }
