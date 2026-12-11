@@ -1,32 +1,31 @@
 ## Why
 
-On a deal page, Maybe and Bring someone offer only the people who already answered on that page, in the order they came, and Maybe asks for an email and a check email before any pick counts. For the Granny Annie's demo this is both too little and too much: the people worth suggesting are the whole class, which Loopd already holds (the class directory, its groups and the tie map the founder is seeding), and the check email is friction on a phone at a bar. Every pick is also the best evidence of who goes out with whom that Loopd could collect, and today it is not fed back into the ties.
+On a deal page, Maybe and Bring someone offer only the people who already answered on that page, in the order they came, and they know nothing of the class or of who is close to whom. For Granny Annie's (Saturday 2026-12-12, 5:45pm) the people worth suggesting are the class, which Loopd already holds (the class directory and the tie map the founder is seeding), and the moment after someone says I'm in is when they would bring their closest friends, if asked. Sign-in is not an option at the bar (Cornell's Google with Duo).
+
+Reviewed 2026-12-11 (Fable subagent): today the phone's identity on a deal is the address someone typed, so nothing personal (ties, prompts, named invitations) can be shown or sent on a typed address without letting anyone act as anyone. This change therefore makes a **personal link** the one way a phone becomes a classmate, and keeps everything else on the page as it is for Saturday.
 
 ## What Changes
 
-- Maybe and Bring someone on a deal offer the deal's class (the contacts of its cohort in the people graph), not only people already on the page. Someone not on the page yet who is picked gets the usual one invitation, at the address in the class directory.
-- **Static to start:** anyone arriving through a shared or plain link sees one order: people in, then people who said Maybe, then the class A to Z. Nothing in that order depends on who is looking.
-- **Your people first:** when someone says I'm in or Maybe, they are prompted to bring their strongest ties who have not answered ("Lydia isn't in yet", Ask / Not now), on the page when identified, else by one email to their own address. Both ways: Nat is prompted for Lydia, and Lydia for Nat.
-- **Personal links:** the organizer can email each classmate their own link to the deal. Opening it identifies the classmate (the link went to their directory address), so their list is ordered by the tie graph: their closest people first, then people in their groups, then the plain order. No reason or score is shown.
-- **No check email, no sign-in.** Maybe asks for a first name; the Cornell email is optional ("Tell me when it's on"). The phone remembers the person. **BREAKING** (spec): the requirement that a deal sender proves their address before invitations are queued is removed.
-- A sender whose address is not proven (no personal link, no account) is never named in an invitation; they are counted ("Someone"). Close-tie naming stays for proven senders.
-- **Picks feed the ties.** A pick, two people picking each other, a yes, and coming together become evidence in the tie graph, as their own kind, beside the organizer's marks and members' answers. An unproven sender's pick counts only once the picked person says yes. The admin tie map shows these ties with their own mark.
-- **Everything is logged:** which list each person was shown and in what order, skips, picks, unpicks, sends, answers, matches and who came.
-- I'm in is unchanged: first name and Cornell email, for the count and the door.
+- **Personal links.** The organizer presses "Email the class their links" once; each classmate of the deal's cohort gets one email with their own link. Opening it makes the phone that classmate on that deal, with nothing to type and no sign-in. It is the only thing that makes a phone a known classmate.
+- **The class, for classmates.** A classmate on their link sees the whole class in Maybe and Bring someone, ordered by the tie map: their own marks and the organizer's first, then everyone else. No reason or score is shown.
+- **Your people first.** Right after a classmate says I'm in or Maybe on their link, they are prompted for their closest ties who have not answered: "Lydia isn't in yet", with Ask Lydia and Not now. Both ways: whichever of Nat and Lydia answers first is prompted for the other.
+- **Bring someone names you and goes fast.** An invitation from someone already in, sent from their personal link, names them ("Nat is in and wants you there") and goes out at the next run after ten minutes, outside the one-a-day limit. Maybe picks stay private and wait two hours, as now.
+- **Typed addresses.** A typed address that belongs to a classmate who has a personal link is refused with "This address has its own link. Check your Cornell email." Anyone else on a shared link sees the page exactly as today.
+- **What each pick was** (an invitation from someone in, or a Maybe condition) and whether its sender was proven are kept on the pick, so the tie graph can read them later.
+
+Not for Saturday (written down in the design, "After the night"): Maybe without an email, no check email on shared links, the class for shared-link visitors, picks as tie evidence and the tie map tags, logging what was shown and skipped, the prompt by email for typed addresses.
 
 ## Capabilities
 
 ### New Capabilities
-- `deal-class-deck`: who a deal page offers in Maybe and Bring someone (the class), the plain order, personal links and the personal order, and what is logged about what was shown.
-- `tie-evidence-from-picks`: how picks, mutual picks, yeses and coming together become tie evidence, the rule for unproven senders, and how the tie map shows it.
+- `deal-class-deck`: personal links, the class and its order for a known classmate, and the "your people first" prompt.
 
 ### Modified Capabilities
-- `im-in-if`: Maybe on a deal asks a first name with the email optional; who can be added on a deal widens to the class; the "proves their address first" requirement is removed; unproven senders are never named; the deal's own invitations may go to a directory address.
+- `im-in-if`: who can be added on a deal (the class, for a known classmate); a personal link counts as proof; Bring someone invitations from a proven sender are named and go fast; the one-a-day limit and bundling apply to Maybe picks only.
 
 ## Impact
 
-- Code: `lib/campus/pact.ts` (deck, parties without an address, picks of contacts), `app/deal/[slug]/` (sheet, actions, page props, personal-link cookie), `lib/campus/pact-send.ts` (naming rule, the personal-link email), `lib/people/` (deck order from `tie_level_v`, tie map marks), `app/c/admin/` (Email the class their links), `lib/deal/pledge.ts` (a deal's cohort).
-- Database: one additive migration: `tie_evidence_v` gains the pick branches; a table for personal links sent. Uses the existing `contact`, `group_contact`, `contact_tie_mark`, `campus_pact_*` tables.
-- Email: a new one-off kind (the personal link), behind `PACT_MAIL_SENDING`, sent only when the organizer presses for it.
-- Privacy page: the deal paragraph changes (class offered by first name; no check; who is named).
-- Look: the sheet's list grows from a handful to the class; a mockup before building.
+- Code: `lib/deal/pledge.ts` (a deal's cohort), `lib/campus/pact.ts` (deck, order, prompt, pick kind, gathering), `lib/campus/pact-send.ts` (naming in `compose`, `inviteView`; the personal-link email), `app/deal/[slug]/` (route for the personal link, cookie, sheet, actions), `app/c/admin/` (the button).
+- Database: one additive migration: `deal_personal_link`; `campus_pact.kind` and `campus_pact.named`.
+- Email: the personal-link email, sent directly by the admin action behind `PACT_MAIL_SENDING`, once per classmate per deal.
+- Privacy page: one paragraph (personal links, the class shown to classmates, who is named).

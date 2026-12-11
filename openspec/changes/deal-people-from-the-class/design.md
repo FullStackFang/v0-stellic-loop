@@ -1,93 +1,76 @@
 ## Context
 
-The deal page's people sheet (openspec im-in-if, archived 2026-12-11) offers, in Maybe and Bring someone, the parties who said I'm in or a proven Maybe on the same deal (`deckCards`, `lib/campus/pact.ts`), in the order they came. Maybe asks a first name and a Cornell email, and picks wait until the sender presses a check link.
+The deal page's people sheet (openspec im-in-if, archived 2026-12-11) offers, in Maybe and Bring someone, the parties who said I'm in or a proven Maybe on the same deal (`deckCards`, `lib/campus/pact.ts`), in the order they came. The phone's identity on a deal is a cookie holding the **address the person typed** (`remember`/`known`, `app/deal/[slug]/actions.ts`). A Maybe's picks are queued only once the sender presses a check link (`proven_at`), and matching counts only proven Maybes (`settlePacts`). Invitations are gathered per reader: when one pick is due, every pending pick of that reader goes out together, at most one email per reader per day (`gatherInvites`).
 
-The people graph (openspec people-graph, tie-direction) already holds what a better list needs:
-- `contact`: one row per email, with `cohort` (`emba-nyc-2027`), name and preferred name. The class directory import fills it.
-- `group_contact`: the organizer's placement of contacts in groups.
-- `contact_tie_mark`: hand-entered directed levels (`organizer` guesses from the Tie map and Guess tabs, `member` answers from the close-tie game).
-- `tie_evidence_v` → `tie_level_v`: every piece of evidence per direction and the level it stands at (did > said > guess). The view's own comment reserves the "I'm in if" branches (named, came with, accepted) for this work.
-- The admin Tie map (`lib/people/tie-map.ts`) reads `tie_level_v` with its tier.
+The people graph (openspec people-graph, tie-direction) holds `contact` (one row per email, `cohort` = `emba-nyc-2027`), `contact_tie_mark` (directed hand marks: `organizer` from the Tie map and Guess tabs, `member` from the close-tie game) and `tie_level_v`.
 
-The founder will seed the tie map by hand before the demo. Sign-in on a phone at the bar (Cornell's Google with Duo) is the friction to avoid.
+The night is Saturday 2026-12-12, 5:45pm New York (`lib/deal/pledge.ts`). A review on 2026-12-11 (Fable subagent) found that anything personal keyed on a typed address lets anyone act as anyone, and that several parts of the first draft could not be finished safely by Saturday. This design keeps what can.
 
 ## Goals / Non-Goals
 
-**Goals:**
-- Offer the whole class on a deal, with no sign-in and no check email.
-- One plain order for anyone not identified, so nothing about anyone's ties leaks.
-- A personal order, from the tie graph, for people identified by a personal link.
-- Every pick, mutual pick, yes and arrival together feeds the tie graph; what was shown and skipped is logged.
+**Goals (Saturday):**
+- A classmate opens their own link and is known, with nothing to type.
+- They see the class, ordered by the tie map, and are prompted for their closest people who have not answered.
+- Their Bring someone invitations name them and arrive within half an hour.
 
-**Non-Goals:**
-- Sign-in on the deal page. People already signed in to Loopd are not treated specially here.
-- Listed events and the extension card (they keep `cardPeople` from im-in-if phase 2).
-- Using skips to lower a tie. They are logged for research only.
-- Showing students any tie, reason or score.
+**Non-Goals (after the night, see the last section):** Maybe without an email; dropping the check on shared links; the class for shared-link visitors; picks as tie evidence; logging what was shown; prompts by email.
 
 ## Decisions
 
 ### D1. The deal's class is its cohort
-`Deal` gains `cohort?: string` (`lib/deal/pledge.ts`); Granny Annie's gets `emba-nyc-2027`. The class is the contacts of that cohort. A deal without a cohort keeps today's list. *Alternative:* a group (org/loop) per deal. Rejected for now: the cohort is what the directory already fills, and groups are used for the personal order (D4).
+`Deal` gains `cohort?: string`; Granny Annie's gets `emba-nyc-2027`. A deal without a cohort is unchanged.
 
-### D2. One deck of people, two kinds of handle
-A deck card is a party already on the deal (handle = party id, as today) or a classmate with no party yet (handle `c:<contact id>`). Classmates who are already parties appear once, as their party. The name shown is the contact's preferred name, else the first word of their name, with their last initial when two people in the deck share it ("Priya K.", "Priya S."); the face is `faceOf` the contact id when there is a contact, else the party id, so a person keeps the same animal from list to party. Never an address.
-A pick of a `c:` handle creates the recipient party on the deal from the contact (email from the directory, name as shown), not proven. *Alternative:* create parties for the whole class up front. Rejected: 60 empty parties per deal, and a party should mean someone was involved.
+### D2. A personal link is the only way a phone becomes a classmate
+- **Sending:** "Email the class their links" on the deal's admin row sends, for each contact of the cohort with no `deal_personal_link` row and not opted out (`campus_pact_optout` by `emailKey`), one email directly through `resendSender()` (the invitation look, one button), and records `deal_personal_link (slug, contact_id, sent_at)`. Not through `campus_pact_mail`: its `kind` check and its non-null `party` would need 60 empty parties. Only while `PACT_MAIL_SENDING` is on. A second press sends nothing new and says how many were sent before.
+- **Opening:** the link is `/deal/<slug>/you/<token>`, token = `signed('deal-you:', [contactId, slug])`. A route handler sets an http-only cookie `loopd_you_<slug>` holding the same signed token and redirects to `/deal/<slug>`. A page render cannot set a cookie, hence the route. Opening records `opened_at` on the link row.
+- **Proof:** holding the token is the identity. The party (found or created by the contact's address, named with the contact's shown name) gets `proven_at` when the person first presses something on the page with the cookie, not on the GET, so a mail scanner that opens the link proves nothing and acts as no one.
+- **Not you?** clears the cookie.
+- **Typed addresses:** `known()` keeps reading the typed-address cookie for everyone else. A typed address equal to a contact who was sent a personal link is refused on I'm in, Maybe and Can't: "This address has its own link. Check your Cornell email." Anyone who types an address loads nothing of a classmate's: no picks, no order, no prompt.
+- *Rejected:* making a typed address that matches a proven party "known" (the first draft). Anyone could type nat@cornell.edu, see Nat's picks and send named invitations as him.
 
-### D3. The plain order
-For anyone not identified: people in (by when they came), then people whose last answer is Maybe, then the rest of the class A to Z by shown name. The same for every visitor at the same moment. The deck shows one person at a time from the top; the dots search the whole list.
+### D3. The class, for a known classmate only
+For a phone with the personal cookie, the deck is every contact of the cohort plus anyone else on the deal, once each, never the viewer. A card is a party (handle = party id) or a classmate with no party yet (handle `c:<contact id>`; a pick creates the recipient party from the contact, address from the directory). Name: preferred name, else the first word of the name, with the last initial when two in the deck share it. Face: `faceOf` the contact id when there is a contact.
+Shared-link visitors keep today's deck (people on the page), so the class roster is never served to an unknown phone, and a typed address cannot send to directory addresses.
 
-### D4. Personal links and the personal order
-A personal link is `/deal/<slug>?you=<token>`, token = `signed('deal-you:', [contactId, slug])`. Opening it sets the deal's cookie to the contact's party (created if needed, `proven_at` set now: the link was sent to that address) and drops `you` from the address bar. From then on the phone is that person.
-The personal order: people with a tie level from this contact (`tie_level_v`, `from_id` = me), highest first, then people sharing a group with them (`group_contact`), then the plain order. No reason, label or score is drawn.
-The links go out only when the organizer presses "Email the class their links" on the deal's admin row: one email per classmate not opted out, kind `personal` in `campus_pact_mail`, at most once per contact per deal (a new table `deal_personal_link (slug, contact_id, sent_at)`), behind `PACT_MAIL_SENDING`. *Alternative:* the one-tap check email for shared-link visitors. Kept out: it brings back the friction this change removes. A shared-link visitor gets the plain order.
+### D4. The order
+For the known classmate `me`: first the people `me` has marked themselves (`contact_tie_mark` source `member`, from `me`) and the organizer's marks touching `me` (either direction), by level, strongest first; then people in, by when they came; then people whose last answer is Maybe; then the rest A to Z. **Never** another person's own answers about `me` (their `member` marks to `me`): those are theirs. No reason, label or level is drawn. The group tier of the first draft is cut for Saturday.
 
-### D5. A party without an address
-Maybe asks a first name; the email field is optional. With no email the party is created with `email` and `email_key` null, and the phone's cookie holds a signed party id (`signed('deal-party:', [partyId, slug])`) instead of the email. The cookie format becomes `{ kind, value }`; the old email cookie is still read. With an email given, the party is found or created by `email_key` as today, not proven.
-A person with no address learns "It's on" from the page. *Alternative:* require the email. Rejected: the founder asked for the least friction.
+### D5. Your people first
+Right after a known classmate says I'm in, Bring someone opens on their people, one at a time: "Lydia isn't in yet", her face, **Ask Lydia** (the pick, as any pick) and **Not now**; then the rest of Bring someone. After Maybe the deck starts with them, with "Lydia too" as usual.
+Their people: the first group of D4 at level 2 or 3, at most three, who have not answered on the deal, are not opted out, are not `me`, and whom `me` has not picked. Both ways by construction: an organizer mark between Nat and Lydia puts each in the other's first group.
+Logged in `campus_pact_log`: `prompt_shown`, `prompt_ask`, `prompt_not_now`, with the suggested contact.
 
-### D6. No check, and who is named
-Picks are queued at once and wait the usual two hours; `proven_at` no longer gates queuing on deals. The naming rule tightens: a sender is named only when they are proven (personal link, or an account) **and** close to the reader. Everyone else is counted. The prove email and its link stay in the code for listed events' history but are no longer sent for deals.
+### D6. What a pick is, frozen on the pick
+`campus_pact` gains `kind` (`condition` | `invite`, default `condition`) and `named` (boolean, default false), set when the pick is made: `invite` when the sender is in at that moment, `named` when the sender is proven by a personal link at that moment. They never change after, so a Maybe who later presses Go anyway does not turn their private picks into named ones.
 
-### D7. Abuse limits without addresses
-Each party keeps the three-pick limit. New: at most 3 parties with picks per deal per day from one client address (a keyed hash of the IP, never the IP, in `campus_pact_log`), and each reader gets at most one invitation a day across all senders (existing). The opt-out holds for directory addresses too.
+### D7. Naming and timing
+- **Invite picks with `named`:** the invitation reads "Nat is in and wants you there", whoever the reader is. `send_after` = now + 10 minutes (the 15-minute run sends it 10 to 25 minutes after the tap). Outside the one-a-day limit, and gathered alone: one email per invite pick. The sheet tells the sender before they tap: "They'll see it's from you."
+- **Everything else** (Maybe picks; invite picks from unproven senders): as today. Two-hour wait, close-tie naming, and the one-a-day limit, where a personal-link classmate now counts as proven.
+- **Gathering:** `gatherInvites` gathers only picks whose own `send_after` has passed. Before, one due pick pulled every pending pick of the reader with it, so a private Maybe pick could leave early or use up the reader's day.
+- The naming rule is read in three places, `gatherInvites`, `inviteView` and `compose`, and all three read `named` from the picks.
 
-### D8. Picks become tie evidence
-`tie_evidence_v` gains branches, each one row per direction with the existing columns, `kind` naming the source:
-- `pick` (tier `said`, level 2): sender → picked, when the sender is proven, or once the picked person said yes.
-- `picked_back` (tier `said`, level 3, both directions): each picked the other on the same event.
-- `accepted` (tier `did`, level 2, both directions): the picked person said yes.
-- `came_with` (tier `did`, level 3, both directions): confirmed together and both ticked as came.
-Parties map to contacts by email (`contact.email` = party email) or by `contact.person_id`. Unproven picks without a yes are absent from the view, so a typed name cannot draw a tie. The levels are a first guess, kept in one place in the view, to be tuned once the field test has data.
-`tie_level_v` already takes did > said > guess, so the organizer's marks stay visible as `guess` and are overruled only by what people did or said. `tie_level_v` gains `kinds text[]` (the evidence kinds behind the level) and `event_keys`, so the Tie map's Picked card can tag each tie with what happened ("picked her · Granny Annie's", "said yes", "came together") in the colours it already uses, and "new" for a tie with no organizer guess. Look: `/demo/mockups-deal-class.html`, section 5.
-
-### D9. What was shown is logged
-When the sheet opens, the page logs `shown` in `campus_pact_log` with the order kind (`plain`/`personal`), the first 20 handles in order, and the party (or a device id from the cookie when there is no party yet). Skip, pick, unpick and Done are logged as they are pressed (skip and unpick are new). Nothing in the log is changed or removed.
-
-### D10. Your people first: a prompt, not only an order
-Founder's example: Nat and Lydia are best friends, so when either says I'm in or Maybe they should be asked to bring the other.
-- **Who:** a person's people on a deal are their strongest ties in `tie_level_v` (level 3, then 2; the higher of the two directions), at most three, who have not answered on the deal (not in, not Maybe, not Can't), have not opted out, and whom the person has not already picked.
-- **On the page, for someone identified** (personal link, account, or a phone that knows a proven party): right after I'm in, Bring someone opens on "Lydia isn't in yet" with her face and two buttons, **Ask Lydia** (one tap: the pick, as any pick) and **Not now**; then the rest of Bring someone. After Maybe the deck starts with the same people, with "Lydia too" as usual. No reason is given ("best friends" is never shown); the screen only says she isn't in yet.
-- **By email, for someone known only by a typed address** that matches a classmate: the page shows the plain order (a typed address must not reveal anyone's ties), and one email goes to that address: "You're in. Lydia isn't yet. Ask her?", whose button is the person's personal link opening on the prompt. Only the owner of the address sees whom it suggests, and opening it proves them. At most one such email per person per deal, behind `PACT_MAIL_SENDING`, never to an opted-out address.
-- **A typed name with no address** gets no prompt.
-- **Both ways:** it fires for whichever of the two answers first; if Lydia answers later and Nat still has not, Lydia gets the prompt for Nat. Once Nat asks Lydia, Nat is proven and close, so Lydia's invitation reads "Nat wants you there".
-- **Logged:** `prompt_shown` (who was suggested, page or email), `prompt_ask`, `prompt_not_now`, so the research can compare prompted picks with picks from the list.
-*Alternative:* tell Lydia directly that Nat is in, without Nat's tap. Rejected: it acts in Nat's name without asking; the tap keeps the invitation Nat's.
+### D8. The Maybe flow on shared links is unchanged for Saturday
+A shared-link visitor's Maybe still asks for a Cornell email and sends the check email; their picks are queued when they press it, and only then do they count. This is the review's finding 2: an unproven or address-less Maybe is never confirmed or counted by `settlePacts`, `isGoing` or `goAction`. Changing that is after the night.
 
 ## Risks / Trade-offs
 
-- [Someone types a classmate's name and picks three people] → they are never named, their picks draw no tie until a yes, each reader gets at most one invitation a day, and every invitation has "Don't send me these".
-- [Clearing cookies to make many anonymous parties] → three parties with picks per day per client address (D7).
-- [A personal link forwarded to someone else] → the forwarder's friend acts as them. The link only carries one deal and one person; acceptable for a class event. The admin can see each personal link's use in the log.
-- [The plain order puts A-names first in the one-at-a-time deck] → people in and Maybe go first; the dots search covers the rest. The mockup tests it.
-- [The levels for picks are guesses] → kept in the view, tuned later; the organizer's marks are never overwritten.
-- [Emailing the whole class] → one email per classmate per deal, only on the organizer's press, behind the switch.
+- [A personal link forwarded to a friend] → the friend acts as the classmate on that deal, including named invitations. The email says it is theirs alone; "Not you?" clears it; each link carries one deal and one person.
+- [Classmates who never open their link] → they get today's page on the shared link, and if they type their own address they are sent to their email. The founder sends the links before posting the deal in the class chat.
+- [Directory addresses that are not cornell.edu] → `schoolEmail` would refuse them as typed addresses and on invitations. Task 2.3 checks the directory before sending.
+- [A named invitation within 25 minutes cannot be taken back after it leaves] → the sheet says it is from them before the tap; Done shows who was asked; the 10 minutes cover a slip.
+- [The night is tomorrow] → the migration is additive, and every new path is off for a deal without a cohort; if anything fails, removing `cohort` from Granny Annie's restores today's page.
 
 ## Migration Plan
 
-One additive migration: `deal_personal_link`; `tie_evidence_v` and `tie_level_v` replaced with the new branches and the `kinds`, `event_keys` columns (same columns otherwise, so `tieMap` keeps working). Rollback: drop the table and re-run the views from `20261212100000_tie_direction.sql`. One database serves localhost and production, so the migration is live everywhere when run. Code reads `to_regclass` before using the new table, as the pact code does.
+One additive migration: `deal_personal_link (slug text, contact_id uuid references contact, sent_at, opened_at, primary key (slug, contact_id))`, RLS on, grants revoked; `alter table campus_pact add column if not exists kind text not null default 'condition' check (kind in ('condition','invite'))`, `add column if not exists named boolean not null default false`. Existing picks become `condition`, not named: exactly how they were sent. Rollback in the header. One database serves localhost and production. Code checks `to_regclass('public.deal_personal_link')` before offering the button.
 
-## Open Questions
+## After the night
 
-- Do people signed in to Loopd count as proven on a deal page (named to close ties) without a personal link? Default: yes, when their account's verified email matches the party's.
-- Should the personal-link email also carry the deal's facts (it is the first email many classmates get from Loopd)? Default: yes, the invitation look with "Your link" as the one button.
+Kept here so nothing is lost; each needs its own change. Picks, yeses, answers and ticks from Saturday are all in `campus_pact*` with `kind` and `named`, so the later views can read them back.
+- **Maybe without an email and without the check on shared links:** needs a pledge by party, and `settlePacts`, `isGoing`, `goAction`, `deckCards` and `expirePacts` reworked for parties with no address.
+- **The class for shared-link visitors:** decide whether a public page may list the class by first name; and only identified senders pick directory addresses.
+- **Picks as tie evidence:** `tie_evidence_v` branches `pick`, `picked_back`, `accepted`, `came_with`. They must never lower a level: `tie_level_v` takes `coalesce(did, said, …)`, so a `did` at 2 would overrule an organizer guess of 3. Use the greatest across tiers for these kinds. Unproven picks count only after a yes. Tie map tags and "new", as `/demo/mockups-deal-class.html` section 5.
+- **Logging what was shown:** `shown`, skip and unpick with positions.
+- **The prompt by email** for people known only by a typed address.
+- **The group tier** in the order.
+- **A limit per client address:** dropped. One bar's wifi is one address for the whole class.
