@@ -103,7 +103,7 @@ describe('the queue', () => {
     expect(rows).toEqual([{ kind: 'invite', sent: false }, { kind: 'prove', sent: false }]);
   });
 
-  it('three picks in the wait arrive as one email, two hours after the first, naming only the close one', async () => {
+  it('three picks whose waits are over arrive as one email, naming only the close one', async () => {
     await maybe('Sam');
     await close('Maya', 'Sam');
     await picks('Maya', ['Sam'], NOW);
@@ -112,7 +112,8 @@ describe('the queue', () => {
     const { mails, it: c } = carrier();
     await drainPactMail(t.db, c, { now: later(119) });
     expect(to(mails, 'Sam')).toHaveLength(0);
-    expect(await drainPactMail(t.db, c, { now: later(120) })).toMatchObject({ gathered: 1 });
+    // A pick still in its wait never leaves with another's email (deal-people-from-the-class D7): all three are due at 210.
+    expect(await drainPactMail(t.db, c, { now: later(210) })).toMatchObject({ gathered: 1 });
     const [sam] = to(mails, 'Sam');
     expect(sam.subject).toBe('Maya and 2 others want you there');
     const everything = `${sam.subject}${sam.text}${sam.html}${sam.unsubscribeUrl}`;
@@ -121,7 +122,7 @@ describe('the queue', () => {
     const token = /\/if\/([^?"]+)\?a=yes/.exec(sam.html)![1];
     expect(readPactToken(token)).toMatchObject({ action: 'if', eventKey: KEY });
     // One send per row, and no reminder however long it waits.
-    for (const m of [121, 600, 2000]) await drainPactMail(t.db, c, { now: later(m) });
+    for (const m of [211, 600, 2000]) await drainPactMail(t.db, c, { now: later(m) });
     expect(to(mails, 'Sam')).toHaveLength(1);
   });
 

@@ -5,7 +5,8 @@ import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
 import { DEALS, cookieName, type Deal, type Step, dealReady, placeOf, pledgeCount, pledgers, schoolEmail } from '@/lib/deal/pledge';
 import { campusViewer } from '@/lib/campus/session';
-import { deckCards, faceOf, mineOn, pactReady } from '@/lib/campus/pact';
+import { deckCards, mineOn, pactReady } from '@/lib/campus/pact';
+import { classDeck, classmateOf, youCookie, type Classmate } from '@/lib/deal/classmates';
 import { fromOf, fromToken } from '@/lib/campus/pact-send';
 import { appUrl } from '@/lib/url';
 import { forgetAction } from './actions';
@@ -24,17 +25,22 @@ const say = (deal: Deal, o: Intl.DateTimeFormatOptions) => fmt(deal.startsAt, de
  * What the people sheet needs (openspec im-in-if): this phone's person and their side, the deck by first name, and the
  * links to share. `from`: a shared link's token; its sender is named only when they are in.
  */
-async function pactProps(slug: string, email: string | null, place: number | null, count: number, inLine: string, fine: string, from: string | string[] | undefined): Promise<PactProps> {
+async function pactProps(slug: string, email: string | null, place: number | null, count: number, inLine: string, fine: string, from: string | string[] | undefined, me: Classmate | null): Promise<PactProps> {
   const deal = DEALS[slug], q = db(), [first] = deal.steps, venue = deal.where.split(',')[0];
   const mine = email ? await mineOn(q, slug, email) : null;
+  // A classmate on their own link sees the class, in their order, their people first (deal-people-from-the-class D3-D5).
+  const classView = me ? await classDeck(q, slug, me) : null;
+  const firstIds = new Set(classView?.first.map(c => c.id));
   const state = place ? 'in' : mine?.last === 'maybe' ? 'maybe' : mine?.last === 'cant' ? 'cant' : 'new';
   const when = `${say(deal, { weekday: 'short' })} ${say(deal, { hour: 'numeric', minute: '2-digit' })}`;
   const deal20 = first ? count >= first.at ? `It’s on: ${first.offer}.` : `At ${first.at} it’s ${first.offer}.` : '';
   const sender = state === 'new' || state === 'cant' ? await fromOf(q, typeof from === 'string' ? from : undefined, slug) : null;
   return {
     slug, state, place, count, fine, inLine, title: deal.title, photo: deal.photo ?? null,
-    me: { email, name: mine?.name ?? null, face: mine ? faceOf(mine.party) : null },
-    deck: await deckCards(q, slug, email),
+    me: { email, name: me?.name ?? mine?.name ?? null, face: mine?.face ?? null },
+    classmate: !!me,
+    deck: classView ? [...classView.first, ...classView.deck.filter(c => !firstIds.has(c.id))] : await deckCards(q, slug, email),
+    first: classView?.first ?? [],
     picks: mine?.picks ?? [], words: mine?.words ?? null, with: mine?.with ?? [], proven: mine?.proven ?? false,
     from: sender && sender.id !== mine?.party ? { token: String(from), name: sender.name, face: sender.face } : null,
     share: state === 'in' ? {
@@ -60,7 +66,10 @@ export default async function DealPage({ params, searchParams }: Props) {
   if (!deal) notFound();
   const ready = await dealReady(db()).catch(() => false);
   const count = ready ? await pledgeCount(db(), slug) : 0;
-  const email = schoolEmail((await cookies()).get(cookieName(slug))?.value ?? '');
+  const jar = await cookies();
+  // A personal link is the only way a phone is a classmate; otherwise the address typed on this phone, if any.
+  const me = deal.cohort && ready ? await classmateOf(db(), slug, jar.get(youCookie(slug))?.value).catch(() => null) : null;
+  const email = me?.email ?? schoolEmail(jar.get(cookieName(slug))?.value ?? '');
   const place = ready && email ? await placeOf(db(), slug, email) : null;
   // The admin sees who they are: a name on each face and the list under the room. Everyone else sees animals only.
   const admin = !!(await campusViewer().catch(() => null))?.admin, who = admin && ready ? await pledgers(db(), slug) : null;
@@ -80,7 +89,7 @@ export default async function DealPage({ params, searchParams }: Props) {
 
   const inLine = rsvp ? `${deal.organizer} will write to ${email} before it starts.` : on ? `It's on. ${deal.organizer} will write to ${email} with how to pay him back.` : `${first.at - count} more and it's on. ${deal.organizer} will write to ${email}.`;
   const fine = rsvp ? 'Free. Bring your group.' : on ? `Two drinks held for you. Pay ${deal.organizer} back after.` : `Free to say yes. You pay only if ${first.at} come.`;
-  const pact = deal.pact && ready && await pactReady(db()).catch(() => false) ? await pactProps(slug, email, place, count, inLine, fine, (await searchParams).from) : null;
+  const pact = deal.pact && ready && await pactReady(db()).catch(() => false) ? await pactProps(slug, email, place, count, inLine, fine, (await searchParams).from, me) : null;
 
   const join = !ready ? <p className="dl-fine">This opens soon.</p>
     : pact ? <PactAnswer {...pact} />

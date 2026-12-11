@@ -98,8 +98,8 @@ export async function inviteView(q: Q, token: string): Promise<InviteView | null
   if (!link || link.action !== 'if') return null;
   const reader = await partyById(q, link.partyId), event = await eventView(q, link.eventKey);
   if (!event || !reader || (!reader.email && !reader.personId) || reader.eventKey !== link.eventKey) return null;
-  const { rows: senders } = await q.query<{ id: string; email: string | null; name: string | null }>(
-    `select s.id, s.email, s.name from campus_pact k join campus_pact_party s on s.id=k.sender
+  const { rows: senders } = await q.query<{ id: string; email: string | null; name: string | null; forced: boolean }>(
+    `select s.id, s.email, s.name, (k.named and k.kind='invite') as forced from campus_pact k join campus_pact_party s on s.id=k.sender
       where k.recipient=$1 and k.invite_id is not null and k.status not in ('released') order by k.created_at`, [reader.id]);
   const from = pactFromFor(senders, reader.email ?? '', reader.email ? await closePairsOf(q, reader.email, senders.flatMap(s => s.email ? [s.email] : [])) : new Set());
   const { rows: [last] } = await q.query<{ answer: 'yes' | 'no' | null }>('select answer from campus_pact_invite where reader=$1 order by queued_at desc limit 1', [reader.id]);
@@ -128,12 +128,13 @@ async function compose(db: Db, row: Row, event: EventView): Promise<{ mail: Pact
     const { rows: [out] } = await db.query<{ out: boolean }>('select exists(select 1 from campus_pact_optout where email_key=$1) as out', [optKey(party)]);
     if (out.out) return null;
     // Counted from the picks still standing, so a pick taken back since it was gathered is in neither the names nor the count.
-    const { rows: picks } = await db.query<{ named: boolean; name: string | null }>(
-      `select s.id = any(i.named) as named, s.name from campus_pact k join campus_pact_party s on s.id=k.sender join campus_pact_invite i on i.id=k.invite_id
+    const { rows: picks } = await db.query<{ named: boolean; name: string | null; forced: boolean }>(
+      `select s.id = any(i.named) as named, s.name, (k.named and k.kind='invite') as forced from campus_pact k join campus_pact_party s on s.id=k.sender join campus_pact_invite i on i.id=k.invite_id
         where k.invite_id=$1 and k.status='pending' order by k.created_at`, [row.subject]);
     if (!picks.length) return null;
     const names = picks.filter(p => p.named && p.name).map(p => p.name!);
-    return { mail: pactInviteMail({ names, others: picks.length - names.length }, about, links), stop: links.stop };
+    // A named invitation goes alone and says the sender is in (deal-people-from-the-class D7).
+    return { mail: pactInviteMail({ names, others: picks.length - names.length, in: picks.length === 1 && picks[0].forced && names.length === 1 }, about, links), stop: links.stop };
   }
   if (row.kind === 'on') {
     const { rows: [match] } = await db.query<{ parties: { party: string }[] }>('select parties from campus_pact_match where id=$1', [row.subject]);

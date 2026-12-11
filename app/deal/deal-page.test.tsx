@@ -5,6 +5,7 @@ import { setDb } from '@/lib/db';
 import { pledge, pledgeCount } from '@/lib/deal/pledge';
 import { answerInvite, deckCards, partyOf, prove } from '@/lib/campus/pact';
 import { fromToken } from '@/lib/campus/pact-send';
+import { youToken } from '@/lib/deal/classmates';
 
 // /deal/[slug]: I'm in with a typed Cornell email, no sign-in (public/demo/mockups-granny-annies.html). Granny Annie's
 // carries I'm in, Maybe and Can't with the people sheet (openspec im-in-if; public/demo/mockups-im-in-invite.html).
@@ -230,3 +231,65 @@ describe('I’m in → Bring someone', () => {
 async function seed(n: number) { for (let i = 0; i < n; i++) await pledge(t.db, S, `in${i}@cornell.edu`); }
 /** I'm in from the sheet, as this phone. */
 async function inFor(name: string) { expect(await inAction(S, { name, email: at(name) })).toBeNull(); }
+
+// openspec deal-people-from-the-class: a classmate on their own link, and a typed address that has one.
+describe('a classmate on their own link', () => {
+  const ids = new Map<string, string>();
+  beforeEach(async () => {
+    await t.db.query('truncate deal_personal_link, contact cascade');
+    for (const full of ['Nat Brown', 'Lydia Chen', 'Sam Ortiz']) {
+      const { rows: [c] } = await t.db.query<{ id: string }>(`insert into contact(email,name,cohort,source) values($1,$2,'emba-nyc-2027','directory') returning id`, [at(full.split(' ')[0]), full]);
+      ids.set(full.split(' ')[0], c.id);
+    }
+    for (const [a, b] of [['Nat', 'Lydia'], ['Lydia', 'Nat']]) await t.db.query(`insert into contact_tie_mark(from_id,to_id,source,level) values($1,$2,'organizer',3)`, [ids.get(a), ids.get(b)]);
+  });
+  const link = (name: string) => jar.set('loopd_you_granny_annies', youToken(ids.get(name)!, S));
+
+  it('knows Nat without typing; after I’m in, Lydia comes first, and nothing says why', async () => {
+    link('Nat');
+    await page();
+    expect(screen.getByText(/On your own link as Nat/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'I’m in' }));
+    expect(await screen.findByText('Lydia isn’t in yet')).toBeTruthy();
+    expect(screen.queryByLabelText('Your Cornell email')).toBeNull();
+    expect(screen.getByText('Lydia will see it’s from you, within half an hour.')).toBeTruthy();
+    expect(screen.queryByText(/close/i)).toBeNull();
+    expect(await pledgeCount(t.db, S)).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.getByText('The class · they’ll see it’s from you')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sam' })).toBeTruthy();
+    await vi.waitFor(async () => {
+      const { rows } = await t.db.query<{ kind: string }>(`select kind from campus_pact_log where kind like 'prompt_%' order by at, id`);
+      expect(rows.map(r => r.kind)).toEqual(['prompt_shown', 'prompt_not_now']);
+    });
+  });
+
+  it('Maybe starts with Lydia, and asks Nat for nothing', async () => {
+    link('Nat');
+    await page();
+    fireEvent.click(screen.getByRole('button', { name: 'Maybe' }));
+    expect(screen.getByRole('button', { name: 'Lydia too' })).toBeTruthy();
+    expect(screen.getByText('not in yet')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lydia too' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done · 1' }));
+    expect(screen.queryByLabelText('Your Cornell email')).toBeNull();
+  });
+
+  it('a typed address with its own link is refused, saves nothing, and shows nothing of theirs', async () => {
+    await t.db.query(`insert into deal_personal_link(slug,contact_id) values($1,$2)`, [S, ids.get('Nat')]);
+    expect(await inAction(S, { name: 'Nat', email: at('Nat') })).toEqual({ error: 'This address has its own link. Check your Cornell email.' });
+    expect(await picksAction(S, { answer: 'maybe', ids: [], words: 'if', name: 'Nat', email: at('Nat') })).toEqual({ error: 'This address has its own link. Check your Cornell email.' });
+    expect(await cantAction(S, { email: at('Nat') })).toEqual({ error: 'This address has its own link. Check your Cornell email.' });
+    expect((await t.db.query('select 1 from deal_pledge')).rows).toHaveLength(0);
+    expect(jar.size).toBe(0);
+    await page();
+    fireEvent.click(screen.getByRole('button', { name: 'Maybe' }));
+    expect(screen.queryByText(/Lydia/)).toBeNull();
+  });
+
+  it('Not you? forgets the link', async () => {
+    link('Nat');
+    await forgetAction(S);
+    expect(jar.size).toBe(0);
+  });
+});

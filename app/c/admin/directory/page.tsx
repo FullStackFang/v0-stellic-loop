@@ -16,7 +16,7 @@ import { officialClubs } from '@/lib/clubs/official';
 import { siteBar } from '../../site-bar';
 import { TieMap } from './tie-map';
 import { Circles } from './circles';
-import { checkInAction, deriveNowAction, makeClubAction, markClubAction, unmarkClubAction, pasteLinkedinsAction, placeAction, saveProfileAction, setLinkedinAction, setNoteAction, setPullAction, setTieAction, unplaceAction } from './actions';
+import { checkInAction, deriveNowAction, makeClubAction, markClubAction, unmarkClubAction, pasteLinkedinsAction, placeAction, saveProfileAction, sendClassLinksAction, setLinkedinAction, setNoteAction, setPullAction, setTieAction, unplaceAction } from './actions';
 import './directory.css';
 
 export const dynamic = 'force-dynamic';
@@ -295,6 +295,9 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
     return <>
       <div className="cs-adm-top"><h1>Door</h1><p className="dr-sum">{DEALS[slug].title} · {came} of {list.length} in</p></div>
       {slugs.length > 1 && <nav className="dr-seg dr-tools" aria-label="Deal">{slugs.map(each => <Link key={each} href={href({ deal: each })} aria-current={each === slug ? 'true' : undefined}>{DEALS[each].title}</Link>)}</nav>}
+      {DEALS[slug].cohort && <form action={sendClassLinksAction} className="dr-tools">{back}<input type="hidden" name="deal" value={slug} />
+        <button className="b">Email the class their links</button>
+        <span className="cs-adm-lede">Each classmate gets their own link to {DEALS[slug].title}, once. Press before posting the deal in the class chat.</span></form>}
       <p className="cs-adm-lede">Tap each person as they come through the door. This is what the turnout tests count, so tap at the door, not after.</p>
       <ul className="dr-card dr-ties dr-door">
         {list.map(row => <li key={row.email} className={row.checkedIn ? 'on s3' : undefined}>

@@ -12,7 +12,9 @@
  * Who asked for this reader, over the hours the invitation waited. `names` holds only the senders this reader may
  * see by name (a "close" tie, contact_tie.strength 3); everyone else is counted in `others` and never named.
  */
-export type PactFrom = { names: string[]; others: number };
+export type PactFrom = { names: string[]; others: number;
+  /** One named sender who is in and asked from their personal link: "Nat is in and wants you there". */
+  in?: boolean };
 
 export type PactAbout = {
   title: string;
@@ -102,7 +104,7 @@ const plain = (lines: string[], buttons: [string, string][], links: PactLinks) =
  * One per reader per event, sent after the wait, so several people asking in that time arrive as one email.
  */
 export function pactInviteMail(from: PactFrom, about: PactAbout, links: PactLinks): PactMail {
-  const { who, one } = pactSender(from), verb = one ? 'wants' : 'want';
+  const { who, one } = pactSender(from), verb = from.in && one ? 'is in and wants' : one ? 'wants' : 'want';
   const buttons: [string, string][] = [['I’m in', links.yes], ['Not this time', links.no]];
   return {
     // The subject is the sentence alone. The event is the line a phone shows under it, and the name in the email.
@@ -144,6 +146,20 @@ export function pactExpiredMail(names: string[], about: PactAbout, links: PactLi
     subject: `No answer from ${who}`,
     text: plain([`No answer from ${who} for ${about.title}.`, '', ...told(about).slice(1)], buttons, links),
     html: frame({ preview: `${about.title} · ${when(about)}`, lead: `No answer from ${who} for`, about, buttons, links }),
+  };
+}
+
+/**
+ * A classmate's own link to a deal (openspec deal-people-from-the-class, design D2): one button that opens the page as
+ * them, nothing to type. Sent once per classmate per deal.
+ */
+export function classLinkMail(name: string, about: PactAbout, links: { open: string; page: string; stop: string; privacy: string }): PactMail {
+  const buttons: [string, string][] = [['Open my link', links.open]];
+  const all: PactLinks = { yes: links.open, no: links.page, page: links.page, stop: links.stop, privacy: links.privacy };
+  return {
+    subject: `${name}, your link for ${about.title}`,
+    text: plain([`${name}, your own link for ${about.title}.`, '', ...told(about).slice(1), '', 'It opens the page as you: say I’m in or Maybe with nothing to type, and see who’s coming. It’s yours alone, so keep it to yourself.'], buttons, all),
+    html: frame({ preview: `Yours alone: opens the page as you · ${when(about)}`, lead: `${name}, your own link for`, about, buttons, links: all }),
   };
 }
 

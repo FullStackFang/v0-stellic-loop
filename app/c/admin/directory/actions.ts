@@ -13,6 +13,8 @@ import { parseGroupKey, place, unplace } from '@/lib/people/roster';
 import { deriveProfile, saveStated, type Stated } from '@/lib/people/group-profile';
 import { checkIn, uncheck } from '@/lib/people/research';
 import { DEALS } from '@/lib/deal/pledge';
+import { sendClassLinks } from '@/lib/deal/classmates';
+import { resendSender } from '@/lib/email/resend';
 
 // The admin's marks on the people graph (openspec people-graph). Each asks afresh whether the caller is the admin, then
 // the page is drawn again where it stood. A refusal comes back as ?said= on the same page.
@@ -156,6 +158,25 @@ export async function checkInAction(data: FormData) {
     if (text(data, 'undo')) await uncheck(db(), slug, text(data, 'email'));
     else await checkIn(db(), slug, text(data, 'email'), 'tap', viewer.personId);
   });
+}
+
+/**
+ * "Email the class their links" (openspec deal-people-from-the-class D2): each classmate of the deal's class gets their
+ * own link, once. What happened comes back as ?said=: how many went, how many had one before, and who was skipped.
+ */
+export async function sendClassLinksAction(data: FormData) {
+  const viewer = await campusViewer();
+  if (!viewer?.admin) redirect('/');
+  const slug = text(data, 'deal'), back = text(data, 'back');
+  if (!DEALS[slug]) throw new Error('No such deal.');
+  const r = await sendClassLinks(db(), slug, { sender: resendSender() });
+  const said = r.off ?? [
+    `${r.sent} sent, ${r.before} had theirs before`,
+    r.failed ? `${r.failed} did not go: press again` : '',
+    r.skipped.length ? `skipped ${r.skipped.join(', ')}` : '',
+  ].filter(Boolean).join('. ') + '.';
+  revalidatePath('/c/admin/directory');
+  redirect(`${back.startsWith('/c/admin/directory') ? back : '/c/admin/directory'}${back.includes('?') ? '&' : '?'}said=${encodeURIComponent(said.slice(0, 600))}`);
 }
 
 /** One drop in Who's close: the organizer's guess between two classmates, both ways. 3 is Close, 2 Hang out, 0 none. */

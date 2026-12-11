@@ -13,7 +13,9 @@ export type Deal = { slug: string; title: string; startsAt: string; tz: string; 
   /** The host's own logo, square, in place of their initial. */
   hostLogo?: string;
   /** I'm in, Maybe and Can't, with the people sheet (openspec im-in-if), once its tables exist; otherwise the one field. */
-  pact?: boolean };
+  pact?: boolean;
+  /** The class it is for (contact.cohort): its classmates get personal links and see the class in the sheet (openspec deal-people-from-the-class). */
+  cohort?: string };
 
 export const DEALS: Record<string, Deal> = {
   'granny-annies': {
@@ -34,6 +36,7 @@ export const DEALS: Record<string, Deal> = {
       { at: 40, label: '40+ of you', offer: '+ the back room & fries on the house' },
     ],
     pact: true,
+    cohort: 'emba-nyc-2027',
   },
   // hum.ai's first pilot with Loopd: groups come and try what it makes. A plain RSVP, no threshold.
   'humai-demo-day': {

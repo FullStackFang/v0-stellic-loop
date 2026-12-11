@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from 'react';
 import type { DeckCard, Mine } from '@/lib/campus/pact';
-import { cantAction, forgetAction, goAction, inAction, picksAction, type Said } from './actions';
+import { cantAction, forgetAction, goAction, inAction, picksAction, promptAction, type Said } from './actions';
 
 // I'm in, Maybe and Can't on a deal (openspec im-in-if; public/demo/mockups-im-in-if.html look A and
 // public/demo/mockups-im-in-invite.html). The card holds three pills; a press opens one sheet over the page that shows
@@ -15,6 +15,10 @@ export type PactProps = {
   me: { email: string | null; name: string | null; face: number | null };
   place: number | null;
   deck: DeckCard[];
+  /** A classmate on their own link (openspec deal-people-from-the-class): known without typing, shown the class. */
+  classmate: boolean;
+  /** Their people who have not answered, at most three: "Lydia isn't in yet" right after I'm in. */
+  first: DeckCard[];
   picks: Mine['picks'];
   words: string | null;
   with: string[];
@@ -56,6 +60,8 @@ export function PactAnswer(p: PactProps) {
     return () => removeEventListener('keydown', key);
   }, [step]);
 
+  const sayIn = () => p.classmate ? act(() => inAction(p.slug, { name: '', email: '' }), 'bring') : setStep('in');
+  const notYou = p.classmate && p.me.name && <p className="dl-fine">On your own link as {p.me.name}. <button type="button" className="dl-pill" onClick={() => start(() => forgetAction(p.slug))}>Not you?</button></p>;
   const pills = (n: 2 | 3, ...b: { label: string; kind?: 'go' | 'may'; onClick: () => void }[]) =>
     <div className={`dl-seg${n === 2 ? ' two' : ''}`}>{b.map(x => <button key={x.label} type="button" className={`dl-b${x.kind ? ` ${x.kind}` : ''}`} onClick={x.onClick} disabled={busy}>{x.label}</button>)}</div>;
   const faces = (ids: { face: number; wait?: boolean }[]) => <span className="dl-faces">{ids.map((f, i) =>
@@ -86,6 +92,7 @@ export function PactAnswer(p: PactProps) {
       </div>
       {pills(2, { label: 'Go anyway', kind: 'go', onClick: () => act(() => goAction(p.slug), null) }, { label: 'Can’t', onClick: () => setStep('cant') })}
       <p className="dl-fine">The first yes makes it on. Nobody sees this unless they say yes.</p>
+      {notYou}
     </>;
   } else {
     card = <>
@@ -95,9 +102,10 @@ export function PactAnswer(p: PactProps) {
       </div>}
       {p.state === 'cant' && <div className="dl-may"><span>You can’t make it. Changed your mind?</span></div>}
       {p.state === 'cant'
-        ? pills(2, { label: 'I’m in', kind: 'go', onClick: () => setStep('in') }, { label: 'Maybe', kind: 'may', onClick: () => setStep('maybe') })
-        : pills(3, { label: 'I’m in', kind: 'go', onClick: () => setStep('in') }, { label: 'Maybe', kind: 'may', onClick: () => setStep('maybe') }, { label: 'Can’t', onClick: () => setStep('cant') })}
+        ? pills(2, { label: 'I’m in', kind: 'go', onClick: sayIn }, { label: 'Maybe', kind: 'may', onClick: () => setStep('maybe') })
+        : pills(3, { label: 'I’m in', kind: 'go', onClick: sayIn }, { label: 'Maybe', kind: 'may', onClick: () => setStep('maybe') }, { label: 'Can’t', onClick: () => setStep('cant') })}
       <p className="dl-fine">{p.fine}</p>
+      {notYou}
     </>;
   }
 
@@ -115,6 +123,9 @@ function Sheet(p: SheetProps) {
   const [email, setEmail] = useState(p.me.email ?? '');
   const [picked, setPicked] = useState<string[]>(() => p.picks.map(k => k.id));
   const [words, setWords] = useState(p.words ?? '');
+  // Your people first: one at a time, until each is asked or let go (deal-people-from-the-class D5).
+  const [letGo, setLetGo] = useState<string[]>([]);
+  const prompt = p.step === 'bring' ? p.first.find(c => !letGo.includes(c.id) && !picked.includes(c.id)) ?? null : null;
   const people = new Map([...p.deck, ...p.picks.map(k => ({ id: k.id, name: k.name ?? 'Someone', face: k.face, in: k.status === 'accepted' }))].map(d => [d.id, d]));
   const nameOf = (id: string) => people.get(id)?.name ?? 'Someone';
   const toggle = (id: string) => setPicked(now => now.includes(id) ? now.filter(x => x !== id) : now.length >= MOST ? now : [...now, id]);
@@ -142,12 +153,18 @@ function Sheet(p: SheetProps) {
     tab = p.place ? `You’re in · ${nth(p.place)}` : 'You’re in';
     right = <button type="button" className="dl-x go" disabled={p.busy} onClick={() => before === now ? p.close() : p.act(() => picksAction(p.slug, { answer: 'in', ids: picked }), null)}>{p.busy ? 'Saving' : 'Done'}</button>;
     const maybes = p.deck.filter(d => !d.in);
-    inner = <>
+    const ask = (id: string) => { const next = picked.includes(id) ? picked : [...picked, id].slice(0, MOST); setPicked(next); p.act(() => picksAction(p.slug, { answer: 'in', ids: next }), 'bring'); };
+    inner = prompt && picked.length < MOST ? <YourPeople key={prompt.id} slug={p.slug} card={prompt} busy={p.busy} ask={() => { void promptAction(p.slug, prompt.id, 'ask'); ask(prompt.id); setLetGo(l => [...l, prompt.id]); }}
+        notNow={() => { void promptAction(p.slug, prompt.id, 'not_now'); setLetGo(l => [...l, prompt.id]); }} /> : <>
       <p className="dl-big">Who should come with you?</p>
       {p.share ? <Share {...p} link={p.share} label="Your link · for friends not here yet" card={`${p.me.name ?? 'You'} ${p.me.name ? 'is' : 'are'} in · ${p.title}`} /> : <div className="dl-group"><p className="dl-note">Making your link…</p></div>}
-      <div className="dl-group"><span className="dl-gtab">Said Maybe · tell them you’re in</span>
-        {maybes.length ? <Pick people={maybes} picked={picked} toggle={toggle} /> : <p className="dl-note">Nobody has said Maybe yet. When someone does, they show here.</p>}
-      </div>
+      {p.classmate
+        ? <div className="dl-group"><span className="dl-gtab">The class · they’ll see it’s from you</span>
+            {maybes.length ? <Pick people={maybes} picked={picked} toggle={toggle} /> : <p className="dl-note">Everyone in the class is in.</p>}
+          </div>
+        : <div className="dl-group"><span className="dl-gtab">Said Maybe · tell them you’re in</span>
+            {maybes.length ? <Pick people={maybes} picked={picked} toggle={toggle} /> : <p className="dl-note">Nobody has said Maybe yet. When someone does, they show here.</p>}
+          </div>}
       {said}
     </>;
   } else if (p.step === 'maybe') {
@@ -160,9 +177,9 @@ function Sheet(p: SheetProps) {
     right = <button type="button" className="dl-x" onClick={() => p.setStep('maybe')}>Back</button>;
     inner = <form className="dl-pane-form" onSubmit={e => { e.preventDefault(); p.act(() => picksAction(p.slug, { answer: 'maybe', ids: picked, words, name, email }), null); }}>
       <p className="dl-big">{names.length ? `You’d go with ${list(names, 'or')}.` : `“${words.trim()}”`}</p>
-      {fields('name+email')}
+      {!p.classmate && fields('name+email')}
       <button className="dl-send" disabled={p.busy}>{p.busy ? 'Saving' : names.length === 3 ? 'Send to all three' : names.length === 2 ? 'Send to both' : 'Send'}</button>
-      <p className="dl-note">{names.length ? 'We email you once to check it’s you. Nobody sees this unless they say yes.' : 'Only you and the organizer see this.'}</p>
+      <p className="dl-note">{!names.length ? 'Only you and the organizer see this.' : p.classmate ? 'They hear in a couple of hours. Nobody sees this unless they say yes.' : 'We email you once to check it’s you. Nobody sees this unless they say yes.'}</p>
       {said}
     </form>;
   } else {
@@ -182,6 +199,20 @@ function Sheet(p: SheetProps) {
       <span className="dl-tab">{tab}</span>{right}
       {inner}
     </section>
+  </>;
+}
+
+/** One of your people who is not in yet: Ask makes the pick, as any pick; Not now lets them go. Nothing says why. */
+function YourPeople({ slug, card, busy, ask, notNow }: { slug: string; card: DeckCard; busy: boolean; ask: () => void; notNow: () => void }) {
+  useEffect(() => { void promptAction(slug, card.id, 'shown'); }, [slug, card.id]);
+  return <>
+    <p className="dl-big">Who should come with you?</p>
+    <div className="dl-deck">
+      {/* eslint-disable-next-line @next/next/no-img-element -- an icon from public/animals */}
+      <img src={animal(card.face)} alt="" draggable={false} /><b>{card.name} isn’t in yet</b>
+      <span>{card.name} will see it’s from you, within half an hour.</span>
+    </div>
+    <div className="dl-two"><button type="button" className="dl-b" onClick={notNow} disabled={busy}>Not now</button><button type="button" className="dl-send" onClick={ask} disabled={busy}>Ask {card.name}</button></div>
   </>;
 }
 
@@ -285,7 +316,7 @@ function Deck(p: SheetProps & { picked: string[]; toggle: (id: string) => void; 
     <div className="dl-deck" {...swipe} style={dx ? { translate: `${dx}px 0`, rotate: `${-1.5 + dx / 24}deg`, transition: 'none' } : undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element -- an icon from public/animals */}
       <img src={animal(now.face)} alt="" draggable={false} /><b>{now.name}</b>
-      {now.in ? <span className="dl-badge">In already · pick {now.name} and you’re in now</span> : <span>said Maybe</span>}
+      {now.in ? <span className="dl-badge">In already · pick {now.name} and you’re in now</span> : <span>{now.said === null ? 'not in yet' : 'said Maybe'}</span>}
     </div>
     {tabbed
       ? <div className="dl-two"><button type="button" className="dl-b" onClick={() => { p.toggle(tabbed.id); setView('deck'); }}>Take off</button><button type="button" className="dl-send" onClick={() => setView('deck')}>Keep</button></div>
