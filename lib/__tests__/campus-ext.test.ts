@@ -108,7 +108,8 @@ describe('what the card shows',()=>{
   const ana=await person('Ana Lopez'),sam=await person('Sam Stone'),mixer=await event();
   await imIn(t.db,sam,mixer,NOW);
   const card=await lookUp(t.db,ana,LUMA,NOW,options);
-  expect(card).toEqual({state:'none',campus:'Cornell',kit:expect.any(Object),seen:true,others:1});
+  // With I'm in, Maybe and Can't on the card (openspec im-in-if): Maybe is on, and nothing is picked yet.
+  expect(card).toEqual({state:'none',campus:'Cornell',kit:expect.any(Object),seen:true,others:1,pact:{off:null,last:null,picks:[],with:[]}});
   expect(said(card)).not.toContain('Sam');
  });
  it('is new to Loopd when no event on their campuses has that page',async()=>{

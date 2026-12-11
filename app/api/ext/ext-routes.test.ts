@@ -1,13 +1,15 @@
 // @vitest-environment node
-import {afterAll,beforeAll,beforeEach,expect,it,vi} from 'vitest';
+import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {makePerson,openTestDb,type TestDb} from '@/test/db';
 import {connectExt,revokeExt} from '@/lib/campus/ext';
 import {findCampus} from '@/lib/campus/listings';
 import {addHandListing} from '@/lib/campus/manage';
 import {imIn,outingsOn} from '@/lib/campus/outings';
+import {inOnListing} from '@/lib/campus/pact-listing';
 import {GET} from './event/route';
 import {POST as IN} from './in/route';
 import {POST as LEAVE} from './leave/route';
+import {GET as IF_GET,POST as IF_POST} from './if/route';
 
 // Spec: openspec/changes/loopd-browser-extension/specs/browser-extension ("What it sends", "Connecting and
 // disconnecting", "Works before the migration").
@@ -59,6 +61,46 @@ it("I'm in and Leave with the token; without one nothing changes",async()=>{
 it('answers a page that is not one event with no card',async()=>{
  const {token}=await setUp();
  expect(await look(token,'https://lu.ma/discover')).toEqual({status:200,body:{state:'not_event'}});
+});
+// Spec: openspec/changes/im-in-if/specs/im-in-if ("Phase 2, three answers on the extension card"); design D10.
+describe('/api/ext/if: Maybe and Can’t from the card',()=>{
+ const ifReq=(token:string|null,init:{method?:string;body?:object;query?:string;origin?:string|null}={})=>{
+  const url=`http://loop.test/api/ext/if${init.query??`?url=${encodeURIComponent(LUMA)}`}`;
+  return new Request(url,{method:init.method??'GET',headers:headers(token,init.origin===undefined?EXT:init.origin),...init.body?{body:JSON.stringify(init.body)}:{}});
+ };
+ const call=async(req:Request)=>{const res=await (req.method==='GET'?IF_GET:IF_POST)(req);return {status:res.status,body:await res.json()};};
+ it('lists the people Ana knows, by handle; saves a pick; Dev saying I’m in makes it on',async()=>{
+  vi.stubEnv('SESSION_SECRET','a-test-secret-of-length');
+  const {ana,dev,mixer,token}=await setUp();
+  await t.db.query('delete from campus_outing_member where person_id=$1',[dev]);
+  const listed=await call(ifReq(token));
+  expect(listed).toMatchObject({status:200,body:{state:'people',people:[{first:'Dev',in:false}]}});
+  expect(JSON.stringify(listed.body)).not.toContain(dev);
+  const saved=await call(ifReq(token,{method:'POST',body:{url:LUMA,answer:'maybe',names:[{handle:listed.body.people[0].handle}]}}));
+  expect(saved.body).toMatchObject({pact:{last:'maybe',picks:[{first:'Dev',said:false}]}});
+  await inOnListing(t.db,dev,mixer);
+  expect((await outingsOn(t.db,[mixer])).some(o=>o.members.some(m=>m.personId===ana))).toBe(true);
+  expect((await look(token)).body).toMatchObject({state:'in',pact:{with:['Dev']}});
+ });
+ it('a handle from someone else, a fourth name, or a web page is refused',async()=>{
+  vi.stubEnv('SESSION_SECRET','a-test-secret-of-length');
+  const {token,dev}=await setUp();
+  await t.db.query('delete from campus_outing_member where person_id=$1',[dev]);
+  expect((await call(ifReq(token,{method:'POST',body:{url:LUMA,names:[{handle:'forged.x'}]}}))).body).toMatchObject({state:'refused'});
+  expect((await call(ifReq(token,{method:'POST',body:{url:LUMA,names:[1,2,3,4].map(n=>({name:'A',email:`a${n}@x.org`}))}}))).body).toEqual({state:'refused',message:'Three is the most.'});
+  expect((await call(ifReq(token,{origin:'https://lu.ma'}))).status).toBe(403);
+  expect((await call(ifReq(null))).status).toBe(401);
+ });
+ it('Can’t takes Ana out; a members-only page takes nothing',async()=>{
+  vi.stubEnv('SESSION_SECRET','a-test-secret-of-length');
+  const {ana,mixer,token}=await setUp();
+  await press(IN,token);
+  expect((await call(ifReq(token,{method:'POST',body:{url:LUMA,cant:true}}))).body).toMatchObject({state:'known',pact:{last:'cant'}});
+  expect((await outingsOn(t.db,[mixer])).some(o=>o.members.some(m=>m.personId===ana))).toBe(false);
+  const members='https://cornelltech.campusgroups.com/rsvp?id=999';
+  expect(await call(ifReq(token,{query:`?url=${encodeURIComponent(members)}`}))).toEqual({status:409,body:{state:'refused',message:'Members-only events stay on your laptop, so nobody can be asked.'}});
+  expect((await look(token,members)).body).toMatchObject({pact:{off:'Members-only events stay on your laptop, so nobody can be asked.'}});
+ });
 });
 // Last: it takes the table away.
 it('before the migration, answers as not connected with no count',async()=>{

@@ -1,7 +1,6 @@
 import { db } from '@/lib/db';
 import { goAnyway, optOut, prove } from '@/lib/campus/pact';
-import { readPactToken, type PactAction } from '@/lib/campus/pact-send';
-import { appUrl } from '@/lib/url';
+import { eventView, readPactToken, type PactAction } from '@/lib/campus/pact-send';
 
 // The links in "I'd go with…" emails (openspec im-in-if, design D8): Send my invitations, Go anyway, Don't send me these.
 // Opening one shows one button, so a mail program that follows links to check them changes nothing. Pressing it, or the
@@ -36,8 +35,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     const done = link.action === 'prove' ? await prove(db(), link.partyId) : link.action === 'go' ? await goAnyway(db(), link.partyId) : await optOut(db(), link.partyId);
     if (!done) return notFound();
     if (!(request.headers.get('accept') ?? '').includes('text/html')) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
-    const slug = /^deal:(.+)$/.exec(link.eventKey)?.[1];
-    const back = slug && link.action !== 'stop' ? `<a style="${pill}" href="${esc(appUrl(`/deal/${slug}`))}">See the event</a>` : '';
+    const event = link.action !== 'stop' ? await eventView(db(), link.eventKey) : null;
+    const back = event ? `<a style="${pill}" href="${esc(event.page)}">See the event</a>` : '';
     return new Response(page(`<h1 style="margin:0 0 8px;font-size:22px">Done.</h1><p style="margin:0">${esc(ASK[link.action].done)}</p>${back}`), { headers });
   } catch {
     return new Response('Unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });

@@ -27,5 +27,9 @@ After changing a file here, press the reload arrow on the extension in `chrome:/
 | `worker.js` | Keeps the token in extension storage and makes the three calls (`/api/ext/event`, `/api/ext/in`, `/api/ext/leave`). |
 
 What is sent: the event page's address and the extension's token, only on single event pages of the four sites.
+With I'm in, Maybe and Can't (openspec im-in-if, `/api/ext/if`): the people picked under Maybe, as Loopd's own handles or a
+friend's typed first name and email, only when Send is pressed, and Can't. `worker.js` shapes each (at most three names, an
+email that looks like one and is at most 254 characters, a name at most 80) and drops anything else. Nothing is sent from a
+members-only CampusGroups event, where Maybe is off.
 
 Tests: `npx vitest run extension/extension.test.ts`.

@@ -7,6 +7,10 @@
 (function () {
   const { isEventPage, readCampusGroups, pageAction } = globalThis.LoopdPages, { CSS, draw } = globalThis.LoopdCard;
   let host = null, root = null, href = '', answer = null, closed = false, said = '', busy = false, stepping = false, min = 2;
+  // Maybe and Bring someone (openspec im-in-if): what the person is picking, kept here until Send. Nothing of it leaves
+  // the page before then, a typed friend's name and email included.
+  let ui = null;
+  const EMAIL = /^[^\s@<>"]{1,64}@[^\s@<>"]+\.[^\s@<>".]{2,}$/;
   const ONLY_YOU = 'onlyYou', MOST_KEPT = 50;
 
   function remove() { host?.remove(); host = root = null; }
@@ -32,8 +36,48 @@
     style.textContent = CSS;
     const on = { in: () => press({ kind: 'in' }), leave: () => press({ kind: 'leave' }), copy, close,
       stepper: () => { stepping = true; render(); }, step: by => { min = Math.min(50, Math.max(2, min + by)); render(); },
-      go: n => press({ kind: 'go', listing: answer.go.listing, min: n }), cant: () => press({ kind: 'go', listing: answer.go.listing, cant: true }) };
-    root.replaceChildren(style, draw(answer, on, { said, busy, stepping, min }));
+      go: n => press({ kind: 'go', listing: answer.go.listing, min: n }), cant: () => press({ kind: 'go', listing: answer.go.listing, cant: true }),
+      ...answer.pact ? picking() : {} };
+    root.replaceChildren(style, draw(answer, on, { said, busy, stepping, min, ui }));
+  }
+  /** The buttons of I'm in, Maybe and Can't, and of picking people one at a time. */
+  function picking() {
+    const set = next => { ui = next && { ...ui, ...next }; said = ''; render(); };
+    const deck = async kind => {
+      busy = true; render();
+      const asked = href, got = await ask({ kind: 'if-list', ...kind === 'in' ? { only: 'maybe' } : {} });
+      busy = false;
+      if (asked !== href) return;
+      if (got.state !== 'people') { said = got.message || 'Loopd could not be reached. Try again.'; render(); return; }
+      ui = { view: 'deck', kind, people: got.people, at: 0, picks: [] }; said = ''; render();
+    };
+    return {
+      cant: () => { ui = null; press({ kind: 'cant' }); },
+      maybe: () => { if (!answer.pact.off) deck('maybe'); },
+      bring: () => deck('in'),
+      again: () => set({ view: 'answers' }),
+      skip: () => set({ at: ui.at + 1 }),
+      pick: () => {
+        if (ui.picks.length >= 3) { said = 'Three is the most.'; render(); return; }
+        const person = ui.people[ui.at];
+        set({ picks: [...ui.picks, { handle: person.handle, first: person.first, photo: person.photo }], at: ui.at + 1 });
+      },
+      unpick: i => set({ picks: ui.picks.filter((_, at) => at !== i) }),
+      typed: () => { if (ui.picks.length >= 3) { said = 'Three is the most.'; render(); } else set({ view: 'typed' }); },
+      back: () => set({ view: 'deck' }),
+      add: (name, email) => {
+        const first = String(name).trim().slice(0, 80), address = String(email).trim();
+        if (!first || address.length > 254 || !EMAIL.test(address)) { said = 'Give a first name and an email.'; render(); return; }
+        if (ui.picks.some(pick => pick.email && pick.email.toLowerCase() === address.toLowerCase())) { set({ view: 'deck' }); return; }
+        set({ view: 'deck', picks: [...ui.picks, { name: first, email: address, first, photo: null }] });
+      },
+      done: () => { if (ui.picks.length) set({ view: 'send' }); else set(null); },
+      change: () => set({ view: 'deck' }),
+      send: async () => {
+        const names = ui.picks.map(pick => pick.handle ? { handle: pick.handle } : { name: pick.name, email: pick.email });
+        await press({ kind: 'if-save', answer: ui.kind, names });
+      },
+    };
   }
   function ask(message) { return chrome.runtime.sendMessage({ ...message, url: href }).catch(() => ({ state: 'refused', message: 'Loopd could not be reached. Try again.' })); }
   async function look() {
@@ -79,7 +123,7 @@
     const asked = href, got = await ask(message);
     busy = false;
     if (asked !== href) return;
-    if (got.state === 'refused') said = got.message; else { said = ''; answer = got; stepping = false; }
+    if (got.state === 'refused') said = got.message; else { said = ''; answer = got; stepping = false; ui = null; }
     render();
   }
   function copy(link) { navigator.clipboard.writeText(link).then(() => { said = 'Link copied.'; render(); }, () => { said = 'Copy the link from the card.'; render(); }); }
@@ -113,7 +157,7 @@
   /** A new address: a page that swaps itself without a reload gets a fresh look, or loses the card. */
   function check() {
     if (location.href === href) return;
-    href = location.href; answer = null; said = ''; closed = false; stepping = false; min = 2;
+    href = location.href; answer = null; said = ''; closed = false; stepping = false; min = 2; ui = null;
     if (isEventPage(href)) look(); else remove();
   }
   check();

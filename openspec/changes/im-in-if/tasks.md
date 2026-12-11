@@ -65,23 +65,24 @@ Read design.md's "Read this first" before starting: D0b and D0c are the founder'
 
 ## 9. Phase 2: the engine on listings
 
-- [ ] 9.1 Parties for people with accounts; `going` from outings; confirmed account holders put in one outing (design D5).
-- [ ] 9.2 `min` from Go with N in `settlePacts`; the loop with `resettle`; `resettle` in `intents.ts` leaves out people with a live picked-people condition. Affected intents tests stay green; a test for a person with both, in each order, with each condition's source on the match.
-- [ ] 9.3 Typed friend addresses for the card (design D9: used once, deleted when unanswered, ten a day).
+- [x] 9.1 Parties for people with accounts; `going` from outings; confirmed account holders put in one outing (design D5). *`lib/campus/pact-listing.ts`; the deal engine in `pact.ts` dispatches `listing:` keys to it. Calls in design D14.*
+- [x] 9.2 `min` from Go with N in `settlePacts`; the loop with `resettle`; `resettle` in `intents.ts` leaves out people with a live picked-people condition. Affected intents tests stay green; a test for a person with both, in each order, with each condition's source on the match.
+- [x] 9.3 Typed friend addresses for the card (design D9: used once, deleted when unanswered, ten a day).
 
 ## 10. Phase 2: the extension
 
-- [ ] 10.1 Mockup of the card (I'm in, Maybe, Can't; the people; the off states), then the founder's yes.
-- [ ] 10.2 `lib/campus/ext.ts`: `pact` on the card's answer, with the off reasons of design D2 (members-only; not yet in Loopd).
-- [ ] 10.3 `/api/ext/if` route and handler: list, save, can't; tests in `app/api/ext/ext-routes.test.ts`.
-- [ ] 10.4 `worker.js`: kinds `if-list`, `if-save`, `cant`, strictly shaped.
-- [ ] 10.5 `card.js` and `content.js`: three buttons, the people, the confirmation, the off states; the Go with stepper removed, its number shown as a line.
-- [ ] 10.6 `extension/extension.test.ts`: the three buttons; nothing sent until save; nothing sent on a members-only page; a fourth name refused.
+- [x] 10.1 Mockup of the card (I'm in, Maybe, Can't; the people; the off states), then the founder's yes.
+  Founder said "this is good" to `public/demo/mockups-im-in-if-card.html` (2026-12-10).
+- [x] 10.2 `lib/campus/ext.ts`: `pact` on the card's answer, with the off reasons of design D2 (members-only; not yet in Loopd).
+- [x] 10.3 `/api/ext/if` route and handler: list, save, can't; tests in `app/api/ext/ext-routes.test.ts`.
+- [x] 10.4 `worker.js`: kinds `if-list`, `if-save`, `cant`, strictly shaped.
+- [x] 10.5 `card.js` and `content.js`: three buttons, the people, the confirmation, the off states; the Go with stepper removed, its number shown as a line.
+- [x] 10.6 `extension/extension.test.ts`: the three buttons; nothing sent until save; nothing sent on a members-only page; a fourth name refused. *"Nothing sent until save" is tested as: drawing the card calls nothing, and the worker sends picks only in `if-save`; `content.js` itself is not run in a test.*
 
 ## 11. Phase 2: words and ship
 
-- [ ] 11.1 `extension/README.md` and `extension/STORE.md`: the description, "what is sent", and Chrome's form. The one line on the panel and the connect page.
-- [ ] 11.2 `tsc --noEmit`, the affected tests, one production build; commit on local main.
+- [x] 11.1 `extension/README.md` and `extension/STORE.md`: the description, "what is sent", and Chrome's form. The one line on the panel and the connect page. *Also a sentence in the privacy page's Maybe paragraph.*
+- [x] 11.2 `tsc --noEmit`, the affected tests, one production build; commit on local main. *tsc, lint and 217 affected tests green; the build was skipped again because the founder's dev server is running on this folder.*
 - [ ] 11.3 Founder: reload the extension, a real Chrome walk, resubmit the store listing.
 
 ## Later, not planned here

@@ -21,14 +21,14 @@ See who you know is going, right on Luma, Posh, Eventbrite and CampusGroups even
 **Description:**
 Found an event on Luma, Posh, Eventbrite or CampusGroups? Loopd shows you, on the event page itself, which people you know from your school are going, and how many other students are.
 
-- Press I'm in to join the group of people you know, the same as in Loopd.
-- Copy the group's link, or open Loopd to invite people.
+- I'm in, Maybe or Can't. Maybe: pick up to three people you'd go with, and you're both in when one of them says yes. Nobody sees you picked them unless they do.
+- After I'm in, bring someone: copy your link, or tell the people who said Maybe.
 - New event? I'm in adds it to your campus's list in Loopd.
 - Open the side panel for this week across your school's campuses, three picks for you, and Go with: you go once enough people are in at your own number.
 - Standing rules ("talks on Tuesdays if 3 go, when I'm free") are read by Chrome's built-in model, on your laptop.
 - Connect Google Calendar and busy times drop out of your picks. The calendar is read on your laptop only.
 
-Loopd never registers you on the other site. It sends Loopd only the address of event pages you open, the room and picture of events open to everyone, what you press (Go with, Can’t, Not for me) and which events match your rules. Never your calendar, your rules, members-only events or anything from other pages. On a CampusGroups event page you are signed in to, it reads the room and the event picture; members-only events stay in the extension, for you alone.
+Loopd never registers you on the other site. It sends Loopd only the address of event pages you open, the room and picture of events open to everyone, what you press (I’m in, Maybe, Can’t, Go with, Not for me), the people you pick under Maybe once you press Send (a friend not on Loopd as a first name and email, emailed once and deleted if they don’t answer) and which events match your rules. Never your calendar, your rules, members-only events or anything from other pages. On a CampusGroups event page you are signed in to, it reads the room and the event picture; members-only events stay in the extension, for you alone.
 
 If you let it read your events (on Loopd's Connect page), it also sends the events you are going to on Luma, and a code for each guest that names no one, so Loopd can show you the people you know who keep going to things with you. Guests' names, pictures and profiles never leave your browser. Hide any event from Loopd with one press.
 
@@ -54,10 +54,11 @@ Needs a Loopd account with a school email.
 **Data collected (Chrome's form):**
 - Web history: **yes, limited**: the address of the event page the user is on, only on single event pages of the four sites, sent to Loopd to look the event up. It is not stored by the lookup.
 - Website content: **yes, limited**: the room and the event picture's address shown on a CampusGroups event page, sent only when Loopd lists the event as open to everyone.
-- User activity: **yes, limited**: Go with, Can't and Not for me presses, and the ids of events matching the user's rules (never the rules). With the user's consent on Loopd's Connect page (openspec browser-agent-cross-service): the Luma events the user is going to (title, time, place, host, their own status) and whether they went.
+- User activity: **yes, limited**: I'm in, Maybe, Can't, Go with and Not for me presses, the people picked under Maybe (Loopd's own handles), and the ids of events matching the user's rules (never the rules). With the user's consent on Loopd's Connect page (openspec browser-agent-cross-service): the Luma events the user is going to (title, time, place, host, their own status) and whether they went.
 - Website content, with that consent: **yes, limited**: for each guest a Luma event page shows the user, a SHA-256 hash of the guest's Luma profile id, which Loopd keys again with a secret before keeping it. Never a guest's name, picture, handle or profile link.
-- Authentication information: **yes**: the extension's own token, issued by Loopd, kept in extension storage. It can only look up an event, say I'm in, and leave.
-- Personally identifiable information, health, financial, personal communications, location: **no** (guest codes are pseudonymous: covered by the consent, removable at getloopdin.social/remove-me, deleted with the account). Calendar free/busy is read on the laptop and never leaves it.
+- Authentication information: **yes**: the extension's own token, issued by Loopd, kept in extension storage. It can only look up an event, say I'm in, Maybe or Can't, and leave.
+- Personally identifiable information: **yes, limited** (openspec im-in-if): a friend's first name and email address, typed by the user under Maybe and sent only when they press Send, used to email that friend once about that event, and deleted if the friend does not answer. At most ten a day.
+- Health, financial, personal communications, location: **no** (guest codes are pseudonymous: covered by the consent, removable at getloopdin.social/remove-me, deleted with the account). Calendar free/busy is read on the laptop and never leaves it.
 
 **Certifications:** Data is not sold to third parties; not used or transferred for purposes unrelated to the single purpose; not used to determine creditworthiness or for lending.
 

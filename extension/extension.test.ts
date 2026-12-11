@@ -218,3 +218,106 @@ describe('Go with on the card',()=>{
   expect(act.cant).toHaveBeenCalled();
  });
 });
+
+// Spec: openspec/changes/im-in-if/specs/im-in-if ("Phase 2, three answers on the extension card"); design D2, D10;
+// public/demo/mockups-im-in-if-card.html.
+describe('I’m in, Maybe and Can’t on the card',()=>{
+ const pact={off:null,last:null,picks:[],with:[]},go={listing:'00000000-0000-4000-8000-000000000001',would:3,mine:null};
+ const draw=(a:object,o:object,s?:object)=>(card.draw as (a:object,o:object,s?:object)=>HTMLElement)(a,o,s);
+ const acts=()=>({...on(),maybe:vi.fn(),cant:vi.fn(),bring:vi.fn(),skip:vi.fn(),pick:vi.fn(),unpick:vi.fn(),typed:vi.fn(),add:vi.fn(),back:vi.fn(),done:vi.fn(),change:vi.fn(),send:vi.fn(),again:vi.fn()});
+ const click=(node:HTMLElement,text:string)=>[...node.querySelectorAll('button')].find(each=>each.textContent===text)!.click();
+ const people=[{handle:'h1',first:'Sam',photo:'https://loop.test/a/15.webp',in:false},{handle:'h2',first:'Dev',photo:'https://loop.test/a/22.webp',in:true}];
+
+ it('three buttons where I’m in and Go with were, and no stepper; drawing sends nothing',()=>{
+  const act=acts(),node=draw({state:'known',campus:'Cornell',kit,known:[face('Priya'),face('Dev')],others:14,invite:null,go,pact},act);
+  expect(node.textContent).toContain('Priya and Dev are in');
+  expect(buttons(node)).toEqual(['Close','I’m in','Maybe','Can’t']);
+  expect(buttons(node)).not.toContain('Go with');
+  for(const fn of Object.values(act))expect(fn).not.toHaveBeenCalled();
+  click(node,'Maybe');expect(act.maybe).toHaveBeenCalled();
+  click(node,'Can’t');expect(act.cant).toHaveBeenCalled();
+ });
+ it('Maybe is off on a members-only page and on a page new to Loopd, with one line saying why',()=>{
+  for(const off of ['Members-only events stay on your laptop, so nobody can be asked.','Press I’m in first to add this event to Loopd.']){
+   const act=acts(),node=draw({state:'none',campus:'Cornell',kit,seen:false,others:0,pact:{...pact,off}},act);
+   const maybe=[...node.querySelectorAll('button')].find(each=>each.textContent==='Maybe')!;
+   expect(node.textContent).toContain(off);
+   expect(maybe.disabled).toBe(true);
+   maybe.click();expect(act.maybe).not.toHaveBeenCalled();
+  }
+ });
+ it('one person at a time: Skip or “Sam too”; picks as pills that come off; Done carries the count',()=>{
+  const act=acts(),node=draw({state:'none',campus:'Cornell',kit,seen:true,others:3,pact},act,{ui:{view:'deck',kind:'maybe',people,at:0,picks:[{handle:'h0',first:'Priya',photo:'https://loop.test/a/14.webp'}]}});
+  expect(node.textContent).toContain('I’d go with…');
+  expect(buttons(node)).toEqual(['Done · 1','Priya','···','Skip','Sam too']);
+  click(node,'Sam too');expect(act.pick).toHaveBeenCalled();
+  click(node,'Priya');expect(act.unpick).toHaveBeenCalledWith(0);
+  click(node,'···');expect(act.typed).toHaveBeenCalled();
+  const dev=draw({state:'none',campus:'Cornell',kit,seen:true,others:3,pact},act,{ui:{view:'deck',kind:'maybe',people,at:1,picks:[]}});
+  expect(dev.textContent).toContain('In already · pick them and you’re in now');
+  expect(buttons(dev)[0]).toBe('Cancel');
+ });
+ it('someone not on Loopd: a first name and an email, read only when Add is pressed',()=>{
+  const act=acts(),node=draw({state:'none',campus:'Cornell',kit,seen:true,others:3,pact},act,{ui:{view:'typed',kind:'maybe',people,at:0,picks:[]}});
+  const [name,email]=[...node.querySelectorAll('input')];
+  name.value='Jordan';email.value='jordan@x.org';
+  click(node,'Add');expect(act.add).toHaveBeenCalledWith('Jordan','jordan@x.org');
+  expect(node.textContent).toContain('If they don’t answer, their address is deleted.');
+ });
+ it('Send names them, and says nobody sees it unless they say yes',()=>{
+  const act=acts(),picks=[{handle:'h0',first:'Priya',photo:'x'},{handle:'h1',first:'Sam',photo:'y'},{name:'Jordan',email:'j@x.org',first:'Jordan',photo:null}];
+  const node=draw({state:'none',campus:'Cornell',kit,seen:true,others:3,pact},act,{ui:{view:'send',kind:'maybe',people,at:2,picks}});
+  expect(node.textContent).toContain('You’d go with Priya, Sam or Jordan');
+  expect(node.textContent).toContain('Nobody sees you picked them unless they say yes.');
+  click(node,'Send to all three');expect(act.send).toHaveBeenCalled();
+ });
+ it('back on the card: Maybe waiting, with a Go with number as a line; It’s on; Can’t',()=>{
+  const waiting=draw({state:'known',campus:'Cornell',kit,known:[face('Priya')],others:2,invite:null,go:{...go,mine:4},pact:{...pact,last:'maybe',picks:[{first:'Priya',photo:'x',said:true},{first:'Sam',photo:'y',said:false}]}},acts());
+  expect(waiting.textContent).toContain('Maybe · you’d go with Priya or Sam');
+  expect(waiting.textContent).toContain('Priya said yes.');
+  expect(waiting.textContent).toContain('You’d go if at least 4 go. 3 would go.');
+  expect(buttons(waiting)).toEqual(['Close','Go anyway','Can’t']);
+  const on_=draw({state:'in',campus:'Cornell',kit,faces:[face('Ana',true),face('Priya')],others:0,share:'https://loop.test/o/abc',invite:'https://loop.test/o/abc',leave:true,pact:{...pact,last:'maybe',with:['Priya']}},acts());
+  expect(on_.textContent).toContain('It’s on with Priya');
+  expect(buttons(on_)).toEqual(['Close','Copy link','Bring someone','Can’t']);
+  const cant=draw({state:'known',campus:'Cornell',kit,known:[face('Priya')],others:0,invite:null,pact:{...pact,last:'cant'}},acts());
+  expect(cant.textContent).toContain('You can’t make it');
+  expect(buttons(cant)).toEqual(['Close','Changed my mind']);
+ });
+});
+
+describe('what the worker sends for Maybe',()=>{
+ type Listener=(message:object,sender:{id?:string;url?:string},reply:(value:unknown)=>void)=>boolean;
+ let listener:Listener;
+ const fetched:{url:string;body:unknown}[]=[],PAGE='https://lu.ma/fall-founders-mixer';
+ beforeAll(()=>{
+  const store:Record<string,unknown>={token:'T'.repeat(43),base:'http://localhost:3000'};
+  (globalThis as unknown as {chrome:object}).chrome={
+   runtime:{id:'ext',getManifest:()=>({}),onMessage:{addListener:(fn:Listener)=>{listener=fn;}}},
+   storage:{local:{get:async()=>store,set:async(more:object)=>Object.assign(store,more),remove:async()=>{}}},
+   sidePanel:{setPanelBehavior:()=>Promise.resolve()},action:{onClicked:{addListener:()=>{}}},
+  };
+  globalThis.fetch=vi.fn(async(url:string,init?:{body?:string})=>{fetched.push({url,body:init?.body?JSON.parse(init.body):undefined});return new Response('{"state":"ok"}');}) as never;
+  (0,eval)(readFileSync(join(__dirname,'worker.js'),'utf8'));
+ });
+ const send=(message:object)=>new Promise(done=>{if(!listener({...message,url:PAGE},{id:'ext',url:PAGE},done))done(false);});
+
+ it('the list, the picks only as handles or a typed name and email, and Can’t',async()=>{
+  fetched.length=0;
+  await send({kind:'if-list'});
+  await send({kind:'if-list',only:'maybe'});
+  await send({kind:'if-save',answer:'maybe',names:[{handle:'h1',first:'Sam',photo:'x'},{name:' Jordan ',email:'jordan@x.org',first:'Jordan'}]});
+  await send({kind:'cant',names:[{handle:'h1'}]});
+  expect(fetched.map(each=>each.url)).toEqual([`http://localhost:3000/api/ext/if?url=${encodeURIComponent(PAGE)}`,`http://localhost:3000/api/ext/if?url=${encodeURIComponent(PAGE)}&only=maybe`,'http://localhost:3000/api/ext/if','http://localhost:3000/api/ext/if']);
+  expect(fetched[2].body).toEqual({url:PAGE,answer:'maybe',names:[{handle:'h1'},{name:'Jordan',email:'jordan@x.org'}]});
+  expect(fetched[3].body).toEqual({url:PAGE,cant:true});
+ });
+ it('a fourth name, a bad address or an empty list is never sent',async()=>{
+  fetched.length=0;
+  expect(await send({kind:'if-save',names:[{handle:'a'},{handle:'b'},{handle:'c'},{handle:'d'}]})).toBe(false);
+  expect(await send({kind:'if-save',names:[{name:'Jo',email:'not an address'}]})).toBe(false);
+  expect(await send({kind:'if-save',names:[{name:'x'.repeat(81),email:'jo@x.org'}]})).toBe(false);
+  expect(await send({kind:'if-save',names:[]})).toBe(false);
+  expect(fetched).toEqual([]);
+ });
+});

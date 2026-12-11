@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 /** What the extension sends, in one line (design, "Students worry it tracks their browsing"). */
 /** openspec events-across-cornell, design D14. */
-const SENDS = 'It sends Loopd only the address of event pages you open, the room and picture of events open to everyone, what you press (Go with, Can’t, Not for me) and which events match your rules. Never your calendar, your rules, members-only events or anything from other pages.';
+const SENDS = 'It sends Loopd only the address of event pages you open, the room and picture of events open to everyone, what you press (I’m in, Maybe, Can’t, Go with, Not for me), the people you pick under Maybe when you press Send (a friend not on Loopd as a first name and email) and which events match your rules. Never your calendar, your rules, members-only events or anything from other pages.';
 /** With the consent below (openspec browser-agent-cross-service, design D4): what it sends besides. */
 const SENDS_MORE = 'If you let it read your events: the events you’re going to on Luma, and a code for each guest that names no one. Never a guest’s name, picture or profile.';
 

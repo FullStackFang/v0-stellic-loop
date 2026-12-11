@@ -12,7 +12,7 @@ export async function answerAction(token: string, yes: boolean): Promise<void> {
   const link = readPactToken(token);
   if (link?.action !== 'if') return;
   const done = await answerInvite(db(), link.partyId, yes);
-  if (done && yes) {
+  if (done?.slug && yes) {
     // The deal page then knows this phone, as it does after its own I'm in.
     const party = await partyById(db(), link.partyId);
     if (party?.email) (await cookies()).set(cookieName(done.slug), party.email, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 86400 });

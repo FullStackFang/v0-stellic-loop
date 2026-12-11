@@ -16,19 +16,25 @@ const HOUR = 3_600_000;
 
 // ---- Pure rules ----
 
-/** A person on one event, as matching sees them. `said`: a proven Maybe with live picks, or a yes from a link. */
-export type MatchParty = { id: string; going: boolean; said: boolean; names: string[] };
+/**
+ * A person on one event, as matching sees them. `said`: a proven Maybe with live picks, or a yes from a link. `min`: the
+ * Go with number they hold on the event from the side panel (phase 2), when they hold one.
+ */
+export type MatchParty = { id: string; going: boolean; said: boolean; names: string[]; min?: number | null };
 
 /**
  * Who is confirmed (design D5 with D0b's "any one of them"). Start with everyone going or who said yes or Maybe; remove
- * anyone who added people none of whom is in the set; repeat until nobody is removed. Going people are never removed.
+ * anyone who added people none of whom is in the set, or whose number is more than would go; repeat until nobody is
+ * removed. Going people are never removed. `others`: people going who are no party here (they count toward a number).
  */
-export function confirmed(parties: MatchParty[]): Set<string> {
+export function confirmed(parties: MatchParty[], others = 0): Set<string> {
   const set = new Set(parties.filter(p => p.going || p.said).map(p => p.id));
   for (let removed = true; removed;) {
     removed = false;
     for (const p of parties) {
-      if (!set.has(p.id) || p.going || !p.names.length || p.names.some(n => set.has(n))) continue;
+      if (!set.has(p.id) || p.going) continue;
+      const people = !p.names.length || p.names.some(n => set.has(n)), count = !p.min || set.size + others >= p.min;
+      if (people && count) continue;
       set.delete(p.id);
       removed = true;
     }
@@ -95,8 +101,10 @@ export function sendAfterFor(eventKey: string, now: Date): Date {
   return new Date(now.getTime() + waitMinutes() * 60_000);
 }
 
-type Party = { id: string; eventKey: string; email: string | null; name: string | null; provenAt: string | null };
-const PARTY = `id, event_key as "eventKey", email, name, proven_at as "provenAt"`;
+export type Party = { id: string; eventKey: string; personId: string | null; email: string | null; name: string | null; provenAt: string | null };
+export const PARTY = `id, event_key as "eventKey", person_id as "personId", email, name, proven_at as "provenAt"`;
+/** The key "Don't send me these" is kept under: the address's, or for a person with an account, their own. */
+export const optKey = (party: Pick<Party, 'email' | 'personId'>) => emailKey(party.email ?? `person:${party.personId}`);
 
 export async function partyById(q: Q, id: string): Promise<Party | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
@@ -112,16 +120,52 @@ export async function partyOf(q: Q, eventKey: string, email: string, name: strin
   return row;
 }
 
-async function lock(q: Q, eventKey: string) { await q.query('select pg_advisory_xact_lock(hashtext($1))', [`pact:${eventKey}`]); }
+/**
+ * The event's lock. On a listed event its plan's row is taken first, in the order `resettle` takes them (plan row, then
+ * this), so a pick and a plan answer at once wait for each other instead of deadlocking.
+ */
+export async function lock(q: Q, eventKey: string) {
+  const listing = /^listing:([0-9a-f-]{36})$/.exec(eventKey)?.[1];
+  if (listing) await q.query('select 1 from campus_intent_plan where listing_id=$1 order by id for update', [listing]);
+  await q.query('select pg_advisory_xact_lock(hashtext($1))', [`pact:${eventKey}`]);
+}
 export async function log(q: Q, eventKey: string, kind: string, o: { pact?: string; party?: string; detail?: Record<string, unknown> }, now: Date) {
   await q.query('insert into campus_pact_log(event_key,kind,pact,party,detail,at) values($1,$2,$3,$4,$5,$6)', [eventKey, kind, o.pact ?? null, o.party ?? null, JSON.stringify(o.detail ?? {}), now.toISOString()]);
 }
-async function commit(q: Q, eventKey: string, party: string, type: 'in' | 'maybe' | 'cant', source: 'deal' | 'link', now: Date, words: string | null = null) {
+export async function commit(q: Q, eventKey: string, party: string, type: 'in' | 'maybe' | 'cant', source: 'deal' | 'card' | 'link', now: Date, words: string | null = null) {
   await q.query('insert into campus_pact_commit(event_key,party,type,source,words,at) values($1,$2,$3,$4,$5,$6)', [eventKey, party, type, source, words, now.toISOString()]);
   await log(q, eventKey, `commit:${type}`, { party, detail: { source } }, now);
 }
-async function queue(q: Q, party: string, kind: 'prove' | 'invite' | 'on' | 'declined' | 'expired', subject: string, now: Date) {
+export async function queue(q: Q, party: string, kind: 'prove' | 'invite' | 'on' | 'declined' | 'expired', subject: string, now: Date) {
   await q.query('insert into campus_pact_mail(party,kind,subject,send_after,created_at) values($1,$2,$3,$4,$4) on conflict do nothing', [party, kind, subject, now.toISOString()]);
+}
+/** The listed event behind a `listing:` key, or null. */
+export const listingOf = (eventKey: string) => /^listing:([0-9a-f-]{36})$/.exec(eventKey)?.[1] ?? null;
+/**
+ * Whether a party is going: on a deal, pledged; on a listed event, a person with an account in an outing on it, or a
+ * guest confirmed in an earlier match who has not said Can't since.
+ */
+export async function isGoing(q: Q, party: Party): Promise<boolean> {
+  const deal = dealOf(party.eventKey), listing = listingOf(party.eventKey);
+  if (deal) return !!party.email && (await q.query('select 1 from deal_pledge where slug=$1 and email=$2', [deal.slug, party.email])).rows.length > 0;
+  if (!listing) return false;
+  if (party.personId) return (await q.query('select 1 from campus_outing_member where listing_id=$1 and person_id=$2', [listing, party.personId])).rows.length > 0;
+  const { rows: [row] } = await q.query<{ ok: boolean }>(`select exists(select 1 from campus_pact_match m, jsonb_array_elements(m.parties) x where m.event_key=$1 and x->>'party'=$3)
+      and coalesce((select c.type from campus_pact_commit c where c.party=$2::uuid order by c.at desc, c.id desc limit 1),'')<>'cant' as ok`, [party.eventKey, party.id, party.id]);
+  return row.ok;
+}
+/** When the event starts: the deal's time, or the listing's. Null for an event that is not there. */
+export async function startOf(q: Q, eventKey: string): Promise<number | null> {
+  const deal = dealOf(eventKey), listing = listingOf(eventKey);
+  if (deal) return Date.parse(deal.startsAt);
+  if (!listing) return null;
+  const { rows: [row] } = await q.query<{ at: string }>('select starts_at as at from campus_listing where id=$1', [listing]);
+  return row ? Date.parse(row.at) : null;
+}
+/** When a pick made now may go out, from the event's start: after the wait, or at once with under three hours to the deadline. */
+export function sendAfterFrom(start: number, now: Date): Date {
+  const cut = start - 3 * HOUR, deadline = now.getTime() < cut ? cut : start;
+  return deadline - now.getTime() < 3 * HOUR ? now : new Date(now.getTime() + waitMinutes() * 60_000);
 }
 /** The addresses going to the event: on a deal, its pledges. */
 async function goingOf(q: Q, eventKey: string): Promise<Set<string>> {
@@ -300,27 +344,25 @@ export async function prove(db: Db, partyId: string, now: Date = new Date()): Pr
  * The reader's answer from the invitation's page. One answer answers every pending pick of this reader on the event.
  * A yes counts the reader (they named nobody) and confirms whoever it makes it on for; a no tells each sender once.
  */
-export async function answerInvite(db: Db, partyId: string, yes: boolean, now: Date = new Date()): Promise<{ slug: string } | null> {
+export async function answerInvite(db: Db, partyId: string, yes: boolean, now: Date = new Date()): Promise<{ eventKey: string; slug: string | null } | null> {
   return db.tx(async q => {
     const reader = await partyById(q, partyId);
     if (!reader) return null;
     await lock(q, reader.eventKey);
-    const slug = slugOf(reader.eventKey);
+    const slug = dealOf(reader.eventKey)?.slug ?? null;
+    if (!slug && !listingOf(reader.eventKey)) return null;
     await q.query('update campus_pact_party set proven_at=coalesce(proven_at,$2) where id=$1', [reader.id, now.toISOString()]);
     const { rows: pacts } = await q.query<{ id: string; sender: string }>(
       `update campus_pact set status=$2, closed_at=$3 where recipient=$1 and status='pending' returning id, sender`, [reader.id, yes ? 'accepted' : 'declined', now.toISOString()]);
     await q.query(`update campus_pact_invite set answer=$2, answered_at=$3 where reader=$1 and answer is null`, [reader.id, yes ? 'yes' : 'no', now.toISOString()]);
     for (const p of pacts) await log(q, reader.eventKey, yes ? 'accepted' : 'declined', { pact: p.id, party: reader.id }, now);
     await commit(q, reader.eventKey, reader.id, yes ? 'in' : 'cant', 'link', now);
-    if (!yes) {
-      const going = await goingOf(q, reader.eventKey);
-      for (const p of pacts) {
-        const sender = await partyById(q, p.sender);
-        if (sender?.email && !going.has(sender.email)) await queue(q, p.sender, 'declined', p.id, now);
-      }
+    if (!yes) for (const p of pacts) {
+      const sender = await partyById(q, p.sender);
+      if (sender && (sender.email || sender.personId) && !await isGoing(q, sender)) await queue(q, p.sender, 'declined', p.id, now);
     }
     await settlePacts(q, reader.eventKey, now);
-    return { slug };
+    return { eventKey: reader.eventKey, slug };
   });
 }
 
@@ -339,13 +381,19 @@ export async function cantFor(db: Db, slug: string, email: string, now: Date = n
     await releaseAll(q, party.id, now);
   });
 }
-async function releaseAll(q: Q, sender: string, now: Date) {
+export async function releaseAll(q: Q, sender: string, now: Date) {
   const { rows } = await q.query<{ id: string; eventKey: string }>(`update campus_pact set status='released', closed_at=$2 where sender=$1 and status='pending' returning id, event_key as "eventKey"`, [sender, now.toISOString()]);
   for (const r of rows) await log(q, r.eventKey, 'released', { pact: r.id, party: sender }, now);
 }
 
 /** Go anyway (after a no, or no answer): in, as if they had pressed I'm in. */
-export async function goAnyway(db: Db, partyId: string, now: Date = new Date()): Promise<{ slug: string } | null> {
+export async function goAnyway(db: Db, partyId: string, now: Date = new Date()): Promise<{ slug: string | null } | null> {
+  const listed = await partyById(db, partyId);
+  if (listed?.personId && listingOf(listed.eventKey)) {
+    const { inOnListing } = await import('./pact-listing');
+    await inOnListing(db, listed.personId, listingOf(listed.eventKey)!, now);
+    return { slug: null };
+  }
   return db.tx(async q => {
     const party = await partyById(q, partyId);
     if (!party?.email) return null;
@@ -377,8 +425,8 @@ export async function release(db: Db, senderId: string, recipientEmail: string, 
 export async function optOut(db: Db, partyId: string, now: Date = new Date()): Promise<boolean> {
   return db.tx(async q => {
     const party = await partyById(q, partyId);
-    if (!party?.email) return false;
-    await q.query('insert into campus_pact_optout(email_key,at) values($1,$2) on conflict do nothing', [emailKey(party.email), now.toISOString()]);
+    if (!party?.email && !party?.personId) return false;
+    await q.query('insert into campus_pact_optout(email_key,at) values($1,$2) on conflict do nothing', [optKey(party), now.toISOString()]);
     await log(q, party.eventKey, 'opted-out', { party: party.id }, now);
     return true;
   });
@@ -389,6 +437,7 @@ export async function optOut(db: Db, partyId: string, now: Date = new Date()): P
  * and each told "It's on" once. Call inside a transaction holding the event's lock.
  */
 export async function settlePacts(q: Q, eventKey: string, now: Date): Promise<string[]> {
+  if (listingOf(eventKey)) return (await import('./pact-listing')).settleListing(q, eventKey, now);
   const slug = slugOf(eventKey), going = await goingOf(q, eventKey);
   const { rows: parties } = await q.query<{ id: string; email: string | null; proven: boolean; last: string | null }>(
     `select p.id, p.email, p.proven_at is not null as proven,
@@ -423,21 +472,28 @@ export async function expirePacts(db: Db, now: Date = new Date()): Promise<numbe
   const { rows: events } = await db.query<{ eventKey: string }>(`select distinct event_key as "eventKey" from campus_pact where status='pending'`);
   let n = 0;
   for (const { eventKey } of events) {
-    const deal = dealOf(eventKey);
-    if (!deal) continue;
-    const start = Date.parse(deal.startsAt), cut = new Date(start - 3 * HOUR).toISOString();
+    const start = await startOf(db, eventKey);
+    if (start === null) continue;
+    const cut = new Date(start - 3 * HOUR).toISOString();
     if (now.getTime() < start - 3 * HOUR) continue;
     n += await db.tx(async q => {
       await lock(q, eventKey);
       // Made before the cut: expire at the cut. Made after it: at the start.
-      const { rows } = await q.query<{ id: string; sender: string }>(
-        `update campus_pact set status='expired', closed_at=$2 where event_key=$1 and status='pending' and (created_at < $3::timestamptz or $2::timestamptz >= $4::timestamptz) returning id, sender`,
+      const { rows } = await q.query<{ id: string; sender: string; recipient: string }>(
+        `update campus_pact set status='expired', closed_at=$2 where event_key=$1 and status='pending' and (created_at < $3::timestamptz or $2::timestamptz >= $4::timestamptz) returning id, sender, recipient`,
         [eventKey, now.toISOString(), cut, new Date(start).toISOString()]);
-      const going = await goingOf(q, eventKey);
       for (const r of rows) await log(q, eventKey, 'expired', { pact: r.id, party: r.sender }, now);
       for (const sender of new Set(rows.map(r => r.sender))) {
         const party = await partyById(q, sender);
-        if (party?.email && party.provenAt && !going.has(party.email)) await queue(q, sender, 'expired', sender, now);
+        if (party && (party.email || party.personId) && party.provenAt && !await isGoing(q, party)) await queue(q, sender, 'expired', sender, now);
+      }
+      // A friend's address typed on the card (design D9), unanswered: removed once no live pick points at it.
+      if (listingOf(eventKey)) {
+        const { rows: gone } = await q.query<{ id: string }>(
+          `update campus_pact_party p set email=null, email_key=null, name=null where p.id=any($1::uuid[]) and p.person_id is null and p.email is not null
+             and not exists(select 1 from campus_pact k where k.recipient=p.id and k.status in ('pending','accepted'))
+             and not exists(select 1 from campus_pact_commit c where c.party=p.id) returning p.id`, [rows.map(r => r.recipient)]);
+        for (const g of gone) await log(q, eventKey, 'address-deleted', { party: g.id }, now);
       }
       return rows.length;
     });
@@ -457,14 +513,14 @@ export async function gatherInvites(db: Db, now: Date = new Date()): Promise<num
     made += await db.tx(async q => {
       await lock(q, eventKey);
       const party = await partyById(q, reader);
-      if (!party?.email) return 0;
-      if ((await goingOf(q, eventKey)).has(party.email)) {
+      if (!party?.email && !party?.personId) return 0;
+      if (await isGoing(q, party)) {
         // In already: nothing to ask, and the picks hold.
         await q.query(`update campus_pact set status='accepted', closed_at=$2 where recipient=$1 and status='pending'`, [reader, now.toISOString()]);
         await settlePacts(q, eventKey, now);
         return 0;
       }
-      const { rows: [out] } = await q.query<{ out: boolean }>('select exists(select 1 from campus_pact_optout where email_key=$1) as out', [emailKey(party.email)]);
+      const { rows: [out] } = await q.query<{ out: boolean }>('select exists(select 1 from campus_pact_optout where email_key=$1) as out', [optKey(party)]);
       if (out.out) return 0;
       const { rows: [recent] } = await q.query<{ any: boolean }>(`select exists(select 1 from campus_pact_invite where reader=$1 and queued_at > $2) as any`, [reader, new Date(now.getTime() - 24 * HOUR).toISOString()]);
       if (recent.any) return 0;
@@ -472,7 +528,8 @@ export async function gatherInvites(db: Db, now: Date = new Date()): Promise<num
         `select k.id as pact, s.id, s.email, s.name from campus_pact k join campus_pact_party s on s.id=k.sender
           where k.recipient=$1 and k.status='pending' and k.invite_id is null and k.send_after is not null order by k.created_at`, [reader]);
       if (!senders.length) return 0;
-      const from = pactFromFor(senders, party.email, await closePairsOf(q, party.email, senders.flatMap(s => s.email ? [s.email] : [])));
+      // On a listed event senders are people with accounts and no address here: counted, never named.
+      const from = pactFromFor(senders, party.email ?? '', party.email ? await closePairsOf(q, party.email, senders.flatMap(s => s.email ? [s.email] : [])) : new Set());
       const { rows: [invite] } = await q.query<{ id: string }>(
         'insert into campus_pact_invite(event_key,reader,named,counted,queued_at) values($1,$2,$3,$4,$5) returning id', [eventKey, reader, from.named, from.others, now.toISOString()]);
       await q.query('update campus_pact set invite_id=$2 where id=any($1)', [senders.map(s => s.pact), invite.id]);

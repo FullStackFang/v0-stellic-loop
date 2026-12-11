@@ -18,6 +18,8 @@ import { schoolOf } from './schools';
 import { facesOf } from './screen';
 import { extReady, normalPage, type PageKey } from './ext-page';
 import { photoReady } from './event-photo';
+import { pactReady } from './pact';
+import { cantOnListing, cardPeople, inOnListing, mineOnListing, pickHandle, pickOnListing, readHandle } from './pact-listing';
 
 // The Loopd browser extension (openspec loopd-browser-extension). On another site's event page it shows who the person
 // knows that is going, and "I'm in". It sends the page's address and its own token, nothing else. The address is the
@@ -64,7 +66,15 @@ export type ExtKit = { field: string; ink: string; action: string };
  * kept on the laptop only (design D13).
  */
 export type ExtGo = { listing: string; would: number; mine: number | null; going: boolean };
-export type ExtPage = { go?: ExtGo; listed?: boolean; room?: boolean; /** The listed event has no picture yet: the extension may send the page's banner. */ photo?: boolean };
+/**
+ * I'm in, Maybe, Can't on the card (openspec im-in-if, phase 2, design D2, D10). Present once the migration has run.
+ * `off`: why Maybe cannot be pressed here, or null. `last`: the person's own last answer. `picks`: the people they
+ * picked, live; `with`: the people they were confirmed with ("It's on with…").
+ */
+export type ExtPact = { off: string | null; last: 'in' | 'maybe' | 'cant' | null; picks: { first: string; photo: string | null; said: boolean }[]; with: string[] };
+export const PACT_MEMBERS_ONLY = 'Members-only events stay on your laptop, so nobody can be asked.';
+export const PACT_NEW = 'Press I’m in first to add this event to Loopd.';
+export type ExtPage = { go?: ExtGo; pact?: ExtPact; listed?: boolean; room?: boolean; /** The listed event has no picture yet: the extension may send the page's banner. */ photo?: boolean };
 export type ExtAnswer = ExtCard & ExtPage;
 type ExtCard =
   /** Not connected, or connected with no school (`say` is what Loopd says then). A count only for a public event. */
@@ -143,11 +153,34 @@ export async function lookUp(db: Db, personId: string | null, url: unknown, now:
   if (!campus) return signedOut(db, page, now, options.base, NO_SCHOOL);
   const ids = await seenCampuses(db, personId, campus);
   const [listing, facts] = await Promise.all([recognised(db, ids, page, now), pageFacts(db, ids, page, now)]), kit = kitOf(campus);
-  if (!listing) return { state: 'none', campus: campus.name, kit, seen: false, others: 0, ...facts };
+  if (!listing) {
+    // Maybe needs the event in Loopd: a members-only CampusGroups event never is, and any other is once someone is in.
+    const pact: ExtPage = await pactReady(db) ? { pact: { off: page.site === 'campusgroups' ? PACT_MEMBERS_ONLY : PACT_NEW, last: null, picks: [], with: [] } } : {};
+    return { state: 'none', campus: campus.name, kit, seen: false, others: 0, ...facts, ...pact };
+  }
   return { ...await cardOf(db, personId, campus, listing.id, options), ...facts };
 }
 
-async function cardOf(db: Db, me: string, campus: Campus, listingId: string, { base, photos = accountPhotos }: Options): Promise<ExtAnswer> {
+/** Each person's first name and face, as the card shows them. */
+async function facesFor(db: Db, me: string, ids: string[], { base, photos = accountPhotos }: Options): Promise<(id: string) => ExtFace> {
+  const [names, picks, pictures, made] = await Promise.all([firstNames(db, ids), pickedFaces(db, ids), photos(db, ids), customFaces(db, ids)]);
+  const { picture } = facesOf({ picks, photos: pictures, made }), at = (path: string) => path.startsWith('/') ? `${base}${path}` : path;
+  return (id: string): ExtFace => ({ first: names.get(id)?.first ?? 'Someone', photo: at(picture(id)), ...id === me ? { me: true as const } : {} });
+}
+/** The person's own Maybe on this event, for the card. */
+async function pactOf(db: Db, me: string, listingId: string, options: Options): Promise<ExtPage> {
+  if (!await pactReady(db)) return {};
+  const mine = await mineOnListing(db, me, listingId);
+  if (!mine) return { pact: { off: null, last: null, picks: [], with: [] } };
+  const face = await facesFor(db, me, mine.picks.flatMap(p => p.personId ? [p.personId] : []), options);
+  return { pact: { off: null, last: mine.last, with: mine.with,
+    picks: mine.picks.map(p => ({ first: p.personId ? face(p.personId).first : p.name, photo: p.personId ? face(p.personId).photo : null, said: p.status === 'accepted' })) } };
+}
+
+async function cardOf(db: Db, me: string, campus: Campus, listingId: string, options: Options): Promise<ExtAnswer> {
+  return { ...await cardOnly(db, me, campus, listingId, options), ...await pactOf(db, me, listingId, options) };
+}
+async function cardOnly(db: Db, me: string, campus: Campus, listingId: string, { base, photos = accountPhotos }: Options): Promise<ExtAnswer> {
   const [outings, known, times, goes, origin] = await Promise.all([outingsOn(db, [listingId]), knownTo(db, me), timesOut(db, me), goStates(db, me, [listingId]),
     db.query<{ origin: string }>('select origin from campus_listing where id=$1', [listingId]).then(result => result.rows[0]?.origin)]);
   // A feed event is gone with (design D5, D6): its card says how many would go, and the person's own number.
@@ -187,7 +220,8 @@ export async function inFromPage(db: Db, personId: string, url: unknown, now: Da
   if (!campus) return { state: 'refused', message: NO_SCHOOL };
   const there = await recognised(db, await seenCampuses(db, personId, campus), page, now);
   try {
-    if (there) { await imIn(db, personId, there.id, now); return await cardOf(db, personId, campus, there.id, options); }
+    // With I'm in, Maybe and Can't on the card, I'm in is kept as an answer, and on an event people go with it joins its plan.
+    if (there) { await (await pactReady(db) ? inOnListing : imIn)(db, personId, there.id, now); return await cardOf(db, personId, campus, there.id, options); }
     const finish: ExtPress = { state: 'finish', finish: `${options.base}/c/${campus.slug}?post=${encodeURIComponent(page.read)}` };
     const fill = await readPlanLink(campus, page.read, now, options.read ?? readEventPage);
     if (!fill.ok) return { state: 'refused', message: fill.message };
@@ -195,6 +229,7 @@ export async function inFromPage(db: Db, personId: string, url: unknown, now: Da
     const { title, starts, ends, place, about } = fill.filled;
     if (PLACES_REQUIRED.has(campus.slug) && !matchPlace(await campusPlaces(db, campus.id), place)) return finish;
     const posted = await postPlan(db, personId, campus, { title, starts, ends: ends || null, place: place || null, about: about || null, link: fill.link }, now);
+    if (await pactReady(db)) await inOnListing(db, personId, posted.id, now);
     return await cardOf(db, personId, campus, posted.id, options);
   } catch (error) { return refusal(error); }
 }
@@ -232,4 +267,49 @@ export async function handleExt(db: Db, request: Request, act: 'look' | 'in' | '
   const personId = await personOfToken(db, bearer, now);
   if (act === 'look' || !personId) return answer(await lookUp(db, personId, url, now, options), act === 'look' || !normalPage(url) ? 200 : 401);
   return answer(act === 'in' ? await inFromPage(db, personId, url, now, options) : await leaveFromPage(db, personId, url, now, options));
+}
+
+/** Someone the card offers under Maybe or Bring someone: a handle that works only for this person on this event. */
+export type ExtPerson = { handle: string; first: string; photo: string; in: boolean };
+const MOST_NAME = 80, MOST_EMAIL = 254;
+
+/**
+ * GET /api/ext/if?url=[&only=maybe] the people to offer; POST /api/ext/if `{ url, answer: 'maybe'|'in', names: [{ handle }
+ * | { name, email }] }` to save, `{ url, cant: true }` for Can't (openspec im-in-if, design D10). The same origin and
+ * token checks as the card's other routes. Only an event Loopd lists takes them.
+ */
+export async function handleIf(db: Db, request: Request, now: Date = new Date(), more: { photos?: Photos } = {}): Promise<Response> {
+  const origin = request.headers.get('origin');
+  if (origin && !origin.startsWith('chrome-extension://')) return answer({ state: 'refused', message: 'Only the Loopd extension can ask this.' }, 403);
+  const options = { base: baseOf(request), ...more }, bearer = /^Bearer (\S+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
+  const personId = await personOfToken(db, bearer, now);
+  if (!personId) return answer({ state: 'refused', message: 'Connect the extension to Loopd first.' }, 401);
+  if (!await pactReady(db)) return answer({ state: 'refused', message: 'This is not open yet.' }, 409);
+  const get = request.method === 'GET', body = get ? {} : ((await request.json().catch(() => null)) as Record<string, unknown> | null) ?? {};
+  const url = get ? new URL(request.url).searchParams.get('url') : body.url, page = normalPage(url);
+  const campus = page ? await campusOf(db, { personId, verifiedEmail: null }) : null;
+  if (!page || !campus) return answer({ state: 'refused', message: campus === null && page ? NO_SCHOOL : 'This is not an event page.' }, 400);
+  const there = await recognised(db, await seenCampuses(db, personId, campus), page, now);
+  if (!there) return answer({ state: 'refused', message: page.site === 'campusgroups' ? PACT_MEMBERS_ONLY : PACT_NEW }, 409);
+  try {
+    if (get) {
+      const only = new URL(request.url).searchParams.get('only') === 'maybe' ? 'maybe' : 'all';
+      const people = await cardPeople(db, personId, there.id, only), face = await facesFor(db, personId, people.map(p => p.personId), options);
+      return answer({ state: 'people', people: people.map((p): ExtPerson => ({ handle: pickHandle(personId, there.id, p.personId), first: face(p.personId).first, photo: face(p.personId).photo, in: p.in })) });
+    }
+    if (body.cant === true) await cantOnListing(db, personId, there.id, now);
+    else {
+      const names = Array.isArray(body.names) ? body.names : [];
+      if (names.length > 3) return answer({ state: 'refused', message: 'Three is the most.' });
+      const people: string[] = [], typed: { name: string; email: string }[] = [];
+      for (const each of names as Record<string, unknown>[]) {
+        const person = readHandle(personId, there.id, each?.handle);
+        if (person) people.push(person);
+        else if (typeof each?.name === 'string' && typeof each?.email === 'string' && each.name.length <= MOST_NAME && each.email.length <= MOST_EMAIL) typed.push({ name: each.name, email: each.email });
+        else return answer({ state: 'refused', message: 'That person is not on the list any more.' });
+      }
+      await pickOnListing(db, { me: personId, listingId: there.id, answer: body.answer === 'in' ? 'in' : 'maybe', people, typed, now });
+    }
+    return answer(await cardOf(db, personId, campus, there.id, options));
+  } catch (error) { return answer(refusal(error)); }
 }

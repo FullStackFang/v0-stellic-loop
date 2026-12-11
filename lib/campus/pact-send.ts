@@ -4,7 +4,7 @@ import type { Mail, Sender } from '../email/resend';
 import { pledgeCount, type Deal } from '../deal/pledge';
 import { appUrl } from '../url';
 import { readSigned, signed } from './intent-mail';
-import { closePairsOf, dealKey, dealOf, emailKey, expirePacts, faceOf, gatherInvites, pactFromFor, partyById } from './pact';
+import { closePairsOf, dealKey, dealOf, expirePacts, faceOf, gatherInvites, isGoing, listingOf, optKey, pactFromFor, partyById } from './pact';
 import { pactDeclinedMail, pactExpiredMail, pactInviteMail, pactOnMail, pactProveMail, pactSender, type PactAbout, type PactLinks, type PactMail } from './pact-mail';
 
 // The "I'd go with…" queue (openspec im-in-if, design D8 and D0c), in the shape of the want emails: rows are queued as
@@ -13,7 +13,8 @@ import { pactDeclinedMail, pactExpiredMail, pactInviteMail, pactOnMail, pactProv
 // With PACT_MAIL_SENDING off, or no provider, rows still queue and nothing is sent.
 
 export const pactMailOn = (env: Record<string, string | undefined> = process.env) => env.PACT_MAIL_SENDING === 'on';
-export type PactCarrier = { email: Sender | null; from?: string };
+/** `address`: a person's own address, for people with accounts on a listed event (the sign-in provider's). */
+export type PactCarrier = { email: Sender | null; from?: string; address?: (personId: string) => Promise<string | null> };
 export type PactRun = { expired: number; gathered: number; sent: number; failed: number; retrying: number };
 
 // ---- Signed links: an action, a party, its event. Nothing about a sender. ----
@@ -43,9 +44,32 @@ export function aboutDeal(deal: Deal, going: number): PactAbout {
     going,
   };
 }
-function linksFor(partyId: string, eventKey: string, slug: string): PactLinks {
+function linksFor(partyId: string, eventKey: string, page: string): PactLinks {
   const ask = pactToken('if', partyId, eventKey);
-  return { yes: appUrl(`/if/${ask}?a=yes`), no: appUrl(`/if/${ask}?a=no`), page: appUrl(`/deal/${slug}`), stop: linkUrl('stop', partyId, eventKey), privacy: appUrl('/privacy') };
+  return { yes: appUrl(`/if/${ask}?a=yes`), no: appUrl(`/if/${ask}?a=no`), page, stop: linkUrl('stop', partyId, eventKey), privacy: appUrl('/privacy') };
+}
+
+/** What an email or the answer page says about an event, and where its page is: the deal page, or a listed event's own link. */
+export type EventView = { about: PactAbout; page: string; slug: string | null };
+export async function eventView(q: Q, eventKey: string): Promise<EventView | null> {
+  const deal = dealOf(eventKey), listing = listingOf(eventKey);
+  if (deal) return { about: aboutDeal(deal, await pledgeCount(q, deal.slug)), page: appUrl(`/deal/${deal.slug}`), slug: deal.slug };
+  if (!listing) return null;
+  const { rows: [l] } = await q.query<{ title: string; startsAt: string; tz: string; place: string | null; link: string | null; campus: string; going: number }>(
+    `select l.title, l.starts_at as "startsAt", c.tz, coalesce(pl.name, l.place_text) as place, coalesce(l.link, l.source_url) as link, c.slug as campus,
+            (select count(*)::int from campus_outing_member m where m.listing_id=l.id) as going
+       from campus_listing l join campus c on c.id=l.campus_id left join campus_place pl on pl.id=l.place_id where l.id=$1`, [listing]);
+  if (!l) return null;
+  return { about: aboutListing(l), page: l.link ?? appUrl(`/c/${l.campus}`), slug: null };
+}
+/** What an email says about a listed event, in its campus's time zone. No deal, no picture. */
+export function aboutListing(l: { title: string; startsAt: string; tz: string; place: string | null; going: number }): PactAbout {
+  const at = new Date(l.startsAt), part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: l.tz, ...o }).format(at);
+  return {
+    title: l.title, photo: null,
+    date: { month: part({ month: 'short' }), day: part({ day: 'numeric' }), full: part({ weekday: 'long', month: 'long', day: 'numeric' }) },
+    time: part({ hour: 'numeric', minute: '2-digit' }), where: (l.place ?? 'See the event').split(',')[0], offer: null, going: l.going,
+  };
 }
 
 // ---- The link a person shares after I'm in (design D0d). It carries them, so the page it opens can name them: they sent it. ----
@@ -63,24 +87,23 @@ export async function fromOf(q: Q, token: string | undefined, slug: string): Pro
 
 // ---- The reader's side: everything /if/[token] shows comes from this one read (design D7 as changed). ----
 
-export type InviteView = { partyId: string; slug: string; about: PactAbout; who: string; one: boolean; answer: 'yes' | 'no' | null; going: boolean; email: string };
+/** `email`: the reader's address when Loopd holds it on the party (a deal, or a typed friend); null for a person with an account. */
+export type InviteView = { partyId: string; eventKey: string; slug: string | null; page: string; about: PactAbout; who: string; one: boolean; answer: 'yes' | 'no' | null; going: boolean; email: string | null };
 /**
  * The invitation as its reader may see it. A sender's name is selected only when the two are marked close; everyone
- * else is counted. Null for a token that is not an invitation, or a party with no address.
+ * else is counted. Null for a token that is not an invitation, or a party with no address and no account.
  */
 export async function inviteView(q: Q, token: string): Promise<InviteView | null> {
   const link = readPactToken(token);
   if (!link || link.action !== 'if') return null;
-  const deal = dealOf(link.eventKey), reader = await partyById(q, link.partyId);
-  if (!deal || !reader?.email || reader.eventKey !== link.eventKey) return null;
+  const reader = await partyById(q, link.partyId), event = await eventView(q, link.eventKey);
+  if (!event || !reader || (!reader.email && !reader.personId) || reader.eventKey !== link.eventKey) return null;
   const { rows: senders } = await q.query<{ id: string; email: string | null; name: string | null }>(
     `select s.id, s.email, s.name from campus_pact k join campus_pact_party s on s.id=k.sender
       where k.recipient=$1 and k.invite_id is not null and k.status not in ('released') order by k.created_at`, [reader.id]);
-  const from = pactFromFor(senders, reader.email, await closePairsOf(q, reader.email, senders.flatMap(s => s.email ? [s.email] : [])));
+  const from = pactFromFor(senders, reader.email ?? '', reader.email ? await closePairsOf(q, reader.email, senders.flatMap(s => s.email ? [s.email] : [])) : new Set());
   const { rows: [last] } = await q.query<{ answer: 'yes' | 'no' | null }>('select answer from campus_pact_invite where reader=$1 order by queued_at desc limit 1', [reader.id]);
-  const count = await pledgeCount(q, deal.slug);
-  const { rows: going } = await q.query('select 1 from deal_pledge where slug=$1 and email=$2', [deal.slug, reader.email]);
-  return { partyId: reader.id, slug: deal.slug, about: aboutDeal(deal, count), ...pactSender(from), answer: last?.answer ?? null, going: going.length > 0, email: reader.email };
+  return { partyId: reader.id, eventKey: reader.eventKey, slug: event.slug, page: event.page, about: event.about, ...pactSender(from), answer: last?.answer ?? null, going: await isGoing(q, reader), email: reader.email };
 }
 /** The first GET of the page: a rough "opened", nothing else. */
 export async function openInvite(q: Q, partyId: string, now: Date = new Date()) {
@@ -88,20 +111,21 @@ export async function openInvite(q: Q, partyId: string, now: Date = new Date()) 
 }
 
 const ATTEMPTS = 4, BATCH = 50, CLAIM_MS = 120_000;
-type Row = { party: string; kind: 'prove' | 'invite' | 'on' | 'declined' | 'expired'; subject: string; attempts: number; eventKey: string; email: string | null; provenAt: string | null };
+type Row = { party: string; kind: 'prove' | 'invite' | 'on' | 'declined' | 'expired'; subject: string; attempts: number; eventKey: string; email: string | null; personId: string | null; provenAt: string | null };
 
 /** The email for one queued row, or null when what it was about is over. */
-async function compose(db: Db, row: Row, deal: Deal): Promise<{ mail: PactMail; stop: string } | null> {
-  const links = linksFor(row.party, row.eventKey, deal.slug), about = aboutDeal(deal, await pledgeCount(db, deal.slug));
-  const going = async (email: string | null) => !!email && (await db.query('select 1 from deal_pledge where slug=$1 and email=$2', [deal.slug, email])).rows.length > 0;
+async function compose(db: Db, row: Row, event: EventView): Promise<{ mail: PactMail; stop: string } | null> {
+  const links = linksFor(row.party, row.eventKey, event.page), about = event.about, party = await partyById(db, row.party);
+  if (!party) return null;
+  const going = () => isGoing(db, party);
   const go = linkUrl('go', row.party, row.eventKey);
   if (row.kind === 'prove') {
     if (row.provenAt) return null;
     return { mail: pactProveMail(about, { ...links, send: linkUrl('prove', row.party, row.eventKey) }), stop: links.stop };
   }
   if (row.kind === 'invite') {
-    if (await going(row.email)) return null;
-    const { rows: [out] } = await db.query<{ out: boolean }>('select exists(select 1 from campus_pact_optout where email_key=$1) as out', [emailKey(row.email!)]);
+    if (await going()) return null;
+    const { rows: [out] } = await db.query<{ out: boolean }>('select exists(select 1 from campus_pact_optout where email_key=$1) as out', [optKey(party)]);
     if (out.out) return null;
     // Counted from the picks still standing, so a pick taken back since it was gathered is in neither the names nor the count.
     const { rows: picks } = await db.query<{ named: boolean; name: string | null }>(
@@ -118,7 +142,7 @@ async function compose(db: Db, row: Row, deal: Deal): Promise<{ mail: PactMail; 
     const { rows } = others.length ? await db.query<{ name: string }>('select name from campus_pact_party where id=any($1) and name is not null order by name', [others]) : { rows: [] };
     return { mail: pactOnMail(rows.map(r => r.name), about, { ...links, no: links.page }), stop: links.stop };
   }
-  if (await going(row.email)) return null;
+  if (await going()) return null;
   if (row.kind === 'declined') {
     const { rows: [who] } = await db.query<{ name: string | null }>('select r.name from campus_pact k join campus_pact_party r on r.id=k.recipient where k.id=$1', [row.subject]);
     return { mail: pactDeclinedMail(who?.name ?? null, about, { ...links, go }), stop: links.stop };
@@ -144,13 +168,18 @@ export async function drainPactMail(db: Db, carrier: PactCarrier, o: { now?: Dat
     const { rows: [row] } = await db.query<Row>(
       `update campus_pact_mail m set claimed_at=$2, attempts=m.attempts+1 from campus_pact_party p
         where m.id=$1 and p.id=m.party and m.sent_at is null and m.attempts<$4 and (m.claimed_at is null or m.claimed_at<$3)
-        returning m.party, m.kind, m.subject, m.attempts, p.event_key as "eventKey", p.email, p.proven_at as "provenAt"`, [id, at, stale, ATTEMPTS]);
+        returning m.party, m.kind, m.subject, m.attempts, p.event_key as "eventKey", p.email, p.person_id as "personId", p.proven_at as "provenAt"`, [id, at, stale, ATTEMPTS]);
     if (!row) continue;
-    const deal = dealOf(row.eventKey);
-    const composed = deal && row.email ? await compose(db, row, deal) : null;
+    // A person with an account is written to at their own address, asked for only now; one that cannot be asked waits.
+    let to = row.email;
+    if (!to && row.personId && carrier.address) {
+      try { to = await carrier.address(row.personId); } catch { await set(id, 'claimed_at=null,last_error=$2', ['address']); run.retrying++; continue; }
+    }
+    const event = await eventView(db, row.eventKey);
+    const composed = event && to ? await compose(db, row, event) : null;
     if (!composed) { await set(id, `attempts=$2,claimed_at=null,last_error='over'`, [ATTEMPTS]); continue; }
     const address = from.replace(/^.*<([^>]+)>\s*$/, '$1').trim();
-    const mail: Mail = { id, from: `"Loopd" <${address}>`, to: row.email!, subject: composed.mail.subject, text: composed.mail.text, html: composed.mail.html, unsubscribeUrl: composed.stop };
+    const mail: Mail = { id, from: `"Loopd" <${address}>`, to: to!, subject: composed.mail.subject, text: composed.mail.text, html: composed.mail.html, unsubscribeUrl: composed.stop };
     const sent = await carrier.email(mail).catch(() => ({ ok: false as const, retry: true }));
     if (sent.ok) {
       await set(id, 'sent_at=$2,claimed_at=null', [at]);

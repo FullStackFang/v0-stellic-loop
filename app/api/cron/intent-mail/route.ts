@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   };
   const pacts = async () => {
     if (!await pactReady(db())) return { ready: false };
-    try { return await drainPactMail(db(), { email: pactOn ? resendSender() : null }); }
+    try { return await drainPactMail(db(), { email: pactOn ? resendSender() : null, address: personId => clerkEmailOf(db(), personId) }); }
     catch { return { error: 'Sending unavailable' }; }
   };
   const [w, p] = [await wants(), await pacts()];

@@ -330,7 +330,7 @@
       ...theWeek(picks),
       ...rulesCard(),
       kept.length > 0 && onlyYou(),
-      el('div', { class: 'foot' }, icon('lock'), el('span', { class: 'sp', text: 'Your calendar, rules and members-only events stay on this laptop. Loopd gets the event pages you open, the room or picture of an open event, and what you press.' }),
+      el('div', { class: 'foot' }, icon('lock'), el('span', { class: 'sp', text: 'Your calendar, rules and members-only events stay on this laptop. Loopd gets the event pages you open, the room or picture of an open event, what you press, and who you pick under Maybe when you press Send.' }),
         pill('Disconnect', () => visit(week.connect), 'sm'))].filter(Boolean));
     if (typed !== undefined && document.getElementById('rule')) document.getElementById('rule').value = typed;
     if (focus && document.getElementById(focus)) document.getElementById(focus).focus();

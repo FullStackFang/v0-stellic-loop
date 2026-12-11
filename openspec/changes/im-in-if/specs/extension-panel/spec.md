@@ -6,7 +6,7 @@ The extension SHALL send to Loopd only:
 - a room for an event that is open to everyone;
 - Go with, Can't and Not for me presses;
 - rule-match ids;
-- for I'm in if… on an event Loopd lists: the people the student names, as a tapped person or a typed name and email, and how each invitation should read.
+- for Maybe and Bring someone on an event Loopd lists: the people the student picks, as a tapped person or a typed first name and email, when they press Send; and I'm in and Can't presses.
 
 It SHALL send nothing from the calendar, the rules, members-only events, other sites or other pages. A typed friend's email SHALL be sent only when the student presses to save it. The panel and the connect page SHALL say this in one line, and offer Disconnect.
 
@@ -15,5 +15,5 @@ It SHALL send nothing from the calendar, the rules, members-only events, other s
 - **THEN** the extension sends nothing
 
 #### Scenario: Typing without saving
-- **WHEN** a student types a friend's email in I'm in if… and closes the card without saving
+- **WHEN** a student types a friend's email under Maybe and closes the card without pressing Send
 - **THEN** the extension sent nothing about the friend

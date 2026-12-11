@@ -216,6 +216,19 @@ An admin page per event lists everyone who committed (for a deal, every pledge a
 ### D13. Readiness and switches
 `pactReady(q)` checks the table exists, like `extReady`. Before the migration the card's answer has no `pact` and the extension shows today's buttons, Go with included. Switches: `PACT_MAIL_SENDING`, `PACT_MAIL_WAIT_MINUTES`.
 
+### D14. Phase 2 as built (2026-12-10; card: `public/demo/mockups-im-in-if-card.html`, founder: "this is good")
+The card takes the deal page's mechanic, not the first plan's "I'm in if…" with reading choices. *My calls, where the plan above was silent or older:*
+- **No reading choice, no wording draw.** As on the deal page, an invitation names a sender only for a close tie, and close ties are found by address. Card senders have accounts and no address on the party, so a card invitation counts its senders and never names them.
+- **Accounts are proven at once.** Pressing on the card signed in is proof, so no "Send your invitations" email; picks wait the usual time and go out.
+- **Account addresses are asked for only when an email goes**, from the sign-in provider (`clerkEmailOf`), through the same queue; a provider that cannot be asked leaves the row to try again.
+- **Going on a listed event:** an account in an outing on it; a typed friend once they are in a match and have not said Can't. A confirmed account goes into the event's plan outing when it has one, else the outing of a pick already going, else as I'm in does.
+- **A number counts everyone going on the event**, parties or not, the same set the match works on.
+- **I'm in on an event people go with** puts the person straight into its plan's outing (`imIn` refuses those events). Go with stays on the side panel only.
+- **"Don't send me these" for an account** is kept under a key made from the person's id, in the same table.
+- **The answer page** for a listed event uses the deal page's look and links to the event's own page (its Luma or CampusGroups link). The ticket-card look of D11 is not built.
+- **Ticks and the export** stay on deals; listed events have check-in.
+- **Lock order:** on a listed event the plan's row is locked before the pick lock, as `resettle` does, so a pick and a plan answer at once wait instead of deadlocking.
+
 ## Risks / Trade-offs
 
 - **Two days to Granny Annie's.** Phase 1 is the mockup, one migration, the engine, four emails, two pages and the tests. It is tight for Saturday, and sending needs Resend set up for production → phase 1 is cut so it stands alone; if it is not walked end to end by Friday night, Saturday runs on today's page.

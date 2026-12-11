@@ -19,7 +19,7 @@ export default async function IfPage({ params }: Props) {
   const view = await inviteView(db(), token);
   if (!view) notFound();
   await openInvite(db(), view.partyId);
-  const { about } = view, stop = `/api/if-link/${pactToken('stop', view.partyId, `deal:${view.slug}`)}`;
+  const { about } = view, stop = `/api/if-link/${pactToken('stop', view.partyId, view.eventKey)}`;
   const facts = `${about.title} · ${about.date.full} ${about.time} · ${about.where}`;
   const deal = about.offer ? about.going >= about.offer.at ? `It’s on: ${about.offer.line}. ${about.going} in.` : `${about.offer.line} once ${about.offer.at} are in. ${about.going} so far.` : `${about.going} in so far.`;
   const said = view.going || view.answer === 'yes' ? 'yes' : view.answer === 'no' ? 'no' : null;
@@ -27,12 +27,12 @@ export default async function IfPage({ params }: Props) {
   return <main className="dl-full">
     {said === 'yes' ? <>
       <h1>You’re in.</h1>
-      <p>{facts}<br />{deal}<br />We’ll write to {view.email} when it’s on.</p>
-      <Link className="dl-send" href={`/deal/${view.slug}`}>See who’s in</Link>
+      <p>{facts}<br />{deal}<br />{view.email ? `We’ll write to ${view.email} when it’s on.` : 'We’ll tell you when it’s on.'}</p>
+      <a className="dl-send" href={view.page}>{view.slug ? 'See who’s in' : 'See the event'}</a>
     </> : said === 'no' ? <>
       <h1>Not this time.</h1>
       <p>{facts}<br />Thanks for saying. Change your mind any time on the event’s page.</p>
-      <Link className="dl-b" href={`/deal/${view.slug}`}>See the event</Link>
+      <a className="dl-b" href={view.page}>See the event</a>
     </> : <>
       <span className="dl-q" aria-hidden="true">?</span>
       <h1>{view.who} {view.one ? 'wants' : 'want'} you there.</h1>

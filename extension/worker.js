@@ -1,7 +1,8 @@
 // The service worker (openspec loopd-browser-extension, design D4, D5, D8; openspec events-across-cornell, design D9,
 // D11, D12, D14). It keeps the token in the extension's own storage, which no page can read, and makes every call to
 // Loopd. What it sends is only what D14 lists: an event page's address, a room and a campusgroups.com picture for an event open to everyone, Go with,
-// Can't and Not for me, and rule-match ids. Loopd is reached at the address the token came from.
+// Can't and Not for me, and rule-match ids; and (openspec im-in-if) the people picked under Maybe, a friend's typed first
+// name and email among them, only when Send is pressed. Loopd is reached at the address the token came from.
 // The store copy talks to Loopd; a copy loaded from the folder (no update_url) to the Loopd running on this laptop, until
 // a Connect page hands it a token, which sets the address it came from.
 const LOOPD = 'update_url' in chrome.runtime.getManifest() ? 'https://www.getloopdin.social' : 'http://localhost:3000';
@@ -38,6 +39,14 @@ function ownEvent(event) {
   const guests = Number.isInteger(event.guests) && event.guests >= 0 && event.guests <= 100000 ? event.guests : null;
   return { link: event.link, title, starts, ends: time(event.ends), place: line(event.place, 300), host: line(event.host, 200), status: event.status, guests };
 }
+const EMAIL = /^[^\s@<>"]{1,64}@[^\s@<>"]+\.[^\s@<>".]{2,}$/;
+/** A person picked under Maybe (openspec im-in-if, design D10): Loopd's own handle, or a friend's first name and email, typed. */
+function named(each) {
+  if (!each || typeof each !== 'object') return null;
+  if (typeof each.handle === 'string' && each.handle.length <= 400) return { handle: each.handle };
+  const name = line(each.name, 80), email = typeof each.email === 'string' ? each.email.trim() : '';
+  return name && typeof each.name === 'string' && each.name.trim().length <= 80 && email.length <= 254 && EMAIL.test(email) ? { name, email } : null;
+}
 /** Only these fields, of these shapes, ever leave for Loopd. */
 function outgoing(message) {
   const listing = typeof message.listing === 'string' && UUID.test(message.listing) ? message.listing : null;
@@ -45,6 +54,13 @@ function outgoing(message) {
   switch (message.kind) {
     case 'look': return url ? ['/api/ext/event?url=' + encodeURIComponent(url), undefined] : null;
     case 'in': case 'leave': return url ? [`/api/ext/${message.kind}`, { url }] : null;
+    // I'm in, Maybe and Can't (openspec im-in-if): the people to offer, the picks once Send is pressed, and Can't.
+    case 'if-list': return url ? [`/api/ext/if?url=${encodeURIComponent(url)}${message.only === 'maybe' ? '&only=maybe' : ''}`, undefined] : null;
+    case 'if-save': {
+      const names = Array.isArray(message.names) && message.names.length <= 3 ? message.names.map(named) : [];
+      return url && names.length && names.every(Boolean) ? ['/api/ext/if', { url, answer: message.answer === 'in' ? 'in' : 'maybe', names }] : null;
+    }
+    case 'cant': return url ? ['/api/ext/if', { url, cant: true }] : null;
     case 'week': return ['/api/ext/week', undefined];
     case 'consent': return ['/api/ext/consent', undefined];
     case 'go': {

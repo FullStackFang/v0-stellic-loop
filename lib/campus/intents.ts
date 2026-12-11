@@ -231,12 +231,20 @@ async function planRow(q: Q, planId: string, lock: boolean): Promise<PlanState> 
  * Makes the plan's outing hold everyone the rule says is going, adding people only (design D3): someone already going
  * stays going when another drops. Each person added goes through `act`, so the rule and the limits check must agree.
  * Returns who was added. Runs inside the caller's transaction with the plan row locked.
+ * Someone who also picked people under Maybe on the event (openspec im-in-if, design D5) is left out here: both their
+ * conditions are checked together by the pick engine, which this calls after adding anyone (`picks` off when it is the
+ * caller).
  */
-export async function resettle(q: Q, planId: string, now: Date = new Date()): Promise<string[]> {
+export async function resettle(q: Q, planId: string, now: Date = new Date(), picks = true): Promise<string[]> {
   const plan = await planRow(q, planId, true);
   if (plan.cancelled || Date.parse(plan.startsAt) <= now.getTime()) return [];
+  const pickReady = (await q.query<{ ok: boolean }>("select to_regclass('public.campus_pact') is not null as ok")).rows[0].ok;
   const { rows: can } = await q.query<Person>(`select m.person_id as id,m.min_people as "minPeople",m.max_cents as "maxCents" from campus_plan_answer a
-    join campus_intent_member m on m.intent_id=$2 and m.person_id=a.person_id and m.left_at is null where a.plan_id=$1 and a.answer='can' order by a.at,a.person_id`, [planId, plan.intentId]);
+    join campus_intent_member m on m.intent_id=$2 and m.person_id=a.person_id and m.left_at is null where a.plan_id=$1 and a.answer='can'
+    ${pickReady ? `and not exists(select 1 from campus_pact_party p join campus_pact k on k.sender=p.id and k.status in ('pending','accepted')
+      where p.event_key='listing:'||$3::text and p.person_id=a.person_id
+        and (select c.type from campus_pact_commit c where c.party=p.id order by c.at desc,c.id desc limit 1)='maybe')` : 'and $3::text is not null'}
+    order by a.at,a.person_id`, [planId, plan.intentId, plan.listingId]);
   const going = new Set((await q.query<{ id: string }>('select person_id as id from campus_outing_member where outing_id=$1', [plan.outingId])).rows.map(row => row.id));
   const settled = settle(can, plan.cost, plan.arm), count = new Set([...going, ...settled.map(each => each.id)]).size;
   const added: string[] = [];
@@ -254,6 +262,12 @@ export async function resettle(q: Q, planId: string, now: Date = new Date()): Pr
   if (going.size >= 2) for (const id of plan.onAt ? added : [...going])
     await act(q, { personId: id, intentId: plan.intentId, planId, kind: 'tell_on' }, { answer: 'can', cost: plan.cost, count: going.size, sent: await mailed(q, id, planId, 'on') },
       async () => { await q.query("insert into campus_intent_mail(person_id,plan_id,kind,created_at) values($1,$2,'on',$3) on conflict do nothing", [id, planId, now.toISOString()]); }, now);
+  // More going may make a pick's number hold, or a pick itself (someone picked is now in).
+  if (picks && pickReady && added.length) {
+    const pact = await import('./pact');
+    await pact.lock(q, `listing:${plan.listingId}`);
+    await pact.settlePacts(q, `listing:${plan.listingId}`, now);
+  }
   return added;
 }
 async function mailed(q: Q, personId: string, planId: string, kind: 'asked' | 'on' | 'again'): Promise<boolean> {
