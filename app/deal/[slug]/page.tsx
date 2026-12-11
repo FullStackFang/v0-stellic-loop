@@ -105,7 +105,8 @@ export default async function DealPage({ params, searchParams }: Props) {
         <span><b>{venue} {out}</b>{street}, {deal.area}</span>
       </a>
       <p className="dl-fact">
-        <span className="dl-tile dl-ini" aria-hidden="true">{deal.host[0]}</span>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a small fixed logo */}
+        {deal.hostLogo ? <img className="dl-tile dl-logo" src={deal.hostLogo} alt="" /> : <span className="dl-tile dl-ini" aria-hidden="true">{deal.host[0]}</span>}
         <span><b>Hosted by {deal.host}</b>Cornell Tech</span>
       </p>
     </div>

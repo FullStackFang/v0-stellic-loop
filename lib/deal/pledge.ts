@@ -9,6 +9,8 @@ export type Deal = { slug: string; title: string; startsAt: string; tz: string; 
   steps: Step[];
   /** The venue's picture; without one the map takes its place. */
   photo?: string; area: string;
+  /** The host's own logo, square, in place of their initial. */
+  hostLogo?: string;
   /** I'm in, Maybe and Can't, with the people sheet (openspec im-in-if), once its tables exist; otherwise the one field. */
   pact?: boolean };
 
@@ -43,6 +45,9 @@ export const DEALS: Record<string, Deal> = {
     area: 'Roosevelt Island',
     organizer: 'Stephen',
     host: 'hum.ai',
+    // hum.ai's logo (from the pitch deck): its wordmark on its yellow as the cover, the tile beside Hosted by.
+    photo: '/deal/humai-demo-day.webp',
+    hostLogo: '/deal/humai-logo.webp',
     about: 'hum.ai is bringing what it builds to Cornell Tech for an afternoon. Come with your group and try it yourselves. Say you\'re in with your Cornell email so we know how many to expect.',
     steps: [],
   },

@@ -30,6 +30,7 @@
 .dl-tile { width: 44px; height: 44px; flex: none; display: grid; place-items: center; align-content: center; border-radius: 12px; background: var(--cs-paper); box-shadow: var(--cs-soft); font-size: 17px; font-weight: 750; line-height: 1; color: var(--cs-ink); }
 .dl-tile small { font-size: 9.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--cs-action); margin-bottom: 3px; }
 .dl-tile svg { width: 19px; height: 19px; }
+.dl-tile.dl-logo { object-fit: cover; border-radius: 22%; box-shadow: none; }
 .dl-tile.dl-ini { border-radius: 50%; background: var(--cs-third); font-size: 16px; font-weight: 800; }
 
 /* The deal card, in the place of Luma's ticket box: a tinted strip, the offer, the steps, the sign-up. */

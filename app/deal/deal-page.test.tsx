@@ -87,7 +87,7 @@ it('a plain RSVP (no steps) shows the count, the room, no deal, and keeps its on
   expect(screen.getByText('RSVP')).toBeTruthy();
   expect(screen.getByText('3 in', { selector: 'h3 span' })).toBeTruthy();
   expect(screen.queryByText(/pay him back/)).toBeNull();
-  expect(screen.queryByRole('img', { name: 'HumAi Demo Day' })).toBeNull();
+  expect(screen.getByRole('img', { name: 'HumAi Demo Day' }).getAttribute('src')).toBe('/deal/humai-demo-day.webp');
   expect(screen.getByLabelText('Your Cornell email')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Maybe' })).toBeNull();
   expect(await pledgeAction('humai-demo-day', null, form('ab1@cornell.edu'))).toBeNull();
