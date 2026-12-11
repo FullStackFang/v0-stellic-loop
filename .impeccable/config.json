@@ -30,6 +30,48 @@
         ],
         "createdAt": "2026-12-04T19:10:23.122Z",
         "reason": "Claude: copy of extension/panel.html for the store screenshot; its paper is the extension card's existing colour"
+      },
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-12-08T04:47:54.510Z",
+        "reason": "Pitch deck mockups: Arial/Arial Black are the deck's own heading fonts, matched so the image sits in the existing slides"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "public/demo/mockups-pitch-11-split-final.html"
+        ],
+        "createdAt": "2026-12-09T18:04:59.361Z",
+        "reason": "Matches the pitch deck's existing slide background #F8F5F1, which the deck already uses on every slide"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "public/demo/mockups-pitch-11-split-flip.html"
+        ],
+        "createdAt": "2026-12-09T18:06:49.969Z",
+        "reason": "Matches the pitch deck's existing slide background #F8F5F1, which the deck already uses on every slide"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "public/demo/mockups-im-in-if-email.html"
+        ],
+        "createdAt": "2026-12-10T19:19:12.439Z",
+        "reason": "Claude triage: the only shadow is the phone frame's offset navy elevation shadow (0 26px 50px -22px) on a light grey preview page, not a zero-offset halo; it predates this session and frames the email previews"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "public/demo/mockups-chip-in.html"
+        ],
+        "createdAt": "2026-12-10T23:11:31.330Z",
+        "reason": "Claude decided: the outer 'cards' are the mockup's phone and laptop device frames; the page drawn inside them has one level of cards"
       }
     ]
   }
