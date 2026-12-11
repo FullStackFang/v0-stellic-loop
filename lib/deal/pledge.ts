@@ -4,9 +4,11 @@ import type { Q } from '@/lib/db';
 // the organizer reads the list (table deal_pledge) and writes to people by hand. public/demo/mockups-granny-annies.html.
 
 export type Step = { at: number; label: string; offer: string; was?: string };
-export type Deal = { slug: string; title: string; startsAt: string; tz: string; where: string; at: [number, number]; organizer: string; host: string; about: string; steps: Step[];
-  /** The venue's picture; a stand-in until the venue sends its own. */
-  photo: string; area: string };
+export type Deal = { slug: string; title: string; startsAt: string; tz: string; where: string; at: [number, number]; organizer: string; host: string; about: string;
+  /** The counts it unlocks at; none for a plain RSVP, where saying I'm in is all there is. */
+  steps: Step[];
+  /** The venue's picture; without one the map takes its place. */
+  photo?: string; area: string };
 
 export const DEALS: Record<string, Deal> = {
   'granny-annies': {
@@ -26,6 +28,20 @@ export const DEALS: Record<string, Deal> = {
       { at: 20, label: '20+ of you', offer: '2 drinks for $12', was: '$20 at the bar' },
       { at: 40, label: '40+ of you', offer: '+ the back room & fries on the house' },
     ],
+  },
+  // hum.ai's first pilot with Loopd: groups come and try what it makes. A plain RSVP, no threshold.
+  'humai-demo-day': {
+    slug: 'humai-demo-day',
+    title: 'HumAi Demo Day',
+    startsAt: '2026-12-14T18:30:00Z', // Monday 1:30pm in New York
+    tz: 'America/New_York',
+    where: 'Bloomberg Center, 2 W Loop Rd',
+    at: [40.75579, -73.9562],
+    area: 'Roosevelt Island',
+    organizer: 'Stephen',
+    host: 'hum.ai',
+    about: 'hum.ai is bringing what it builds to Cornell Tech for an afternoon. Come with your group and try it yourselves. Say you\'re in with your Cornell email so we know how many to expect.',
+    steps: [],
   },
 };
 

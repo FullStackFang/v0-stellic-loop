@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
-import { DEALS, cookieName, dealReady, placeOf, pledgeCount, schoolEmail } from '@/lib/deal/pledge';
+import { DEALS, cookieName, type Step, dealReady, placeOf, pledgeCount, schoolEmail } from '@/lib/deal/pledge';
 import { forgetAction } from './actions';
 import { PledgeForm } from './form';
 import { DealMap } from './map';
@@ -31,8 +31,9 @@ export default async function DealPage({ params }: Props) {
   const count = ready ? await pledgeCount(db(), slug) : 0;
   const email = schoolEmail((await cookies()).get(cookieName(slug))?.value ?? '');
   const place = ready && email ? await placeOf(db(), slug, email) : null;
-  const [first, second] = deal.steps, on = count >= first.at;
-  const togo = (step: typeof first) => count >= step.at ? `${step.label} · on` : `${step.label} · ${step.at - count} to go`;
+  // No steps: a plain RSVP. The card says how many are coming and the room has a seat for each, with room to spare.
+  const [first, second] = deal.steps, rsvp = !first, on = rsvp || count >= first.at;
+  const togo = (step: Step) => count >= step.at ? `${step.label} · on` : `${step.label} · ${step.at - count} to go`;
   const end = new Date(Date.parse(deal.startsAt) + 3 * 3600e3).toISOString(); // the end is a guess: three hours
   const venue = deal.where.split(',')[0], street = deal.where.split(',').slice(1).join(',').trim();
 
@@ -46,15 +47,16 @@ export default async function DealPage({ params }: Props) {
   const join = !ready ? <p className="dl-fine">This opens soon.</p>
     : place ? <div className="dl-in">
         <b>You&apos;re in · #{place}</b>
-        <p>{on ? `It's on. ${deal.organizer} will write to ${email} with how to pay him back.` : `${first.at - count} more and it's on. ${deal.organizer} will write to ${email}.`}</p>
+        <p>{rsvp ? `${deal.organizer} will write to ${email} before it starts.` : on ? `It's on. ${deal.organizer} will write to ${email} with how to pay him back.` : `${first.at - count} more and it's on. ${deal.organizer} will write to ${email}.`}</p>
         <form action={forgetAction.bind(null, slug)}><button type="submit" className="dl-pill">Not you?</button></form>
       </div>
     : <><PledgeForm slug={slug} label={"I'm in"} />
-        <p className="dl-fine">{on ? `Two drinks held for you. Pay ${deal.organizer} back after.` : `Free to say yes. You pay only if ${first.at} come.`}</p></>;
+        <p className="dl-fine">{rsvp ? 'Free. Bring your group.' : on ? `Two drinks held for you. Pay ${deal.organizer} back after.` : `Free to say yes. You pay only if ${first.at} come.`}</p></>;
 
   const calendar = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(deal.title)}&dates=${stamp(deal.startsAt)}/${stamp(end)}&location=${encodeURIComponent(`${deal.where}, ${deal.area}`)}&details=${encodeURIComponent(deal.about)}`;
   const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${deal.where}, ${deal.area}, New York`)}`;
-  return <main className="dl">
+  const seats = Math.max(20, Math.ceil((count + 1) / 10) * 10);
+  return <main className={`dl${deal.photo ? '' : ' dl-nophoto'}`}>
     <h1 className="dl-title">{deal.title}</h1>
 
     {/* When, where and who hosts: one row of three across the page. */}
@@ -73,24 +75,24 @@ export default async function DealPage({ params }: Props) {
       </p>
     </div>
 
-    <figure className="dl-cover">
+    {deal.photo && <figure className="dl-cover">
       {/* eslint-disable-next-line @next/next/no-img-element -- one fixed picture, already sized for the page */}
       <img src={deal.photo} alt={deal.title} />
-    </figure>
+    </figure>}
     <DealMap at={deal.at} venue={venue} title={deal.where} />
 
     <section className="dl-deal" aria-label="The deal">
-      <p className="dl-deal-top"><span>Group deal</span><span>{count} in</span></p>
+      <p className="dl-deal-top"><span>{rsvp ? 'RSVP' : 'Group deal'}</span><span>{count} in</span></p>
       <div className="dl-deal-body">
-        <div className="dl-step">
+        {first && <div className="dl-step">
           <b>{first.offer}{first.was && <s>{first.was}</s>}</b>
           <i className="dl-meter" style={{ '--fill': `${Math.min(100, count / first.at * 100)}%` } as CSSProperties} />
           <span>{togo(first)}</span>
-        </div>
+        </div>}
         {second && <div className="dl-step dl-step-2"><b>{second.offer}</b><span>{togo(second)}</span></div>}
         <ol className="dl-how">
           <li>Say you&apos;re in with your Cornell email. Free to say yes.</li>
-          <li>At {first.at}, it&apos;s on: {deal.organizer} writes to you with how to pay him back.</li>
+          <li>{first ? <>At {first.at}, it&apos;s on: {deal.organizer} writes to you with how to pay him back.</> : <>{deal.organizer} writes to you before it starts.</>}</li>
           <li>Come {fmt(deal.startsAt, deal.tz, { weekday: 'long' })} from {fmt(deal.startsAt, deal.tz, { hour: 'numeric', minute: '2-digit' })}.</li>
         </ol>
         <div className="dl-join">{join}</div>
@@ -105,10 +107,13 @@ export default async function DealPage({ params }: Props) {
         <h2>Who&apos;s in · {count}</h2>
       </header>
       <div className="dl-floor">
-        <div className="dl-room">
+        {first ? <div className="dl-room">
           <h3>Front table <span>{Math.min(count, first.at)} of {first.at}</span></h3>
           <div className="dl-chairs">{chairs(0, first.at)}</div>
-        </div>
+        </div> : <div className="dl-room">
+          <h3>The room <span>{count} in</span></h3>
+          <div className="dl-chairs">{chairs(0, seats)}</div>
+        </div>}
         {second && <div className={`dl-room dl-back${count >= second.at ? ' open' : ''}`}>
           <h3>The back room <span>at {second.at}</span></h3>
           <div className="dl-chairs dl-inside">{chairs(first.at, second.at, true)}</div>

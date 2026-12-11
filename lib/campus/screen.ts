@@ -28,7 +28,7 @@ import { starredAt } from './star';
 import { goStates } from './intents';
 
 /** The picture of the deal page a plan links to, if it is one. */
-const coverOf = (home: string | null) => { const slug = home?.match(/^\/deal\/([a-z0-9-]+)$/)?.[1]; return slug && Object.hasOwn(DEALS, slug) ? DEALS[slug].photo : null; };
+const coverOf = (home: string | null) => { const slug = home?.match(/^\/deal\/([a-z0-9-]+)$/)?.[1]; return slug && Object.hasOwn(DEALS, slug) ? DEALS[slug].photo ?? null : null; };
 
 // Everything the campus screen shows one viewer (design D16, D19). What a person may see of others is decided here and
 // nowhere else: first names and photos of people they know and of the people in their own outing, a count for the rest,

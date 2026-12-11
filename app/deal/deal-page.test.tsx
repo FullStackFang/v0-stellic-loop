@@ -56,6 +56,20 @@ it('says it is on at 20', async () => {
   expect(screen.getByText('40+ of you · 20 to go')).toBeTruthy();
 });
 
+it('a plain RSVP (no steps) shows the count, the room and no deal', async () => {
+  for (let i = 0; i < 3; i++) await pledge(t.db, 'humai-demo-day', `p${i}@cornell.edu`);
+  await page('humai-demo-day');
+  expect(screen.getByText('RSVP')).toBeTruthy();
+  expect(screen.getByText('3 in', { selector: 'h3 span' })).toBeTruthy();
+  expect(screen.queryByText(/pay him back/)).toBeNull();
+  expect(screen.queryByRole('img', { name: 'HumAi Demo Day' })).toBeNull();
+  expect(await pledgeAction('humai-demo-day', null, form('ab1@cornell.edu'))).toBeNull();
+  cleanup();
+  await page('humai-demo-day');
+  expect(screen.getByText("You're in · #4")).toBeTruthy();
+  expect(screen.getByText(/write to ab1@cornell.edu before it starts/)).toBeTruthy();
+});
+
 it('an unknown deal is not found', async () => {
   await expect(page('nope')).rejects.toBe(missing);
 });
