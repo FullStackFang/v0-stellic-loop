@@ -1,10 +1,29 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { SeatsSmall } from './seats';
+import { SeatsSmall, useShown } from './seats';
 
 /** How long a pressed link holds the small one when the address never changes (a download, a page that will not come). */
 const GIVE_UP = 8000;
+
+type Spot = { x: number; y: number };
+const corner = (box: DOMRect): Spot => ({ x: Math.min(innerWidth - 22, Math.max(4, box.right - 11)), y: Math.min(innerHeight - 22, Math.max(4, box.top - 9)) });
+// The button last pressed, and how PressWait is told of a press that is answered without a change of address.
+let last: { button: Element; at: number } | null = null, tell: ((spot: Spot | null) => void) | null = null;
+
+/**
+ * For a press answered on the same page (a server action): holds the small one on the corner of the button that was
+ * pressed until the function it answers is called. A fast answer shows nothing. Where no button is known it does nothing.
+ */
+export function holdPress(): () => void {
+  if (typeof document === 'undefined') return () => {};
+  const button = last && Date.now() - last.at < 1000 ? last.button : document.activeElement?.closest('button') ?? null;
+  const box = button?.getBoundingClientRect();
+  if (!box?.width || !tell) return () => {};
+  const mine = tell;
+  mine(corner(box));
+  return () => mine(null);
+}
 
 /**
  * The app's one sign that a link was pressed and its page is on the way (openspec loop-loading-seats): the small one on
@@ -14,7 +33,16 @@ const GIVE_UP = 8000;
  * loading state takes over.
  */
 export function PressWait() {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [at, setAt] = useState<Spot | null>(null);
+  // A held press keeps its place after the answer, so the small one can stay its shortest time and not jump.
+  const [held, setHeld] = useState<{ spot: Spot; on: boolean } | null>(null), holding = useShown(!!held?.on);
+  useEffect(() => {
+    const note = (event: MouseEvent) => { const button = event.target instanceof Element ? event.target.closest('button') : null; if (button) last = { button, at: Date.now() }; };
+    const told = (spot: Spot | null) => setHeld(was => spot ? { spot, on: true } : was && { ...was, on: false });
+    tell = told;
+    document.addEventListener('click', note, true);
+    return () => { document.removeEventListener('click', note, true); if (tell === told) tell = null; };
+  }, []);
   useEffect(() => {
     let link: HTMLAnchorElement | null = null, watch = 0, limit = 0;
     const done = () => { link?.removeAttribute('data-going'); link = null; clearInterval(watch); clearTimeout(limit); setAt(null); };
@@ -27,7 +55,7 @@ export function PressWait() {
       done();
       const box = hit.getBoundingClientRect();
       link = hit; hit.setAttribute('data-going', '');
-      setAt({ x: Math.min(innerWidth - 22, Math.max(4, box.right - 11)), y: Math.min(innerHeight - 22, Math.max(4, box.top - 9)) });
+      setAt(corner(box));
       watch = window.setInterval(() => { if (location.href !== from) done(); }, 80);
       limit = window.setTimeout(done, GIVE_UP);
     };
@@ -35,5 +63,6 @@ export function PressWait() {
     window.addEventListener('pageshow', done);
     return () => { document.removeEventListener('click', press); window.removeEventListener('pageshow', done); done(); };
   }, []);
-  return at && <span className="seats-press" style={{ left: at.x, top: at.y }} aria-hidden="true"><SeatsSmall plate size={18} /></span>;
+  const spot = at ?? (holding ? held?.spot : null);
+  return spot && <span className="seats-press" style={{ left: spot.x, top: spot.y }} aria-hidden="true"><SeatsSmall plate size={18} /></span>;
 }

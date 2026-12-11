@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { dollars } from '@/lib/dues/dues';
 import { stopPage } from '@/lib/chip/chip';
 import { stopGift } from '../../actions';
+import { StopButton } from '../stop-button';
 
 // Where a monthly supporter stops their own gift (openspec chip-in, design D6): the address itself is the key.
 export const dynamic = 'force-dynamic';
@@ -14,6 +15,6 @@ export default async function StopPage({ params }: { params: Promise<{ token: st
     {!found ? <div><h1>Nothing here</h1><p>This address does not match a monthly gift.</p></div>
       : found.ended ? <div><h1>Stopped</h1><p>Your {dollars(found.giftCents)} a month to {found.group} has ended. Nothing more is taken.</p></div>
       : <><div><h1>{dollars(found.giftCents)} a month to {found.group}</h1><p>Stop it here at any time. Nothing more is taken after.</p></div>
-          <form action={stopGift.bind(null, token)}><button className="ch-go">Stop monthly support</button></form></>}
+          <form action={stopGift.bind(null, token)}><StopButton /></form></>}
   </section></main>;
 }

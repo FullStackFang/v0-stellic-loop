@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
 import { CheckoutElementsProvider, ExpressCheckoutElement, PaymentElement, useCheckoutElements } from '@stripe/react-stripe-js/checkout';
+import { SeatsSmall, SeatsWord } from '@/components/loading/seats';
 import { giftPaid, startGift, type Gift } from './actions';
 
 // The window a gift is given in (openspec chip-in, design D15; public/demo/mockups-chip-in.html). Three steps in one
@@ -20,26 +21,29 @@ const RANGE = 'Choose an amount from $1 to $500.';
 const LOOK = { theme: 'flat' as const, variables: { colorPrimary: '#17599f', colorBackground: '#eef1f4', colorText: '#0b2444', colorDanger: '#b3261e', fontFamily: 'Archivo, system-ui, sans-serif', fontSizeBase: '15px', borderRadius: '14px', spacingUnit: '4px' },
   rules: { '.Input': { boxShadow: 'none', border: 'none', padding: '14px 16px' }, '.Input:focus': { boxShadow: 'inset 0 0 0 2px #0b2444', backgroundColor: '#fdfdfb' }, '.Label': { fontWeight: '620', color: '#0b2444' } } };
 
+// Apple Pay and Google Pay alone in the wallet row. Stripe's type asks for every field by name; unset ones keep its defaults.
+const WALLETS = { buttonHeight: 48, buttonTheme: undefined, buttonType: undefined, layout: undefined, paymentMethodOrder: undefined, paymentMethods: { link: 'never' as const } };
+
 /** Stripe's card form, the wallets, the email for the receipt and Pay. */
-function PayForm({ per, onPaid, onBack }: { /** " a month" on a monthly gift. */ per: string; onPaid: () => void; onBack: () => void }) {
+function PayForm({ per, finishing, onPaid, onBack }: { /** " a month" on a monthly gift. */ per: string; /** Stripe took the payment and Loopd is asking it to be sure. */ finishing: boolean; onPaid: () => void; onBack: () => void }) {
   const state = useCheckoutElements();
-  const [email, setEmail] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  if (state.type === 'loading') return <p className="ch-wait" role="status">Opening the card form</p>;
+  const [email, setEmail] = useState(''), [error, setError] = useState(''), [paying, setBusy] = useState(false), busy = paying || finishing;
+  if (state.type === 'loading') return <p className="ch-wait"><SeatsSmall line /></p>;
   if (state.type === 'error') return <><p className="ch-wait" role="alert">{state.error.message}</p><button type="button" className="ch-back ch-s3" onClick={onBack}>Back</button></>;
   const { checkout } = state;
   const settle = (result: Awaited<ReturnType<typeof checkout.confirm>>) => { setBusy(false); if (result.type === 'error') setError(result.error.message); else onPaid(); };
   return <>
-    <div className="ch-card"><PaymentElement options={{ layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never' } }} /></div>
+    <div className="ch-card"><PaymentElement options={{ layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never', link: 'never' } }} /></div>
     <form className="ch-side" noValidate onSubmit={async event => {
       event.preventDefault();
       if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Type the email your receipt goes to.');
       setBusy(true); setError('');
       settle(await checkout.confirm({ email: email.trim(), redirect: 'if_required' }));
     }}>
-      <ExpressCheckoutElement onConfirm={async event => { setBusy(true); setError(''); settle(await checkout.confirm({ expressCheckoutConfirmEvent: event, redirect: 'if_required' })); }} />
+      <ExpressCheckoutElement options={WALLETS} onConfirm={async event => { setBusy(true); setError(''); settle(await checkout.confirm({ expressCheckoutConfirmEvent: event, redirect: 'if_required' })); }} />
       <input className="ch-in" type="email" autoComplete="email" inputMode="email" placeholder="Email for your receipt" aria-label="Email for your receipt" maxLength={120} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} />
       <div className="ch-row"><button type="button" className="ch-back" aria-label="Back" onClick={onBack} disabled={busy}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5" /></svg></button>
-        <button className="ch-go" disabled={busy || !checkout.canConfirm} aria-busy={busy}>{busy ? 'Paying' : `Pay ${checkout.total.total.amount}${per}`}</button></div>
+        <button className="ch-go" disabled={busy} aria-busy={busy}><SeatsWord on={busy} word="Paying" plate>Pay {checkout.total.total.amount}{per}</SeatsWord></button></div>
       <p className="ch-err" role="alert">{error}</p>
     </form>
   </>;
@@ -51,7 +55,8 @@ export function ChipWindow({ scope, path, group, presets, stripeKey, back }: { s
   const [step, setStep] = useState<'give' | 'pay' | 'done'>(back ? 'done' : 'give');
   const [cents, setCents] = useState(presets[1] ?? presets[0] ?? 1000), [other, setOther] = useState(''), [monthly, setMonthly] = useState(false), [name, setName] = useState(''), [message, setMessage] = useState('');
   const [started, setStarted] = useState<Started | null>(null), [thanks, setThanks] = useState<Thanks | 'finishing' | null>(back), [error, setError] = useState(''), [copied, setCopied] = useState(false);
-  const [pending, start] = useTransition();
+  // Each wait is its own: starting a gift (`asking`), and Loopd asking Stripe after the payment (`finishing`).
+  const [, start] = useTransition(), [asking, setAsking] = useState(false), [finishing, setFinishing] = useState(false);
   const per = monthly ? ' a month' : '';
 
   // Stripe is loaded for the group's own account the first time a gift reaches the pay step.
@@ -68,9 +73,9 @@ export function ChipWindow({ scope, path, group, presets, stripeKey, back }: { s
 
   const give = (kind: Gift['kind'], amount = cents) => {
     if (amount < 100 || amount > 50000) return setError(RANGE);
-    setError('');
+    setError(''); setAsking(true);
     start(async () => {
-      const answer = await startGift(scope, path, { amount, kind, name, message });
+      const answer = await startGift(scope, path, { amount, kind, name, message }).finally(() => setAsking(false));
       if ('error' in answer) return setError(answer.error);
       setMonthly(kind === 'monthly'); setCents(amount); setStarted(answer); setStep('pay');
     });
@@ -78,9 +83,12 @@ export function ChipWindow({ scope, path, group, presets, stripeKey, back }: { s
   // Stripe took the payment in the window. Loopd asks Stripe itself before it says thank you; a slow answer is tried once more.
   const paid = () => start(async () => {
     if (!started) return;
+    setFinishing(true);
     let gift = await giftPaid(scope, path, started.session);
     if (!gift) { await new Promise(done => setTimeout(done, 1500)); gift = await giftPaid(scope, path, started.session); }
-    setThanks(gift ?? 'finishing'); setStep('done'); router.refresh();
+    setThanks(gift ?? 'finishing'); setStep('done'); setFinishing(false);
+    // The page behind takes the new gift in its own time: the thank-you does not wait for it.
+    setTimeout(() => router.refresh());
   });
   const again = () => { setStep('give'); setThanks(null); setStarted(null); setError(''); };
   const gift = thanks && thanks !== 'finishing' ? thanks : null;
@@ -101,13 +109,12 @@ export function ChipWindow({ scope, path, group, presets, stripeKey, back }: { s
         <button type="button" className="ch-check" aria-pressed={monthly} onClick={() => setMonthly(!monthly)}>Make this monthly</button>
         <input className="ch-in ch-s3" placeholder="Your name" aria-label="Your name, optional" autoComplete="name" maxLength={40} value={name} onChange={event => setName(event.target.value)} />
         <input className="ch-in ch-s6" placeholder="Say something nice" aria-label="Your message, optional" maxLength={200} value={message} onChange={event => setMessage(event.target.value)} />
-        <button className="ch-go ch-s3" disabled={pending} aria-busy={pending}>{pending ? 'One moment' : cents ? `Continue · ${money(cents)}${per}` : 'Continue'}</button>
+        <button className="ch-go ch-s3" disabled={asking} aria-busy={asking}><SeatsWord on={asking} word="Continue" plate>{cents ? `Continue · ${money(cents)}${per}` : 'Continue'}</SeatsWord></button>
         <p className="ch-err" role="alert">{error}</p>
       </form>}
 
       {step === 'pay' && started && options && <div className="ch-step" key={started.session}>
-        <CheckoutElementsProvider stripe={stripe} options={options}><PayForm per={per} onPaid={paid} onBack={() => { setStep('give'); setStarted(null); }} /></CheckoutElementsProvider>
-        {pending && <p className="ch-err" role="status">Finishing up</p>}
+        <CheckoutElementsProvider stripe={stripe} options={options}><PayForm per={per} finishing={finishing} onPaid={paid} onBack={() => { setStep('give'); setStarted(null); }} /></CheckoutElementsProvider>
       </div>}
 
       {step === 'done' && <div className="ch-step ch-ty">
@@ -116,7 +123,7 @@ export function ChipWindow({ scope, path, group, presets, stripeKey, back }: { s
               <span>{gift.kind === 'monthly' ? `${money(gift.giftCents)} a month to ${group}, starting today. Keep the stop link: it ends it at any time.` : `${money(gift.giftCents)} is with ${group}. Your receipt is in your email.`}</span></div>}
         <button type="button" className="ch-back" onClick={shut}>Done</button>
         {stopLink ? <button type="button" className="ch-go" onClick={() => navigator.clipboard.writeText(stopLink).then(() => setCopied(true), () => setCopied(false))}>{copied ? 'Copied' : 'Copy the stop link'}</button>
-          : gift?.kind === 'once' && <button type="button" className="ch-go" disabled={pending} onClick={() => give('monthly', gift.giftCents)}>Make it {money(gift.giftCents)} a month</button>}
+          : gift?.kind === 'once' && <button type="button" className="ch-go" disabled={asking} onClick={() => give('monthly', gift.giftCents)}><SeatsWord on={asking} word="Continue" plate>Make it {money(gift.giftCents)} a month</SeatsWord></button>}
         <p className="ch-err" role="alert">{error}</p>
       </div>}
     </dialog>

@@ -19,7 +19,7 @@ export type PayApi = {
   onboardingLink: (account: string, returnUrl: string, refreshUrl: string) => Promise<string>;
   /** A hosted checkout on the group's account. `feeCents` is Loopd's share alone. With `monthly`, the charge repeats each month and Loopd's share is `monthly.feePercent` of each. */
   checkout: (input: { account: string; chargeCents: number; feeCents: number; name: string; successUrl: string; cancelUrl: string; metadata: Record<string, string>; monthly?: { feePercent: number } }) => Promise<string>;
-  /** The same checkout, paid inside a window on Loopd and not on Stripe's page (openspec chip-in, design D15). Answers the checkout's id and the secret the browser pays it with. `returnUrl` is where a bank's own page sends the person back. */
+  /** The same checkout, paid inside a window on Loopd and not on Stripe's page (openspec chip-in, design D15). By card alone (Apple Pay and Google Pay are cards), so the form stays a few fields. Answers the checkout's id and the secret the browser pays it with. `returnUrl` is where a bank's own page sends the person back. */
   windowCheckout: (input: { account: string; chargeCents: number; feeCents: number; name: string; returnUrl: string; metadata: Record<string, string>; monthly?: { feePercent: number } }) => Promise<{ id: string; secret: string }>;
   session: (account: string, id: string) => Promise<PaySession>;
   /** Gives the whole payment back from the group's balance, Loopd's share with it. */
@@ -66,7 +66,7 @@ export function payApi(): PayApi | null {
       return session.url;
     },
     windowCheckout: async ({ account, returnUrl, ...what }) => {
-      const session = await stripe.checkout.sessions.create({ ...charge(what), ui_mode: 'elements', return_url: returnUrl }, { stripeAccount: account });
+      const session = await stripe.checkout.sessions.create({ ...charge(what), ui_mode: 'elements', return_url: returnUrl, allowed_payment_method_types: ['card'] }, { stripeAccount: account });
       if (!session.client_secret) throw new Error('Stripe gave no checkout secret');
       return { id: session.id, secret: session.client_secret };
     },

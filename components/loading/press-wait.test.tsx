@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { PressWait } from './press-wait';
+import { holdPress, PressWait } from './press-wait';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); history.replaceState(null, '', '/'); });
 
@@ -39,5 +39,22 @@ it('leaves alone a link to this page, a link out of the app, a press that opens 
   fireEvent.click(screen.getByRole('link', { name: 'Team 1' }), { ctrlKey: true });
   fireEvent.click(screen.getByRole('link', { name: 'Doodles' }));
   expect(container.querySelector('[data-going]')).toBeNull();
+  expect(container.querySelector('.seats-press')).toBeNull();
+});
+
+it('holds the small one on a pressed button while its answer is slow, and shows nothing for a fast one', () => {
+  vi.useFakeTimers();
+  let release = () => {};
+  const { container } = render(<><button onClick={() => { release = holdPress(); }}>Save</button><PressWait /></>), button = screen.getByRole('button', { name: 'Save' });
+  button.getBoundingClientRect = () => ({ left: 10, top: 10, right: 90, bottom: 40, width: 80, height: 30, x: 10, y: 10, toJSON: () => ({}) });
+  fireEvent.click(button);
+  act(() => { vi.advanceTimersByTime(100); release(); });
+  act(() => { vi.advanceTimersByTime(1000); });
+  expect(container.querySelector('.seats-press')).toBeNull();
+  fireEvent.click(button);
+  act(() => { vi.advanceTimersByTime(350); });
+  expect(container.querySelector('.seats-press .seats-sm')).not.toBeNull();
+  act(() => { release(); });
+  act(() => { vi.advanceTimersByTime(500); });
   expect(container.querySelector('.seats-press')).toBeNull();
 });
