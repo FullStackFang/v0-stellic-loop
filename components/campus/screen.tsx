@@ -541,6 +541,7 @@ export function Account({ screen, signOut, swap = [], groups = false }: { screen
           <span className="cs-lvl-end"><span className="cs-lvl-extra"><button className="cs-btn sm" aria-expanded={extra} onClick={() => setExtra(!extra)}>More<Chevron /></button>
             {extra && <span className="cs-lvl-pop">
               <Link href="/c/find">Find my groups</Link>
+              <Link href="/c/soon">Coming soon</Link>
               <a href={IMPRINT_PAGE}>Claim your club</a>
               <Link href="/ext/connect">Browser extension</Link>
               {groups && !viewer.admin && <Link href="/groups/archive">How we got here</Link>}
