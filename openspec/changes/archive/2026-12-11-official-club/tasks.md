@@ -41,5 +41,5 @@
 ## 7. Check and land
 
 - [x] 7.1 Run only the affected tests (`vitest --maxWorkers=3`, stderr to the scratchpad) and `tsc --noEmit`
-- [ ] 7.2 Apply the migration, make the EMBA NYC 2027 club, and check it on localhost as the admin and as a classmate, on a laptop and a phone width: the pill, the seal, Games, Join, Play
+- [x] 7.2 Apply the migration, make the EMBA NYC 2027 club, and check it on localhost as the admin and as a classmate, on a laptop and a phone width: the pill, the seal, Games, Join, Play
 - [x] 7.3 Commit on main only the files this change touched
