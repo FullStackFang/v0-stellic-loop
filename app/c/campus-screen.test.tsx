@@ -706,7 +706,7 @@ describe('levels on the screen', () => {
 });
 
 describe('the row and its panel', () => {
-  it('opens details beside the ticket, one at a time, with the map only when the place is matched', async () => {
+  it('opens details in the panel over the page, one at a time, with the map only when the place is matched', async () => {
     const { ana } = await world();
     await t.db.query("insert into campus_place(campus_id,name,lat,lon) values($1,'Olin Library',42.4479,-76.4843)", [cornell.id]);
     await event('Thesis sprint', { place: 'Olin Library, Room 701', hours: 5 });
@@ -718,7 +718,8 @@ describe('the row and its panel', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Details' })[0]);
     expect(screen.queryByText('Five-minute games, all levels.')).toBeNull();
     expect(document.querySelector('iframe')).toHaveAttribute('title', 'Map of Olin Library');
-    expect(document.querySelectorAll('.cs-sheet')).toHaveLength(1);
+    expect(document.querySelectorAll('.cs-side')).toHaveLength(1);
+    expect(document.querySelector('.cs-sheet')).toBeNull();
   });
   // openspec events-across-cornell, go-with-people and campus-listings ("Source label with a link out").
   it('"Go with" on a feed event opens the panel with the person’s own number, and a pill to its own page', async () => {

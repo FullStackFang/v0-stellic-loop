@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { SignInHere, type Door } from './sign-in-here';
+import { QrCode } from './qr';
+import { LIVE } from '@/lib/qr';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { cantGoWithAction, changeCampusAction, starAction, checkInAction, faceAction, cancelPlanAction, goWithAction, imInAction, inviteAction, pickTimeAction, setTimeAction, joinAction, leaveAction, ownFaceAction, useCouponAction as markCouponUsed, useRewardAction as markRewardUsed, type ActResult } from '@/app/c/actions';
@@ -143,9 +145,9 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
   const pickSpot = useCallback((tag: string) => setMapPick(was => ({ tag, n: (was?.n ?? 0) + 1 })), []);
   const byId = useMemo(() => new Map(tickets.map(ticket => [ticket.id, ticket])), [tickets]);
   const shown = [...picked.best, ...picked.rest], opened = open && shown.includes(open.id) ? byId.get(open.id) ?? null : null;
-  /** Invite opens over the page, from the right (public/demo/mockups-invite-panel.html, A), not beside its ticket. */
+  /** A plan opens over the page, from the right (public/demo/mockups-invite-panel.html, A), never beside its ticket: Invite and Details alike. */
   const inviting = !!opened && open!.pane === 'invite' && !!opened.mine;
-  useEffect(() => { if (!inviting) return; const key = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(null); }; addEventListener('keydown', key); return () => removeEventListener('keydown', key); }, [inviting]);
+  useEffect(() => { if (!opened) return; const key = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(null); }; addEventListener('keydown', key); return () => removeEventListener('keydown', key); }, [opened]);
   const onMap = useMemo(() => { const left = new Set([...picked.best, ...picked.rest]); return tickets.filter(ticket => ticket.map && left.has(ticket.id)); }, [tickets, picked]);
   /** Whether a spot lies in one of the campus's sections. A plan at a place off the map is shown at that place alone, and only when it is picked. */
   const drawn = (spot: { lon: number; lat: number } | null | undefined) => !!spot && !!land && !!sectionAt(land, [spot.lon, spot.lat]);
@@ -320,20 +322,18 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
         {mine.choices.map(choice => { const key = `invite ${ticket.id} ${choice.personId}`, invited = flipped === key ? !choice.invited : choice.invited; return <button key={choice.personId} className="cs-who2" aria-pressed={invited} disabled={busy} onClick={() => run(key, () => inviteAction(ticket.id, choice.personId, !choice.invited), undefined, true)}>
           <FaceDot face={choice} /><span><b>{choice.first}</b>{choice.why}</span><em>{invited ? 'Invited' : 'Invite'}</em></button>; })}</div>
       <div className="cs-opts"><small>Or send a link. Anyone can also just show up with you and check in.</small><span className="cs-field">{link}</span>
-        <button className="cs-opt" onClick={() => { navigator.clipboard?.writeText(new URL(`/o/${mine.token}`, location.origin).href).then(() => setCopied(true), () => setMessage('Copy the link from the box.')); }}>{copied ? 'Copied' : 'Copy link'}</button></div></>;
+        <button className="cs-opt" onClick={() => { navigator.clipboard?.writeText(new URL(`/o/${mine.token}`, location.origin).href).then(() => setCopied(true), () => setMessage('Copy the link from the box.')); }}>{copied ? 'Copied' : 'Copy link'}</button></div>
+      {/* The same link as a code to scan, opening the live site: held up at a table, or on a screen. */}
+      <div className="cs-opts cs-qr-row"><QrCode text={`${LIVE}/o/${mine.token}`} label={`QR code for ${ticket.title}`} /><small>Or let them scan this. It opens the same link.</small></div></>;
   };
 
-  const sheet = opened && <div key="sheet" className={`cs-sheet ${open!.fresh ? 'fresh' : ''}`}>
-    <div className="cs-sheet-top"><h3>{opened.title}</h3><button className="cs-more" aria-expanded="true" onClick={() => setOpen(null)}>Close<Chevron /></button></div>
-    {open!.pane === 'invite' && opened.mine ? invite(opened) : more(opened)}</div>;
-  const side = inviting && opened && <>
+  const side = opened && <>
     <div className="cs-shade" onClick={() => setOpen(null)} />
-    <aside key={opened.id} className="cs-side" role="dialog" aria-modal="true" aria-label={`Invite to ${opened.title}`}>
-      <div className="cs-side-top"><div><small>Invite to</small><h2>{opened.title}</h2></div><button className="cs-btn sm" autoFocus onClick={() => setOpen(null)}>Close</button></div>
+    <aside key={opened.id} className="cs-side" role="dialog" aria-modal="true" aria-label={inviting ? `Invite to ${opened.title}` : opened.title}>
+      <div className="cs-side-top"><div>{inviting && <small>Invite to</small>}<h2>{opened.title}</h2></div><button className="cs-btn sm" autoFocus onClick={() => setOpen(null)}>Close</button></div>
       {/* eslint-disable-next-line @next/next/no-img-element -- one fixed picture, already sized */}
       {opened.cover && <img className="cs-side-cover" src={opened.cover} alt="" />}
-      <p className="cs-side-when"><b>{opened.day}, {opened.time}</b>{opened.place && ` · ${opened.place}`}</p>
-      {invite(opened)}</aside></>;
+      {inviting ? <><p className="cs-side-when"><b>{opened.day}, {opened.time}</b>{opened.place && ` · ${opened.place}`}</p>{invite(opened)}</> : more(opened)}</aside></>;
   const postSheet = posting && viewer && <div key="post" className="cs-sheet cs-post fresh">
     <div className="cs-sheet-top"><h3>Start something</h3><button className="cs-more" aria-expanded="true" onClick={() => setPosting(false)}>Close<Chevron /></button></div>
     <Composer campus={campus} tags={screen.places} soon={soon} onDone={() => { setDraft(''); setPosting(false); }} onReview={id => { setTyped(''); if (wide) setSel(id); show(id, 'more'); }}
@@ -344,7 +344,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
   const nothing = <div className="cs-nothing"><div className="cs-nothing-top"><Tile top="This week" big="Open" /><div><h3>{typed.trim() ? 'Nothing matches' : 'Nothing here yet'}</h3><p>{typed.trim() ? 'Try another word, or post a plan of your own.' : 'Post a plan of your own and it shows here at once.'}</p></div></div>
     <div className="cs-nothing-stub"><small>Yours could be the first this week.</small></div></div>;
   const plus = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15" /></svg>;
-  const row = (id: string, at: number) => { const ticket = byId.get(id)!; return [card(ticket, at), opened?.id === id && !inviting ? sheet : null]; };
+  const row = (id: string, at: number) => { const ticket = byId.get(id)!; return card(ticket, at); };
   const [count, ...words] = (picked.marker ?? '').split(' ');
   // Only an event at a place Loopd knows has a spot on the map, and the line says how many do.
   const nearLine = meant(typed).length ? `${onMap.length} on the map for “${typed.trim()}”` : !shown.length ? 'Nothing on this week yet' : onMap.length === shown.length ? `${onMap.length} on the map this week` : `${onMap.length} of ${shown.length} this week are on the map`;
@@ -391,6 +391,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
         <Near beside swap={swap} land={land!} tickets={onMap} me={viewer && { first: viewer.first, photo: viewer.photo, plan: viewer.plan }} asked={meant(typed).length ? typed.trim() : ''} picked={lit} onPick={pickOnMap} hot={hot} onHover={setHot} onYou={setYou} onView={onView} placing={placing} />
       </div>
     </section></main>
+    {side}
   </div>;
 
   return <div className="cs">{bar}
@@ -406,7 +407,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
       {wants && !near && !typed.trim() && <WantAsks data={wants} />}
       {near ? <>{postSheet && <div className="cs-railwrap cs-near-post"><div className="cs-rail">{postSheet}</div></div>}
         <Near swap={swap} land={land} tickets={onMap} me={viewer && { first: viewer.first, photo: viewer.photo, plan: viewer.plan }} asked={meant(typed).length ? typed.trim() : ''} onYou={setYou} placing={placing && { ...placing, onDone: () => setView('best') }} picked={opened?.id ?? null} onPick={id => { setCopied(false); setPosting(false); setOpen(id ? { id, pane: 'more', fresh: true } : null); }}>
-          {opened && <div className="cs-rail" ref={rail}>{card(opened, 0)}{inviting ? null : sheet}</div>}</Near></>
+          {opened && <div className="cs-rail" ref={rail}>{card(opened, 0)}</div>}</Near></>
       : <div className={`cs-evs ${entering ? 'in' : ''}`} key={entering ? `${typed}|${view}` : 'row'}>
         {none ? postSheet ? <div className="cs-railwrap"><div className="cs-rail">{nothing}{postSheet}</div></div> : nothing
           : <div className="cs-railwrap"><div className="cs-rail" ref={rail} onScroll={measure}>

@@ -9,6 +9,7 @@ import { findCampus, weekListings, type Campus } from '@/lib/campus/listings';
 import { postPlan } from '@/lib/campus/plans';
 import { campusScreen } from '@/lib/campus/screen';
 import { localInput } from '@/lib/campus/time';
+import { qrSvg } from '@/lib/qr';
 import { postLineAction, postPlanAction, readPlanLinkAction } from './actions';
 
 // Specs: openspec/changes/loop-group-event-links/specs/campus-one-line and campus-event-links. No event page is requested here.
@@ -95,7 +96,7 @@ it('typing @ lists the places people use, the busiest first, and offers to make 
     expect(within(already).getAllByRole('button', { name: /^Look at / })).toHaveLength(2);
     fireEvent.click(within(already).getByRole('button', { name: 'Look at Hot pot' }));
     expect(screen.queryByRole('textbox', { name: 'What are you up to?' })).toBeNull();
-    const sheet = document.querySelector('.cs-sheet') as HTMLElement;
+    const sheet = document.querySelector('.cs-side') as HTMLElement;
     expect(within(sheet).getByRole('heading', { name: 'Hot pot' })).toBeInTheDocument();
     expect(within(sheet).getByText('Posted by Ben')).toBeInTheDocument();
     // The way in is on the plan's ticket, which sits beside the panel.
@@ -242,6 +243,12 @@ it('Invite opens a panel over the page, not beside the ticket, with the deal pic
   const panel = screen.getByRole('dialog', { name: 'Invite to Innovation Wrap Up' });
   expect(within(panel).getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
   expect(panel.querySelector('img.cs-side-cover')).toHaveAttribute('src', '/deal/granny-annies.webp');
+  // The share link as a QR code too, opening the live site.
+  const code = within(panel).getByRole('img', { name: 'QR code for Innovation Wrap Up' });
+  await waitFor(() => expect(code.querySelector('svg')).toBeTruthy());
+  const token = (within(panel).getByText(/\/o\//).textContent ?? '').split('/o/')[1];
+  const drawn = (svg: string) => /stroke="[^"]+" d="([^"]+)"/.exec(svg)?.[1];
+  expect(drawn(code.innerHTML)).toBe(drawn(await qrSvg(`https://www.getloopdin.social/o/${token}`)));
   expect(container.querySelector('.cs-rail .cs-sheet')).toBeNull();
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();

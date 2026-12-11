@@ -304,12 +304,13 @@ describe('The map beside the week, on a wide window', () => {
     expect(screen.queryByRole('heading', { level: 3, name: 'Dumpling night' })).toBeNull();
   });
 
-  it('Details opens the ticket under itself in the list, not over the map', async () => {
+  it('Details opens in the panel over the page, not under the ticket or over the map', async () => {
     await wide();
     const ticket = card('Dumpling night');   // found before it opens: the open panel repeats the title
     fireEvent.click(within(ticket).getByRole('button', { name: 'Details' }));
     expect(within(ticket).getByRole('button', { name: 'Close' })).toHaveAttribute('aria-expanded', 'true');
-    expect(document.querySelector('.cs-grid .cs-sheet')).toBeTruthy();
+    expect(document.querySelector('.cs-side')).toBeTruthy();
+    expect(document.querySelector('.cs-grid .cs-sheet')).toBeNull();
     expect(document.querySelector('.cs-near-sheet.open')).toBeNull();
     expect(document.querySelector('.cs-bub .main > b')?.textContent).toBe('Dumpling night');
   });
