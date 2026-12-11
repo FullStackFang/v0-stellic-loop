@@ -4,7 +4,7 @@
 TBD - created by archiving change loop-campus-rewards. Update Purpose after archive.
 ## Requirements
 ### Requirement: Saying you are in
-A signed-in person SHALL be able to press "I'm in" on a plan or an event, which puts them in an outing for that event. If a person they know already has an outing on that event, they SHALL join it. With several such outings, they SHALL join the one whose people they have been out with most: each person they know in an outing scores one plus the number of times the two have been out together, and the outing with the highest total is joined. A tie SHALL go to the outing holding more people they know, then to the older outing. Otherwise a new outing SHALL be started with them in it. After joining, the event's panel SHALL open on "Invite people".
+A signed-in person SHALL be able to press "I'm in" on a plan or an event, which puts them in an outing for that event. If a person they know already has an outing on that event, they SHALL join it. With several such outings, they SHALL join the one whose people they have been out with most: each person they know in an outing scores one plus the number of times the two have been out together, and the outing with the highest total is joined. A tie SHALL go to the outing holding more people they know, then to the older outing. Otherwise a new outing SHALL be started with them in it. After joining, the event's panel SHALL open on "Invite people", except on a plan whose time is not set, where the plan SHALL show "When works for you?" first.
 
 #### Scenario: A friend is already going
 - **WHEN** a person presses "I'm in" on an event where someone who shares a group with them has an outing
@@ -25,6 +25,10 @@ A signed-in person SHALL be able to press "I'm in" on a plan or an event, which 
 #### Scenario: Nobody has been out together
 - **WHEN** an event has two outings and the person has been out with nobody in either
 - **THEN** they join the one holding more people they know, as before
+
+#### Scenario: A plan with no time yet
+- **WHEN** a person presses "I'm in" on a plan posted for Tuesday with no time
+- **THEN** they are in it and the plan shows them "When works for you?" with Tuesday's times
 
 ### Requirement: Registering for a feed event inside Loop
 For an event from a feed, the action SHALL read "Register" and SHALL open the event's panel, where "Register me" puts the person in an outing marked as registered. The system SHALL NOT send the person to the source's site and SHALL NOT state that the organizer has been told.

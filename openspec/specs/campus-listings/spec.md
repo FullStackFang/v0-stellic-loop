@@ -41,19 +41,8 @@ The system SHALL read every feed that is on, once an hour, and SHALL create or u
 - **WHEN** a feed item starts 45 days from now
 - **THEN** no event is created for it
 
-### Requirement: Source label with a link out
-An event from a feed SHALL show a label with its source name (CampusGroups, Cornell events or Luma) and its host name, and, when the feed item has its own https page, a pill that opens that page, named for the source ("Open on CampusGroups"). A plan posted by a person SHALL show no source label.
-
-#### Scenario: CampusGroups event
-- **WHEN** a person views an event imported from a CampusGroups feed whose item has its own page
-- **THEN** it shows a "CampusGroups" label, the host club's name and an "Open on CampusGroups" pill to that page
-
-#### Scenario: Posted plan
-- **WHEN** a person views a plan posted by a person
-- **THEN** it shows no source label and no link out
-
 ### Requirement: Places and the map
-The system SHALL keep a list of named places per campus with coordinates, and SHALL match an event's place text to that list by name or by another name the place goes by. An opened event whose place is matched SHALL show a map centred on that place with the place name under it. An event whose place is not matched SHALL show its place text and no map.
+The system SHALL keep a list of named places per campus with coordinates, and SHALL match an event's place text to that list by name or by another name the place goes by. Each place SHALL have a kind (food, park, sport or building; a place with none counts as a building) and a short @name: its first other name, or else its name, written as a tag. A person's plan SHALL take as its place the first of its @tags that is a place's @name, with that place's name as its place text. An opened event whose place is matched SHALL show a map centred on that place with the place name under it. An event whose place is not matched SHALL show its place text and no map.
 
 #### Scenario: Matched place
 - **WHEN** a person opens an event whose place text is "Arts Quad" and the campus has a place of that name
@@ -62,6 +51,10 @@ The system SHALL keep a list of named places per campus with coordinates, and SH
 #### Scenario: Unmatched place
 - **WHEN** a person opens an event whose place text matches no place on the list
 - **THEN** the panel shows the place text and no map
+
+#### Scenario: A plan's @ is a place
+- **WHEN** a person posts "run @southpoint tomorrow" and the campus has "Southpoint Park" going by "southpoint"
+- **THEN** the plan's place is Southpoint Park and it stands there on the map
 
 ### Requirement: Signed-out view
 A visitor who is not signed in SHALL see the list, each event's reward and how many people are in. The system SHALL NOT show them any person's name or photo. Any action SHALL send them to sign in and return them to the same screen.
@@ -88,4 +81,37 @@ The admin SHALL be able to add a campus, add feeds and turn them on or off, add 
 #### Scenario: Not the admin
 - **WHEN** a signed-in person who is not the admin opens the campus admin page or calls one of its actions
 - **THEN** the system refuses
+
+### Requirement: Public places loaded for a campus
+A campus where places are required SHALL have its public places loaded: every named place OpenStreetMap has inside the campus's map sections that people can meet at (food and drink, parks, fields and courts, public buildings, stations), and none that are homes, dormitories, schools, plant rooms or garages. Loading SHALL add places and SHALL NOT remove or rename places already on the list. Cornell Tech SHALL have the places of the Roosevelt Island section.
+
+#### Scenario: Loaded once
+- **WHEN** the founder runs the places SQL for Cornell Tech
+- **THEN** Cornell Tech has the island's public places, each with a kind and an @name, and the venues it already had are still there
+
+#### Scenario: No homes
+- **WHEN** a person looks through the places offered on Cornell Tech
+- **THEN** no apartment building or dormitory is among them
+
+### Requirement: Places required per campus
+Only campuses named in the system as requiring places SHALL refuse a plan without a place. Cornell Tech SHALL be the first; any other campus SHALL post plans as before until it is named.
+
+#### Scenario: Cornell Tech
+- **WHEN** a person posts a plan with no place on Cornell Tech
+- **THEN** the system refuses
+
+#### Scenario: Ithaca unchanged
+- **WHEN** a person posts a plan with no place on Cornell
+- **THEN** it is posted
+
+### Requirement: Source label with a link out
+An event from a feed SHALL show a label with its source name (CampusGroups, Cornell events or Luma) and its host name, and, when the feed item has its own https page, a pill that opens that page, named for the source ("Open on CampusGroups"). A plan posted by a person SHALL show no source label.
+
+#### Scenario: CampusGroups event
+- **WHEN** a person views an event imported from a CampusGroups feed whose item has its own page
+- **THEN** it shows a "CampusGroups" label, the host club's name and an "Open on CampusGroups" pill to that page
+
+#### Scenario: Posted plan
+- **WHEN** a person views a plan posted by a person
+- **THEN** it shows no source label and no link out
 

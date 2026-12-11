@@ -46,6 +46,25 @@ A person SHALL have at most three upcoming plans at once. A plan whose time is n
 - **WHEN** a person has two plans with times and one for today with no time, and posts another
 - **THEN** the system refuses
 
+### Requirement: Changing and cancelling a plan
+The poster SHALL be able to change their plan until it starts (through its day while its time is not set), and cancel it until it ends (see "Cancelling a plan"). Nobody else except the admin SHALL be able to. A cancelled plan SHALL leave the list.
+
+#### Scenario: Move the time
+- **WHEN** the poster changes their plan from 5pm to 6pm before it starts
+- **THEN** the list shows 6pm and the people in it stay in
+
+#### Scenario: Cancel
+- **WHEN** the poster cancels their plan
+- **THEN** it no longer appears in the list
+
+#### Scenario: Someone else tries
+- **WHEN** a person who did not post a plan tries to change it
+- **THEN** the system refuses
+
+#### Scenario: After it started
+- **WHEN** the poster tries to change a plan that has already started
+- **THEN** the system refuses
+
 ## ADDED Requirements
 
 ### Requirement: Cancelling a plan
