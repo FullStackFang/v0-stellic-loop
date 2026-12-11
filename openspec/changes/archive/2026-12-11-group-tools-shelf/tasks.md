@@ -27,7 +27,7 @@
 ## 6. The page
 
 - [x] 6.1 `lib/tools/shelf.ts` and `app/groups/[namespace]/tools/page.tsx` with the inner-group twin, to match `public/demo/mockups-group-suite.html` section 4 in the look of `app/groups/campus-look.css`. `app/groups/tools-actions.ts`.
-- [ ] 6.2 A Tools link in the group's bar for owners and organizers.
+- [x] 6.2 A Tools link in the group's bar for owners and organizers.
 - [x] 6.3 Page tests: organizer, member, each tile's state, before the migration.
 
 ## 7. Land

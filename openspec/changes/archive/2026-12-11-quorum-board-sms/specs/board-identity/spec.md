@@ -4,6 +4,17 @@
 
 Identity accepts US numbers only, sends the sign-in code by text, and fails visibly when it can't.
 
+## RENAMED Requirements
+
+- FROM: `### Requirement: Known numbers on a cookieless device verify once`
+- TO: `### Requirement: Every number on a cookieless device verifies once`
+
+## REMOVED Requirements
+
+### Requirement: Unknown numbers answer with no round trip
+**Reason**: A new number now verifies by code too, and becomes a person only when the code is confirmed (see "Every number on a cookieless device verifies once").
+**Migration**: None.
+
 ## MODIFIED Requirements
 
 ### Requirement: A person is a phone number and a name

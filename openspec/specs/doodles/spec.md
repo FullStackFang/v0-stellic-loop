@@ -19,72 +19,92 @@ The app SHALL have a page, Doodles, that shows each game that is out as a ticket
 - **THEN** its ticket says nothing about a best
 
 ### Requirement: A game can be out while still in the works
-A game that is out and not finished SHALL say "In the works" on its ticket, and its own page SHALL say so too. It SHALL be playable by everyone.
+A game that is out and not finished SHALL say "In the works" on its ticket, and its own page SHALL say so too where the page has room beside the game. It SHALL be playable by everyone.
 
 #### Scenario: Seats on the page
 - **WHEN** anyone opens Doodles
 - **THEN** the Seats ticket says "In the works" and has a "Play" link to the game
 
 #### Scenario: Seats is opened
-- **WHEN** someone opens Seats
+- **WHEN** someone opens Seats on a laptop
 - **THEN** the page says it is in the works and has a way back to Doodles
 
 ### Requirement: Seats is played against the clock
-A round of Seats SHALL give each animal a seat of its own and show it there. On "Kick them out" every animal SHALL leave its seat for the floor and a clock SHALL start. An animal SHALL sit only in its own seat. Dropping one on another empty seat SHALL add 2 seconds and send it back to the floor. The clock SHALL stop when every animal is in its own seat, and the fastest time SHALL be kept in the browser.
+Seats SHALL be a page of the app, with the app's bar above and foot below, and SHALL offer three modes in this order: Chart, Table and Who moved?. It SHALL open on Chart. Every mode SHALL run on one clock that starts when the round does, SHALL add 2 seconds for a mistake, and SHALL stop at 60 seconds with the round lost. The fastest time SHALL be kept in the browser for each mode. The old address of Seats SHALL lead to the page.
 
-#### Scenario: A round starts
-- **WHEN** Seats opens, or "Again" or "Start over" is pressed
-- **THEN** the animals are seated in a new order, no clock runs, and the button reads "Kick them out"
+#### Scenario: Chart
+- **WHEN** "Flip them over" is pressed on Chart
+- **THEN** twelve tiles holding six animals twice turn face down and the clock runs; two tiles turned that match stay up, two that do not add 2 seconds and turn back, and the round ends when every pair is found
 
-#### Scenario: They are kicked out
-- **WHEN** "Kick them out" is pressed
-- **THEN** every seat is empty, the animals are on the floor in no order, and the clock runs
+#### Scenario: Table
+- **WHEN** "Kick them out" is pressed on Table
+- **THEN** the eight animals leave their coloured chairs, the chairs turn round the table, an animal sits only in its own chair, another empty chair adds 2 seconds and sends it back, and the round ends when all are seated
 
-#### Scenario: Its own seat
-- **WHEN** an animal is dropped on its own seat
-- **THEN** it sits there and cannot be picked up again in that round
+#### Scenario: Who moved?
+- **WHEN** "Lights out" is pressed on Who moved?
+- **THEN** the seats are covered, some animals swap seats, and the player taps the ones that moved; a wrong tap adds 2 seconds; there are five rounds, with 2, 2, 2, 4 and 4 to find
 
-#### Scenario: Another seat
-- **WHEN** an animal is dropped on an empty seat that is not its own
-- **THEN** it falls back to the floor, the seat shakes, and 2 seconds are added
+#### Scenario: The look between rounds
+- **WHEN** a round of Who moved? is finished and another follows
+- **THEN** the new seats are shown for 10, 8, 6 and then 5 seconds, counted down, the clock waits, and the button ends the look at once
 
-#### Scenario: All in
-- **WHEN** the last animal is seated
-- **THEN** the clock stops, the ticket says "All in" with the time, and a time faster than the best kept replaces it
+#### Scenario: A hint
+- **WHEN** ten seconds of a round of Who moved? pass with nothing found
+- **THEN** one of the animals that moved wiggles and is ringed, and again every few seconds until it is tapped
+
+#### Scenario: Out of time
+- **WHEN** the clock reaches 60 seconds in any mode
+- **THEN** it stops at 60.0, the round is lost, and the button offers another
+
+#### Scenario: A best
+- **WHEN** a round is won faster than the best kept for that mode
+- **THEN** that time is kept for the mode, and the Doodles ticket shows the fastest of the three with its mode
+
+#### Scenario: The old address
+- **WHEN** someone opens `/seats`
+- **THEN** they arrive at the Seats page of the app
 
 #### Scenario: Reduced motion
-- **WHEN** the device asks for reduced motion and "Kick them out" is pressed
-- **THEN** the animals are on the floor at once, with nothing thrown
+- **WHEN** the device asks for reduced motion
+- **THEN** nothing is thrown, turned or wiggled, the chairs of Table stay still, and every mode can still be played
 
 ### Requirement: With Ink+ your own animal plays Seats
-For a signed-in person with Ink+, one of their own animals SHALL take a place in the crowd, marked with a spark, and they SHALL be able to choose which of their animals it is. The choice SHALL be kept in the browser. Anyone else SHALL be shown a link that says Ink+ gives this, and SHALL play with the crowd as it is.
+The animal a signed-in person wears SHALL be one of the animals in every mode, and a "You" pill SHALL show it. For a person with Ink+ the pill SHALL open their own animals to choose among, the one chosen SHALL play in every mode and be kept in the browser, and it SHALL carry a spark in Chart and Table. In Who moved? it SHALL carry no spark. For anyone else the pill SHALL open a card that says Ink+ gives this, with a link to the Ink page.
 
 #### Scenario: Someone with Ink+ opens Seats
 - **WHEN** a person with Ink+ opens Seats
-- **THEN** one of their own animals is in the crowd with a spark, and a "You" pill shows it
+- **THEN** one of their own animals is in the game with a spark, and the "You" pill shows it
 
 #### Scenario: They choose another
 - **WHEN** they press "You" and pick another of their animals
-- **THEN** that animal takes the place, a new round starts, and it is the one next time
+- **THEN** that animal takes the place in every mode, each mode starts a new round, and it is the one next time
 
 #### Scenario: Their animal is already in the crowd
 - **WHEN** the animal they chose is one the crowd already has
 - **THEN** it is in the crowd once
 
+#### Scenario: Who moved?
+- **WHEN** a person with Ink+ plays Who moved?
+- **THEN** their animal has no spark, so nothing shows whether it moved
+
 #### Scenario: Someone without Ink+
-- **WHEN** a person without Ink+, or signed out, opens Seats
-- **THEN** a pill reads "Ink+ Play as your own animal" and leads to the Ink page
+- **WHEN** a person without Ink+, or signed out, presses "You"
+- **THEN** a card reads "Play as your own animal, in every mode." with a "See Ink+" link to the Ink page
 
 ### Requirement: Seats answers what the player does
-Seats SHALL show each thing that happens: the kick, an animal reaching its own seat, a wrong seat and what it cost, and the end of a round with its time. With reduced motion none of this SHALL move, and the same facts SHALL still be shown.
+Seats SHALL show each thing that happens: the start of a round, a mistake and what it cost, how many are left to find in Who moved?, and the end of a round with its time, saying so when it is the best yet. For a person with Ink+ the back of each Chart tile SHALL carry the app's ink blot, made from where the tile sits and never from the animal under it, and the app's blot SHALL spill over the ticket when the lights go out. With reduced motion none of this SHALL move, and the same facts SHALL still be shown.
 
-#### Scenario: A wrong seat
-- **WHEN** an animal is dropped on a seat that is not its own
-- **THEN** "+2s" rises from that seat
+#### Scenario: A mistake
+- **WHEN** two tiles that do not match are turned, an animal is dropped on a chair that is not its own, or an animal that did not move is tapped
+- **THEN** "+2s" rises from where it happened
 
-#### Scenario: All in
-- **WHEN** the last animal is seated
-- **THEN** the time is stamped on the stub of the ticket, and says so when it is the best yet
+#### Scenario: How many are left
+- **WHEN** the lights come back on in Who moved?
+- **THEN** the game says how many moved, and the plate on the stub counts down how many are left to find
+
+#### Scenario: A round is won
+- **WHEN** the last pair is found, the last animal is seated, or the last one that moved is tapped
+- **THEN** the clock stops, the game says so, and says "your best yet" when it is
 
 ### Requirement: A staged game is the admin's alone
 A game that is not out SHALL be shown only to the admin, after the games that are out, marked as staged, with a "Try" link in place of "Play". Nothing about it SHALL be sent to anyone else.
