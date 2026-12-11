@@ -152,18 +152,99 @@ export async function deckOf(q: Q, slug: string): Promise<{ email: string; name:
   return rows;
 }
 
+/** An animal for a person (public/animals/01..48), the same each time for the same party. */
+export function faceOf(id: string): number {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h % 48 + 1;
+}
+
+/** Someone in the sheet: a handle that means nothing outside this event, a first name, and whether they are in. */
+export type DeckCard = { id: string; name: string; face: number; in: boolean };
+/**
+ * The deck as the sheet shows it (Open Question 2b, default yes): the people who said I'm in or Maybe here and gave a
+ * first name, by their party's id. Never an address. Without `me`'s own card.
+ */
+export async function deckCards(q: Q, slug: string, me: string | null): Promise<DeckCard[]> {
+  const { rows } = await q.query<{ id: string; name: string; in: boolean }>(
+    `select p.id, p.name, exists(select 1 from deal_pledge d where d.slug=$2 and d.email=p.email) as in
+       from campus_pact_party p
+      where p.event_key=$1 and p.email is not null and p.name is not null and p.email is distinct from $3
+        and (exists(select 1 from deal_pledge d where d.slug=$2 and d.email=p.email)
+             or (p.proven_at is not null and (select c.type from campus_pact_commit c where c.party=p.id order by c.at desc, c.id desc limit 1)='maybe'))
+      order by p.created_at`, [dealKey(slug), slug, me]);
+  return rows.map(r => ({ ...r, face: faceOf(r.id) }));
+}
+/** The addresses behind deck handles, for this event only. */
+export async function emailsOf(q: Q, slug: string, ids: string[]): Promise<string[]> {
+  const ok = ids.filter(id => /^[0-9a-f-]{36}$/.test(id));
+  if (!ok.length) return [];
+  const { rows } = await q.query<{ email: string }>('select email from campus_pact_party where event_key=$1 and id=any($2) and email is not null', [dealKey(slug), ok]);
+  return rows.map(r => r.email);
+}
+
+/** One person's own side of a deal: their last answer, their words, their live picks, and who they were confirmed with. */
+export type Mine = { party: string; name: string | null; proven: boolean; last: 'in' | 'maybe' | 'cant' | null; words: string | null;
+  picks: { id: string; name: string | null; face: number; status: 'pending' | 'accepted'; asked: boolean }[]; with: string[] };
+export async function mineOn(q: Q, slug: string, email: string): Promise<Mine | null> {
+  const eventKey = dealKey(slug);
+  const { rows: [p] } = await q.query<{ id: string; name: string | null; proven: boolean; last: Mine['last']; words: string | null }>(
+    `select p.id, p.name, p.proven_at is not null as proven,
+            (select c.type from campus_pact_commit c where c.party=p.id order by c.at desc, c.id desc limit 1) as last,
+            (select c.words from campus_pact_commit c where c.party=p.id order by c.at desc, c.id desc limit 1) as words
+       from campus_pact_party p where p.event_key=$1 and p.email_key=$2`, [eventKey, emailKey(email)]);
+  if (!p) return null;
+  const { rows: picks } = await q.query<{ id: string; name: string | null; status: 'pending' | 'accepted'; asked: boolean }>(
+    `select r.id, r.name, k.status, k.invite_id is not null as asked from campus_pact k join campus_pact_party r on r.id=k.recipient
+      where k.sender=$1 and k.status in ('pending','accepted') order by k.created_at`, [p.id]);
+  const { rows: matches } = await q.query<{ parties: { party: string; with: string[] }[] }>('select parties from campus_pact_match where event_key=$1 order by at', [eventKey]);
+  // Open Question 1, default: "It's on" names the people confirmed together, both ways.
+  const together = new Set<string>();
+  for (const m of matches) for (const x of m.parties) {
+    if (x.party === p.id) x.with.forEach(w => together.add(w));
+    else if (x.with.includes(p.id)) together.add(x.party);
+  }
+  for (const k of picks) if (k.status === 'accepted') together.add(k.id);
+  together.delete(p.id);
+  const { rows: names } = together.size ? await q.query<{ name: string }>('select name from campus_pact_party where id=any($1) and name is not null order by name', [[...together]]) : { rows: [] };
+  return { party: p.id, name: p.name, proven: p.proven, last: p.last, words: p.words, picks: picks.map(k => ({ ...k, face: faceOf(k.id) })), with: names.map(n => n.name) };
+}
+
 // ---- Writes. Each takes the event's lock, writes the log, and settles. ----
 
 /**
- * Maybe on a deal: the sender's own address and up to three people from the deck. The picks wait for the sender to prove
- * the address ("Send your invitations"); a proven sender's picks wait two hours. Someone already in is sent nothing and
- * holds the condition at once. Picking again someone taken off before anything was sent brings them back.
+ * I'm in from the deal page (design D0d): pledged at once, with the first name the sheet asks for, so the people who
+ * said Maybe can pick them. Whoever was waiting on this person is settled now; nothing is sent to them.
+ * `from`: the party whose shared link brought them, kept for the record.
  */
-export async function nameThem(db: Db, o: { slug: string; email: string; name?: string | null; picks: string[]; words?: string | null; now?: Date }) {
+export async function inFor(db: Db, o: { slug: string; email: string; name?: string | null; from?: string | null; now?: Date }) {
   const now = o.now ?? new Date(), eventKey = dealKey(o.slug);
   if (!DEALS[o.slug]) throw new CampusError('This event takes no picks.');
+  return db.tx(async q => {
+    await lock(q, eventKey);
+    const party = await partyOf(q, eventKey, o.email, o.name ?? null);
+    await pledge(q, o.slug, o.email);
+    await commit(q, eventKey, party.id, 'in', o.from ? 'link' : 'deal', now);
+    if (o.from && o.from !== party.id) await log(q, eventKey, 'from-link', { party: party.id, detail: { from: o.from } }, now);
+    const { rows } = await q.query<{ id: string }>(`update campus_pact set status='accepted', closed_at=$2 where recipient=$1 and status='pending' returning id`, [party.id, now.toISOString()]);
+    for (const r of rows) await log(q, eventKey, 'accepted', { pact: r.id, party: party.id, detail: { by: 'in' } }, now);
+    await settlePacts(q, eventKey, now);
+    return { party: party.id };
+  });
+}
+
+/**
+ * Maybe on a deal, or Bring someone after I'm in (design D0b, D0d): the sender's own address and up to three people from
+ * the deck. After Maybe a pick is a condition; after I'm in it is an invitation (the sender is in already, and is
+ * offered only the people who said Maybe). The picks wait for the sender to prove the address ("Send your
+ * invitations"); a proven sender's picks wait two hours. Someone already in is sent nothing and holds the condition at
+ * once. Picking again someone taken off before anything was sent brings them back. A Maybe may also be only words.
+ */
+export async function nameThem(db: Db, o: { slug: string; email: string; name?: string | null; picks: string[]; words?: string | null; answer?: 'in' | 'maybe'; now?: Date }) {
+  const now = o.now ?? new Date(), eventKey = dealKey(o.slug), answer = o.answer ?? 'maybe', words = o.words?.trim().slice(0, 200) || null;
+  if (!DEALS[o.slug]) throw new CampusError('This event takes no picks.');
   const picks = [...new Set(o.picks.map(p => p.trim().toLowerCase()))].filter(p => p !== o.email);
-  if (!picks.length) throw new CampusError('Add someone first.');
+  if (!picks.length && !(answer === 'maybe' && words)) throw new CampusError('Add someone first.');
   return db.tx(async q => {
     await lock(q, eventKey);
     const sender = await partyOf(q, eventKey, o.email, o.name ?? null);
@@ -176,7 +257,14 @@ export async function nameThem(db: Db, o: { slug: string; email: string; name?: 
     if (fresh.some(p => !deck.has(p))) throw new CampusError('Only people who said I’m in or Maybe here can be added.');
     if (live.length + fresh.length > MOST) throw new CampusError('Three is the most.');
     const going = await goingOf(q, eventKey), proven = !!sender.provenAt;
-    await commit(q, eventKey, sender.id, 'maybe', 'deal', now, o.words?.trim() || null);
+    if (answer === 'in' && fresh.some(p => going.has(p))) throw new CampusError('They’re in already.');
+    if (answer === 'in') {
+      if (!going.has(o.email)) {
+        await pledge(q, o.slug, o.email);
+        await commit(q, eventKey, sender.id, 'in', 'deal', now);
+      }
+    } else await commit(q, eventKey, sender.id, 'maybe', 'deal', now, words);
+    if (!fresh.length) { await settlePacts(q, eventKey, now); return { party: sender.id, proven }; }
     for (const email of fresh) {
       const recipient = await partyOf(q, eventKey, email);
       const status = going.has(email) ? 'accepted' : 'pending', sendAfter = status === 'pending' && proven ? sendAfterFor(eventKey, now).toISOString() : null;
@@ -236,13 +324,18 @@ export async function answerInvite(db: Db, partyId: string, yes: boolean, now: D
   });
 }
 
-/** Can't, from the deal page: kept as a commitment, and the person's own picks are taken back. */
+/**
+ * Can't, from the deal page: kept as a commitment, the person's own picks are taken back, and someone who had said I'm in
+ * leaves the count (the button sits beside Bring someone once they are in).
+ */
 export async function cantFor(db: Db, slug: string, email: string, now: Date = new Date()) {
   const eventKey = dealKey(slug);
   return db.tx(async q => {
     await lock(q, eventKey);
     const party = await partyOf(q, eventKey, email);
     await commit(q, eventKey, party.id, 'cant', 'deal', now);
+    const { rows: gone } = await q.query('delete from deal_pledge where slug=$1 and email=$2 returning email', [slug, email]);
+    if (gone.length) await log(q, eventKey, 'unpledged', { party: party.id }, now);
     await releaseAll(q, party.id, now);
   });
 }

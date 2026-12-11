@@ -3,7 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { openTestDb, type TestDb } from '@/test/db';
 import { pledge, pledgeCount } from '@/lib/deal/pledge';
 import { CampusError } from '@/lib/campus/errors';
-import { answerInvite, cantFor, deckOf, emailKey, expirePacts, gatherInvites, goAnyway, nameThem, optOut, pactReady, partyOf, prove, release } from '@/lib/campus/pact';
+import { pactCounts, pactCsv, tick, ticksOf } from '@/lib/campus/pact-ticks';
+import { answerInvite, cantFor, deckCards, deckOf, emailKey, emailsOf, expirePacts, gatherInvites, goAnyway, inFor, mineOn, nameThem, optOut, pactReady, partyOf, prove, release } from '@/lib/campus/pact';
 
 // Spec: openspec/changes/im-in-if/specs/im-in-if; design D0b, D0c, D5, D9 (phase 1, the deal page).
 let t: TestDb;
@@ -64,6 +65,63 @@ describe('who can be added', () => {
     await answerInvite(t.db, await partyId('Sam'), false, later(1));
     await nameThem(t.db, { slug: S, email: at('Maya'), picks: [at('Lina')], now: later(2) });
     await expect(nameThem(t.db, { slug: S, email: at('Maya'), picks: [at('Sam')], now: later(3) })).rejects.toThrow('You already asked them.');
+  });
+});
+
+describe('I’m in and Bring someone (design D0d)', () => {
+  it('I’m in pledges with a first name, and settles a Maybe who was waiting on them', async () => {
+    await maybe('Priya');
+    await mayaPicks(['Priya']);
+    await inFor(t.db, { slug: S, email: at('Priya'), name: 'Priya', now: later(5) });
+    expect(await pledgeCount(t.db, S)).toBe(2);
+    expect((await pacts())[0].status).toBe('accepted');
+    expect(await mail()).toEqual(['on:maya', 'prove:maya']);
+    expect((await mineOn(t.db, S, at('Maya')))!.with).toEqual(['Priya']);
+    expect((await mineOn(t.db, S, at('Priya')))!.with).toEqual(['Maya']);
+  });
+
+  it('an in sender’s picks never hold them back, and a yes counts only the reader', async () => {
+    await seed(12);
+    for (const n of ['Priya', 'Dev']) await maybe(n);
+    await inFor(t.db, { slug: S, email: at('Maya'), name: 'Maya', now: NOW });
+    const { party } = await nameThem(t.db, { slug: S, email: at('Maya'), picks: [at('Priya'), at('Dev')], answer: 'in', now: later(1) });
+    await prove(t.db, party, later(2));
+    expect(await pledgeCount(t.db, S)).toBe(13);
+    await answerInvite(t.db, await partyId('Priya'), true, later(200));
+    expect(await pledgeCount(t.db, S)).toBe(14);
+    await answerInvite(t.db, await partyId('Dev'), false, later(201));
+    expect(await pledgeCount(t.db, S)).toBe(14);
+    expect(await mail()).not.toContain('declined:maya'); // she is in: nothing to tell her
+    expect((await mineOn(t.db, S, at('Maya')))!.last).toBe('in');
+  });
+
+  it('after I’m in, someone already in is not asked', async () => {
+    await inFor(t.db, { slug: S, email: at('Lina'), name: 'Lina', now: NOW });
+    await inFor(t.db, { slug: S, email: at('Maya'), name: 'Maya', now: NOW });
+    await expect(nameThem(t.db, { slug: S, email: at('Maya'), picks: [at('Lina')], answer: 'in', now: NOW })).rejects.toThrow('They’re in already.');
+  });
+
+  it('Can’t after I’m in leaves the count', async () => {
+    await inFor(t.db, { slug: S, email: at('Maya'), name: 'Maya', now: NOW });
+    await cantFor(t.db, S, at('Maya'), later(1));
+    expect(await pledgeCount(t.db, S)).toBe(0);
+  });
+
+  it('the sheet’s deck: first names and handles, never an address, without yourself and the nameless', async () => {
+    await inFor(t.db, { slug: S, email: at('Lina'), name: 'Lina', now: NOW });
+    await maybe('Sam');
+    await pledge(t.db, S, at('Nameless'));
+    const cards = await deckCards(t.db, S, at('Lina'));
+    expect(cards.map(c => [c.name, c.in])).toEqual([['Sam', false]]);
+    expect(JSON.stringify(await deckCards(t.db, S, null))).not.toContain('@');
+    expect(await emailsOf(t.db, S, cards.map(c => c.id))).toEqual([at('Sam')]);
+  });
+
+  it('a Maybe can be only words', async () => {
+    await nameThem(t.db, { slug: S, email: at('Maya'), name: 'Maya', picks: [], words: 'if it’s on', now: NOW });
+    const mine = await mineOn(t.db, S, at('Maya'));
+    expect([mine!.last, mine!.words, mine!.picks.length]).toEqual(['maybe', 'if it’s on', 0]);
+    expect(await mail()).toEqual([]);
   });
 });
 
@@ -169,7 +227,8 @@ describe('taking back, Can\'t, and the log', () => {
     const { rows } = await t.db.query<{ type: string }>('select type from campus_pact_commit where party=$1 order by at, id', [await partyId('Sam')]);
     expect(rows.map(r => r.type)).toEqual(['maybe', 'in', 'cant']);
     const { rows: log } = await t.db.query<{ kind: string }>('select kind from campus_pact_log where party=$1 order by at, id', [await partyId('Sam')]);
-    expect(log.map(l => l.kind)).toEqual(['accepted', 'commit:in', 'confirmed', 'commit:cant']);
+    expect(log.map(l => l.kind)).toEqual(['accepted', 'commit:in', 'confirmed', 'commit:cant', 'unpledged']);
+    expect(await pledgeCount(t.db, S)).toBe(1); // Maya stays: she was told it's on
   });
 });
 
@@ -202,5 +261,36 @@ describe('the deadline', () => {
     expect((await pacts())[0].after).toBe(after.toISOString());
     expect(await expirePacts(t.db, new Date(after.getTime() + 60000))).toBe(0);
     expect(await expirePacts(t.db, new Date('2026-12-12T22:45:00Z'))).toBe(1);
+  });
+});
+
+describe('who came, and the numbers (design D12)', () => {
+  it('the tick list holds every pledge and every answer, with the last tick', async () => {
+    await seed(1);
+    await maybe('Sam');
+    await cantFor(t.db, S, at('Dev'), NOW);
+    await tick(t.db, { slug: S, email: at('Sam'), showed: false, by: null, now: later(1) });
+    await tick(t.db, { slug: S, email: at('Sam'), showed: true, by: null, now: later(2) });
+    const rows = await ticksOf(t.db, S);
+    expect(rows.map(r => [r.email.split('@')[0], r.going, r.answer, r.showed])).toEqual([['in0', true, null, null], ['sam', false, 'maybe', true], ['dev', false, 'cant', null]]);
+  });
+
+  it('counts invitations split by whether they named a sender, through to who came', async () => {
+    await t.db.query('truncate contact cascade');
+    const { rows: [a, b] } = await t.db.query<{ id: string }>(`insert into contact(email,source) values($1,'invite'),($2,'invite') returning id`, [at('Maya'), at('Sam')]);
+    await t.db.query(`insert into contact_tie_mark(from_id,to_id,source,level) values($1,$2,'organizer',3)`, [a.id, b.id]);
+    for (const n of ['Sam', 'Priya', 'Dev']) await maybe(n);
+    await mayaPicks(['Sam', 'Priya', 'Dev']);
+    await gatherInvites(t.db, later(121));
+    await t.db.query(`update campus_pact_invite set sent_at=$1`, [later(122).toISOString()]);
+    await t.db.query(`update campus_pact_invite i set opened_at=$1 from campus_pact_party r where r.id=i.reader and r.email<>$2`, [later(130).toISOString(), at('Dev')]);
+    await answerInvite(t.db, await partyId('Sam'), true, later(140));
+    await answerInvite(t.db, await partyId('Priya'), true, later(141));
+    await tick(t.db, { slug: S, email: at('Sam'), showed: true, by: null, now: later(3000) });
+    expect(await pactCounts(t.db, S)).toEqual([
+      { email: 'named', invited: 1, sent: 1, opened: 1, yes: 1, confirmed: 1, attended: 1 },
+      { email: 'not named', invited: 2, sent: 2, opened: 1, yes: 1, confirmed: 1, attended: 0 },
+    ]);
+    expect(pactCsv(await pactCounts(t.db, S))).toBe('email,invited,sent,opened,yes,confirmed,attended\nnamed,1,1,1,1,1,1\nnot named,2,2,1,1,1,0\n');
   });
 });

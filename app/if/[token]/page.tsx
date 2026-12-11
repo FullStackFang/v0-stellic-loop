@@ -1,0 +1,50 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { db } from '@/lib/db';
+import { pactReady } from '@/lib/campus/pact';
+import { inviteView, openInvite, pactToken } from '@/lib/campus/pact-send';
+import { answerAction } from './actions';
+
+// What an invitation's buttons open (openspec im-in-if, design D11; public/demo/mockups-im-in-if.html "What Sam opens"):
+// the nudge, the event, I'm in and Not this time. Everything on it comes from inviteView, which names a sender only for
+// a close tie. Opening it records "opened" and nothing else; only a press answers.
+
+export const metadata: Metadata = { title: 'Loopd', robots: { index: false } };
+type Props = { params: Promise<{ token: string }> };
+
+export default async function IfPage({ params }: Props) {
+  const { token } = await params;
+  if (!await pactReady(db()).catch(() => false)) notFound();
+  const view = await inviteView(db(), token);
+  if (!view) notFound();
+  await openInvite(db(), view.partyId);
+  const { about } = view, stop = `/api/if-link/${pactToken('stop', view.partyId, `deal:${view.slug}`)}`;
+  const facts = `${about.title} · ${about.date.full} ${about.time} · ${about.where}`;
+  const deal = about.offer ? about.going >= about.offer.at ? `It’s on: ${about.offer.line}. ${about.going} in.` : `${about.offer.line} once ${about.offer.at} are in. ${about.going} so far.` : `${about.going} in so far.`;
+  const said = view.going || view.answer === 'yes' ? 'yes' : view.answer === 'no' ? 'no' : null;
+
+  return <main className="dl-full">
+    {said === 'yes' ? <>
+      <h1>You’re in.</h1>
+      <p>{facts}<br />{deal}<br />We’ll write to {view.email} when it’s on.</p>
+      <Link className="dl-send" href={`/deal/${view.slug}`}>See who’s in</Link>
+    </> : said === 'no' ? <>
+      <h1>Not this time.</h1>
+      <p>{facts}<br />Thanks for saying. Change your mind any time on the event’s page.</p>
+      <Link className="dl-b" href={`/deal/${view.slug}`}>See the event</Link>
+    </> : <>
+      <span className="dl-q" aria-hidden="true">?</span>
+      <h1>{view.who} {view.one ? 'wants' : 'want'} you there.</h1>
+      <p>{facts}<br />{deal}</p>
+      <div className="dl-two">
+        <form action={answerAction.bind(null, token, false)}><button type="submit" className="dl-b">Not this time</button></form>
+        <form action={answerAction.bind(null, token, true)}><button type="submit" className="dl-send">I’m in</button></form>
+      </div>
+    </>}
+    <div className="dl-small">
+      <Link className="dl-chip" href="/privacy">Privacy</Link>
+      <a className="dl-chip" href={stop}>Don’t send me these</a>
+    </div>
+  </main>;
+}

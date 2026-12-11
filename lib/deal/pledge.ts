@@ -8,7 +8,9 @@ export type Deal = { slug: string; title: string; startsAt: string; tz: string; 
   /** The counts it unlocks at; none for a plain RSVP, where saying I'm in is all there is. */
   steps: Step[];
   /** The venue's picture; without one the map takes its place. */
-  photo?: string; area: string };
+  photo?: string; area: string;
+  /** I'm in, Maybe and Can't, with the people sheet (openspec im-in-if), once its tables exist; otherwise the one field. */
+  pact?: boolean };
 
 export const DEALS: Record<string, Deal> = {
   'granny-annies': {
@@ -28,6 +30,7 @@ export const DEALS: Record<string, Deal> = {
       { at: 20, label: '20+ of you', offer: '2 drinks for $12', was: '$20 at the bar' },
       { at: 40, label: '40+ of you', offer: '+ the back room & fries on the house' },
     ],
+    pact: true,
   },
   // hum.ai's first pilot with Loopd: groups come and try what it makes. A plain RSVP, no threshold.
   'humai-demo-day': {

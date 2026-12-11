@@ -1,11 +1,11 @@
 import 'server-only';
-import type { Db } from '../db';
+import type { Db, Q } from '../db';
 import type { Mail, Sender } from '../email/resend';
 import { pledgeCount, type Deal } from '../deal/pledge';
 import { appUrl } from '../url';
 import { readSigned, signed } from './intent-mail';
-import { dealOf, emailKey, expirePacts, gatherInvites } from './pact';
-import { pactDeclinedMail, pactExpiredMail, pactInviteMail, pactOnMail, pactProveMail, type PactAbout, type PactLinks, type PactMail } from './pact-mail';
+import { closePairsOf, dealKey, dealOf, emailKey, expirePacts, faceOf, gatherInvites, pactFromFor, partyById } from './pact';
+import { pactDeclinedMail, pactExpiredMail, pactInviteMail, pactOnMail, pactProveMail, pactSender, type PactAbout, type PactLinks, type PactMail } from './pact-mail';
 
 // The "I'd go with…" queue (openspec im-in-if, design D8 and D0c), in the shape of the want emails: rows are queued as
 // things happen (lib/campus/pact.ts), and the 15-minute run (app/api/cron/intent-mail) expires picks past their deadline,
@@ -46,6 +46,45 @@ export function aboutDeal(deal: Deal, going: number): PactAbout {
 function linksFor(partyId: string, eventKey: string, slug: string): PactLinks {
   const ask = pactToken('if', partyId, eventKey);
   return { yes: appUrl(`/if/${ask}?a=yes`), no: appUrl(`/if/${ask}?a=no`), page: appUrl(`/deal/${slug}`), stop: linkUrl('stop', partyId, eventKey), privacy: appUrl('/privacy') };
+}
+
+// ---- The link a person shares after I'm in (design D0d). It carries them, so the page it opens can name them: they sent it. ----
+
+export const fromToken = (partyId: string, slug: string) => signed('pact-from:', [partyId, dealKey(slug)]);
+/** The sender of a shared link, when they are in and gave a name; otherwise nothing is said. */
+export async function fromOf(q: Q, token: string | undefined, slug: string): Promise<{ id: string; name: string; face: number } | null> {
+  const [partyId, eventKey] = token ? readSigned('pact-from:', token) ?? [] : [];
+  if (typeof partyId !== 'string' || eventKey !== dealKey(slug)) return null;
+  const party = await partyById(q, partyId);
+  if (!party?.email || !party.name || party.eventKey !== eventKey) return null;
+  const { rows } = await q.query('select 1 from deal_pledge where slug=$1 and email=$2', [slug, party.email]);
+  return rows.length ? { id: party.id, name: party.name, face: faceOf(party.id) } : null;
+}
+
+// ---- The reader's side: everything /if/[token] shows comes from this one read (design D7 as changed). ----
+
+export type InviteView = { partyId: string; slug: string; about: PactAbout; who: string; one: boolean; answer: 'yes' | 'no' | null; going: boolean; email: string };
+/**
+ * The invitation as its reader may see it. A sender's name is selected only when the two are marked close; everyone
+ * else is counted. Null for a token that is not an invitation, or a party with no address.
+ */
+export async function inviteView(q: Q, token: string): Promise<InviteView | null> {
+  const link = readPactToken(token);
+  if (!link || link.action !== 'if') return null;
+  const deal = dealOf(link.eventKey), reader = await partyById(q, link.partyId);
+  if (!deal || !reader?.email || reader.eventKey !== link.eventKey) return null;
+  const { rows: senders } = await q.query<{ id: string; email: string | null; name: string | null }>(
+    `select s.id, s.email, s.name from campus_pact k join campus_pact_party s on s.id=k.sender
+      where k.recipient=$1 and k.invite_id is not null and k.status not in ('released') order by k.created_at`, [reader.id]);
+  const from = pactFromFor(senders, reader.email, await closePairsOf(q, reader.email, senders.flatMap(s => s.email ? [s.email] : [])));
+  const { rows: [last] } = await q.query<{ answer: 'yes' | 'no' | null }>('select answer from campus_pact_invite where reader=$1 order by queued_at desc limit 1', [reader.id]);
+  const count = await pledgeCount(q, deal.slug);
+  const { rows: going } = await q.query('select 1 from deal_pledge where slug=$1 and email=$2', [deal.slug, reader.email]);
+  return { partyId: reader.id, slug: deal.slug, about: aboutDeal(deal, count), ...pactSender(from), answer: last?.answer ?? null, going: going.length > 0, email: reader.email };
+}
+/** The first GET of the page: a rough "opened", nothing else. */
+export async function openInvite(q: Q, partyId: string, now: Date = new Date()) {
+  await q.query('update campus_pact_invite set opened_at=$2 where reader=$1 and opened_at is null', [partyId, now.toISOString()]);
 }
 
 const ATTEMPTS = 4, BATCH = 50, CLAIM_MS = 120_000;

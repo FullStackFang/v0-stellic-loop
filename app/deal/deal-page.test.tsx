@@ -1,68 +1,95 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { openTestDb, type TestDb } from '@/test/db';
 import { setDb } from '@/lib/db';
-import { pledge } from '@/lib/deal/pledge';
+import { pledge, pledgeCount } from '@/lib/deal/pledge';
+import { answerInvite, deckCards, partyOf, prove } from '@/lib/campus/pact';
+import { fromToken } from '@/lib/campus/pact-send';
 
-// /deal/[slug]: I'm in with a typed Cornell email, no sign-in (public/demo/mockups-granny-annies.html).
+// /deal/[slug]: I'm in with a typed Cornell email, no sign-in (public/demo/mockups-granny-annies.html). Granny Annie's
+// carries I'm in, Maybe and Can't with the people sheet (openspec im-in-if; public/demo/mockups-im-in-invite.html).
 const jar = new Map<string, string>();
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: (k: string) => jar.has(k) ? { value: jar.get(k) } : undefined, set: (k: string, v: string) => { jar.set(k, v); }, delete: (k: string) => { jar.delete(k); } }) }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 const missing = new Error('NEXT_NOT_FOUND');
 vi.mock('next/navigation', () => ({ notFound: () => { throw missing; } }));
 const { default: DealPage } = await import('./[slug]/page');
-const { pledgeAction, forgetAction } = await import('./[slug]/actions');
+const { pledgeAction, forgetAction, inAction, picksAction, cantAction, goAction } = await import('./[slug]/actions');
 
 let t: TestDb;
 beforeAll(async () => { t = await openTestDb(); setDb(t.db); });
 afterAll(async () => { setDb(null); await t?.close(); });
-beforeEach(async () => { jar.clear(); await t.db.query('delete from deal_pledge'); });
+beforeEach(async () => {
+  vi.stubEnv('SESSION_SECRET', 'a-test-secret-of-length');
+  jar.clear();
+  await t.db.query('truncate campus_pact_log, campus_pact_optout, campus_pact_mail, campus_pact_attendance, campus_pact_match, campus_pact_commit, campus_pact, campus_pact_invite, campus_pact_party, deal_pledge cascade');
+});
 afterEach(cleanup);
 
-const page = async (slug = 'granny-annies') => render(await DealPage({ params: Promise.resolve({ slug }) }));
+const S = 'granny-annies', KEY = `deal:${S}`;
+const page = async (slug = S, search: Record<string, string> = {}) => render(await DealPage({ params: Promise.resolve({ slug }), searchParams: Promise.resolve(search) }));
 const form = (email: string) => { const data = new FormData(); data.set('email', email); return data; };
+const at = (name: string) => `${name.toLowerCase()}@cornell.edu`;
+const as = (name: string) => jar.set('loopd_deal_granny_annies', at(name));
+/** Someone who said Maybe with their address proven: on the deck, not in. */
+async function maybe(name: string) {
+  const p = await partyOf(t.db, KEY, at(name), name);
+  await t.db.query('update campus_pact_party set proven_at=now() where id=$1', [p.id]);
+  await t.db.query(`insert into campus_pact_commit(event_key,party,type,source) values($1,$2,'maybe','deal')`, [KEY, p.id]);
+  return p.id;
+}
+const idOf = async (name: string) => (await deckCards(t.db, S, null)).find(c => c.name === name)!.id;
 
-it('shows the count, both steps and the email box to a stranger', async () => {
-  for (let i = 0; i < 14; i++) await pledge(t.db, 'granny-annies', `p${i}@cornell.edu`);
+it('shows the count, both steps and three answers to a stranger', async () => {
+  for (let i = 0; i < 14; i++) await pledge(t.db, S, `p${i}@cornell.edu`);
   await page();
   expect(screen.getByText('14 of 20')).toBeTruthy();
   expect(screen.getByText('20+ of you · 6 to go')).toBeTruthy();
   expect(screen.getByText('40+ of you · 26 to go')).toBeTruthy();
-  expect(screen.getByLabelText('Your Cornell email')).toBeTruthy();
+  for (const name of ['I’m in', 'Maybe', 'Can’t']) expect(screen.getByRole('button', { name })).toBeTruthy();
+  expect(screen.queryByLabelText('Your Cornell email')).toBeNull(); // the field comes after the press
 });
 
 it('refuses a non-Cornell email and saves nothing', async () => {
-  expect(await pledgeAction('granny-annies', null, form('me@gmail.com'))).toEqual({ error: 'Use your Cornell email (ending in cornell.edu).' });
+  expect(await pledgeAction(S, null, form('me@gmail.com'))).toEqual({ error: 'Use your Cornell email (ending in cornell.edu).' });
+  expect(await inAction(S, { name: 'Me', email: 'me@gmail.com' })).toEqual({ error: 'Use your Cornell email (ending in cornell.edu).' });
   expect((await t.db.query('select * from deal_pledge')).rows).toHaveLength(0);
 });
 
-it('a Cornell email says I am in, the phone remembers it, and Not you? forgets it', async () => {
-  expect(await pledgeAction('granny-annies', null, form(' Ab123@Cornell.edu'))).toBeNull();
+it('I’m in opens one field; then the person is in, the phone remembers it, and Not you? forgets it', async () => {
+  await page();
+  fireEvent.click(screen.getByRole('button', { name: 'I’m in' }));
+  expect(screen.getByLabelText('Your Cornell email')).toBeTruthy();
+  expect(screen.getByLabelText('Your first name')).toBeTruthy();
+  cleanup();
+  expect(await inAction(S, { name: ' Ab ', email: ' Ab123@Cornell.edu' })).toBeNull();
   await page();
   expect(screen.getByText("You're in · #1")).toBeTruthy();
   expect(screen.getByText(/ab123@cornell.edu/)).toBeTruthy();
-  expect(screen.queryByLabelText('Your Cornell email')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Bring someone' })).toBeTruthy();
   cleanup();
-  await forgetAction('granny-annies');
+  await forgetAction(S);
   await page();
-  expect(screen.getByLabelText('Your Cornell email')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'I’m in' })).toBeTruthy();
   expect(screen.getByText('1 of 20')).toBeTruthy();
 });
 
 it('says it is on at 20', async () => {
-  for (let i = 0; i < 20; i++) await pledge(t.db, 'granny-annies', `p${i}@cornell.edu`);
+  for (let i = 0; i < 20; i++) await pledge(t.db, S, `p${i}@cornell.edu`);
   await page();
   expect(screen.getByText('20+ of you · on')).toBeTruthy();
   expect(screen.getByText('40+ of you · 20 to go')).toBeTruthy();
 });
 
-it('a plain RSVP (no steps) shows the count, the room and no deal', async () => {
+it('a plain RSVP (no steps) shows the count, the room, no deal, and keeps its one field', async () => {
   for (let i = 0; i < 3; i++) await pledge(t.db, 'humai-demo-day', `p${i}@cornell.edu`);
   await page('humai-demo-day');
   expect(screen.getByText('RSVP')).toBeTruthy();
   expect(screen.getByText('3 in', { selector: 'h3 span' })).toBeTruthy();
   expect(screen.queryByText(/pay him back/)).toBeNull();
   expect(screen.queryByRole('img', { name: 'HumAi Demo Day' })).toBeNull();
+  expect(screen.getByLabelText('Your Cornell email')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Maybe' })).toBeNull();
   expect(await pledgeAction('humai-demo-day', null, form('ab1@cornell.edu'))).toBeNull();
   cleanup();
   await page('humai-demo-day');
@@ -73,3 +100,116 @@ it('a plain RSVP (no steps) shows the count, the room and no deal', async () => 
 it('an unknown deal is not found', async () => {
   await expect(page('nope')).rejects.toBe(missing);
 });
+
+describe('Maybe → I’d go with…', () => {
+  it('opens one person at a time, by first name only; someone in says so', async () => {
+    await maybe('Dev');
+    await inFor('Lina');
+    jar.clear();
+    await page();
+    fireEvent.click(screen.getByRole('button', { name: 'Maybe' }));
+    expect(screen.getByRole('dialog', { name: 'I’d go with…' })).toBeTruthy();
+    expect(screen.getByText('Dev', { selector: 'b' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByText('In already · pick Lina and you’re in now')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lina too' }));
+    expect(screen.getByRole('button', { name: 'Done · 1' })).toBeTruthy();
+    expect(document.body.innerHTML).not.toMatch(/@cornell\.edu/);
+  });
+
+  it('sends with one field; the page then says who you would go with until it is on', async () => {
+    await seed(12);
+    for (const n of ['Priya', 'Sam', 'Dev']) await maybe(n);
+    const ids = [await idOf('Priya'), await idOf('Sam'), await idOf('Dev')];
+    expect(await picksAction(S, { answer: 'maybe', ids, name: 'Maya', email: at('Maya') })).toBeNull();
+    await page();
+    expect(screen.getByText(/Maybe · You’d go with Priya, Sam or Dev\./)).toBeTruthy();
+    expect(screen.getByText(/Press the link we sent maya@cornell.edu/)).toBeTruthy();
+    expect(screen.getByText('12 in')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Go anyway' })).toBeTruthy();
+    expect(await pledgeCount(t.db, S)).toBe(12);
+  });
+
+  it('a pick taken off the tabs is taken back', async () => {
+    for (const n of ['Priya', 'Sam']) await maybe(n);
+    await picksAction(S, { answer: 'maybe', ids: [await idOf('Priya'), await idOf('Sam')], name: 'Maya', email: at('Maya') });
+    await picksAction(S, { answer: 'maybe', ids: [await idOf('Priya')], name: 'Maya', email: at('Maya') });
+    const { rows } = await t.db.query<{ email: string; status: string }>('select r.email, k.status from campus_pact k join campus_pact_party r on r.id=k.recipient order by r.email');
+    expect(rows).toEqual([{ email: at('Priya'), status: 'pending' }, { email: at('Sam'), status: 'released' }]);
+  });
+
+  it('Go anyway puts them in; Can’t takes them out again', async () => {
+    await maybe('Priya');
+    await picksAction(S, { answer: 'maybe', ids: [await idOf('Priya')], name: 'Maya', email: at('Maya') });
+    expect(await goAction(S)).toBeNull();
+    expect(await pledgeCount(t.db, S)).toBe(1);
+    expect(await cantAction(S)).toBeNull();
+    expect(await pledgeCount(t.db, S)).toBe(0);
+    await page();
+    expect(screen.getByText('You can’t make it. Changed your mind?')).toBeTruthy();
+  });
+
+  it('confirmed: the page says it is on with them', async () => {
+    await inFor('Priya');
+    jar.clear();
+    await picksAction(S, { answer: 'maybe', ids: [await idOf('Priya')], name: 'Maya', email: at('Maya') });
+    const maya = (await t.db.query<{ id: string }>('select id from campus_pact_party where email=$1', [at('Maya')])).rows[0].id;
+    await prove(t.db, maya);
+    await page();
+    expect(screen.getByText(/It’s on with Priya\./)).toBeTruthy();
+    expect(await pledgeCount(t.db, S)).toBe(2);
+  });
+});
+
+describe('I’m in → Bring someone', () => {
+  it('the sheet opens on its own after I’m in: the link first, then only the Maybes', async () => {
+    await maybe('Dev');
+    await inFor('Lina');
+    jar.clear();
+    await page();
+    fireEvent.click(screen.getByRole('button', { name: 'I’m in' }));
+    fireEvent.change(screen.getByLabelText('Your first name'), { target: { value: 'Maya' } });
+    fireEvent.change(screen.getByLabelText('Your Cornell email'), { target: { value: at('Maya') } });
+    fireEvent.submit(within(screen.getByRole('dialog')).getByRole('button', { name: 'I’m in' }).closest('form')!);
+    expect(await screen.findByText('Who should come with you?')).toBeTruthy();
+    expect(screen.getByText('Said Maybe · tell them you’re in')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Dev' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Lina' })).toBeNull();
+    expect(await pledgeCount(t.db, S)).toBe(2);
+  });
+
+  it('a pick is an invitation: it never holds the sender, and a yes counts only the reader', async () => {
+    await seed(12);
+    await maybe('Priya');
+    await inFor('Maya');
+    expect(await picksAction(S, { answer: 'in', ids: [await idOf('Priya')] })).toBeNull();
+    expect(await pledgeCount(t.db, S)).toBe(13);
+    const priya = (await t.db.query<{ id: string }>('select id from campus_pact_party where email=$1', [at('Priya')])).rows[0].id;
+    await answerInvite(t.db, priya, true);
+    expect(await pledgeCount(t.db, S)).toBe(14);
+  });
+
+  it('the shared link names its sender while they are in, and nothing else does', async () => {
+    await inFor('Maya');
+    const maya = (await t.db.query<{ id: string }>('select id from campus_pact_party where email=$1', [at('Maya')])).rows[0].id;
+    jar.clear();
+    await page(S, { from: fromToken(maya, S) });
+    expect(screen.getByText('Maya is in')).toBeTruthy();
+    cleanup();
+    await page(S, { from: fromToken(maya, S).slice(0, -2) + 'xx' });
+    expect(screen.queryByText(/Maya/)).toBeNull();
+    cleanup();
+    await page(S);
+    expect(screen.queryByText(/Maya/)).toBeNull();
+    cleanup();
+    as('Maya');
+    await cantAction(S);
+    jar.clear();
+    await page(S, { from: fromToken(maya, S) });
+    expect(screen.queryByText(/Maya/)).toBeNull();
+  });
+});
+
+async function seed(n: number) { for (let i = 0; i < n; i++) await pledge(t.db, S, `in${i}@cornell.edu`); }
+/** I'm in from the sheet, as this phone. */
+async function inFor(name: string) { expect(await inAction(S, { name, email: at(name) })).toBeNull(); }

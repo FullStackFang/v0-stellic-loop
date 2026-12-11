@@ -5,8 +5,8 @@ Read design.md's "Read this first" before starting: D0b and D0c are the founder'
 ## 1. Look first (stop for the founder's yes)
 
 - [x] 1.1 Mockup `public/demo/mockups-im-in-if.html`, on a saved copy of the live Granny Annie's page. Round 1 (a form in the card) rejected; round 2 look A picked 2026-12-10: Maybe opens a swipe sheet, a tab per person, the dots, no "how many it takes" (design D0b).
-- [ ] 1.2 Add to the mockup what look A does not show yet: a tab pressed (take a person off), "Someone not here yet" (the link), "Say it your way", the answer page (the nudge, after yes, a no), no answer, and I'm in and Can't with their one field. Stop for his yes.
-- [ ] 1.3 Founder answers design Open Questions 1, 2, 2b and 2c. The page work (group 7) waits for these; groups 2 to 6 do not.
+- [x] 1.2 Add to the mockup what look A does not show yet: a tab pressed (take a person off), "Someone not here yet" (the link), "Say it your way", the answer page (the nudge, after yes, a no), no answer, and I'm in and Can't with their one field. Stop for his yes. *Built straight into the page instead (founder 2026-12-10: "finish it up"); he reviews these states on localhost in 8.3.*
+- [x] 1.3 Founder answers design Open Questions 1, 2, 2b and 2c. The page work (group 7) waits for these; groups 2 to 6 do not. *2 answered; 1, 2b, 2c built on the proposed defaults after "finish it up": "It's on" names those confirmed together, the sheet asks for and shows first names, any one pick is enough.*
 
 ## 2. Data
 
@@ -44,21 +44,21 @@ Read design.md's "Read this first" before starting: D0b and D0c are the founder'
 
 ## 7. Pages (after 1.3, and after the other session's deal work has landed)
 
-- [ ] 7.1 `app/deal/[slug]`: the three pills, the Maybe sheet (swipe, tabs, the dots, Done, one field), Can't, the Maybe line and the confirmed state; `deal-page.test.tsx` extended.
+- [x] 7.1 `app/deal/[slug]`: the three pills, the Maybe sheet (swipe, tabs, the dots, Done, one field), Can't, the Maybe line and the confirmed state; `deal-page.test.tsx` extended.
 - [x] 7.0 Mockup `public/demo/mockups-im-in-invite.html`: I'm in → Bring someone (design D0d). Founder loved it 2026-12-10.
-- [ ] 7.1b Bring someone (design D0d): `nameThem` takes the sender's answer (`in` writes an `in` commitment and pledges, no condition); the deck after I'm in is the Maybes only; the share link carries the sender (`?from=` signed) and the deal card says "[Name] is in and wants you there"; "In already" on the Maybe deck. Tests: an in sender's picks never hold them back, a yes counts only the reader, the link names its sender and nothing else does.
-- [ ] 7.2 `inviteView(token)`: the one read for the reader's side; it selects a sender's name only for a close tie (design D7 as changed).
-- [ ] 7.3 `app/if/[token]`: the page and its actions (I'm in, Not this time), the privacy link, the link to the deal after a yes.
-- [ ] 7.4 Test `app/if/if-page.test.tsx`: answers with no session; a GET records only "opened".
-- [ ] 7.5 The name test (spec "Names only for close ties", Looking everywhere): a not-close sender's one-of-a-kind name is absent from the email, its headers, the token, the page and every action's answer, before and after an unconfirmed yes.
-- [ ] 7.5b The Granny Annie's walk as one test (spec "Granny Annie's is the test").
-- [ ] 7.6 Admin page: an event's committed people with a tick. CSV route: sent, opened, yes, confirmed, attended, split by named or not. Tests for the counts.
-- [ ] 7.7 `app/privacy/page.tsx`: one paragraph on invitations, the wait, the opt-out and who is named.
+- [x] 7.1b Bring someone (design D0d): `nameThem` takes the sender's answer (`in` writes an `in` commitment and pledges, no condition); the deck after I'm in is the Maybes only; the share link carries the sender (`?from=` signed) and the deal card says "[Name] is in and wants you there"; "In already" on the Maybe deck. Tests: an in sender's picks never hold them back, a yes counts only the reader, the link names its sender and nothing else does.
+- [x] 7.2 `inviteView(token)`: the one read for the reader's side; it selects a sender's name only for a close tie (design D7 as changed).
+- [x] 7.3 `app/if/[token]`: the page and its actions (I'm in, Not this time), the privacy link, the link to the deal after a yes.
+- [x] 7.4 Test `app/if/if-page.test.tsx`: answers with no session; a GET records only "opened".
+- [x] 7.5 The name test (spec "Names only for close ties", Looking everywhere): a not-close sender's one-of-a-kind name is absent from the email, its headers, the token, the page and every action's answer, before and after an unconfirmed yes.
+- [x] 7.5b The Granny Annie's walk as one test (spec "Granny Annie's is the test").
+- [x] 7.6 Admin page: an event's committed people with a tick. CSV route: sent, opened, yes, confirmed, attended, split by named or not. Tests for the counts.
+- [x] 7.7 `app/privacy/page.tsx`: one paragraph on invitations, the wait, the opt-out and who is named.
 
 ## 8. Ship phase 1
 
-- [ ] 8.1 `tsc --noEmit`, the affected tests only, one production build at the end.
-- [ ] 8.2 Commit on local main; paste the migration SQL in the reply.
+- [x] 8.1 `tsc --noEmit`, the affected tests only, one production build at the end. *tsc, lint and 87 affected tests green; the build was skipped because the founder's dev server was running on this folder; the dev server compiled every changed page without error.*
+- [x] 8.2 Commit on local main; paste the migration SQL in the reply.
 - [ ] 8.3 Founder: run the migration; walk `/deal/granny-annies` on localhost with two browsers, sending off (the queued rows can be read).
 - [ ] 8.4 Founder: Resend key, from address and `NEXT_PUBLIC_APP_URL` in production; `PACT_MAIL_SENDING=on`; a walk with addresses of his own; publish.
 - [ ] 8.5 Saturday: tick who showed up; pull the CSV.

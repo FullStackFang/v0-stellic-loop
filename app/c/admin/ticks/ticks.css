@@ -1,0 +1,14 @@
+/* Who came (/c/admin/ticks): the counts, then one row per person with two presses. */
+.tk { width: 100%; max-width: 760px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 18px; }
+.tk-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.tk-head h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+.tk-counts { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 16px; overflow: hidden; background: var(--cs-paper); box-shadow: var(--cs-soft); font-variant-numeric: tabular-nums; }
+.tk-counts th, .tk-counts td { padding: 9px 12px; text-align: right; font-size: 14px; }
+.tk-counts th:first-child { text-align: left; }
+.tk-counts thead th { font-size: 12px; font-weight: 700; color: var(--cs-mute); background: var(--cs-page); }
+.tk-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.tk-list li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 8px 10px 8px 16px; border-radius: 16px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.tk-list li.came { background: color-mix(in oklch, var(--cs-action) 12%, var(--cs-paper)); }
+.tk-list li.no { opacity: .65; }
+.tk-list span { display: grid; min-width: 0; }
+.tk-list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cs-mute); }

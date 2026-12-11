@@ -3,16 +3,46 @@ import type { CSSProperties } from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
-import { DEALS, cookieName, type Step, dealReady, placeOf, pledgeCount, schoolEmail } from '@/lib/deal/pledge';
+import { DEALS, cookieName, type Deal, type Step, dealReady, placeOf, pledgeCount, schoolEmail } from '@/lib/deal/pledge';
+import { deckCards, faceOf, mineOn, pactReady } from '@/lib/campus/pact';
+import { fromOf, fromToken } from '@/lib/campus/pact-send';
+import { appUrl } from '@/lib/url';
 import { forgetAction } from './actions';
 import { PledgeForm } from './form';
 import { DealMap } from './map';
+import { PactAnswer, type PactProps } from './pact';
 
 // A group deal opened from a QR code. On a laptop the whole page fits one screen: the title, a row of when / where /
 // host across the page, then three columns: the photo over the map, the deal card with I'm in, who's in (the room,
 // design B of public/demo/mockups-deal-overdrive.html) over about. A phone gets one column, the deal card first.
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ [key: string]: string | string[] | undefined }> };
+
+const say = (deal: Deal, o: Intl.DateTimeFormatOptions) => fmt(deal.startsAt, deal.tz, o);
+/**
+ * What the people sheet needs (openspec im-in-if): this phone's person and their side, the deck by first name, and the
+ * links to share. `from`: a shared link's token; its sender is named only when they are in.
+ */
+async function pactProps(slug: string, email: string | null, place: number | null, count: number, inLine: string, fine: string, from: string | string[] | undefined): Promise<PactProps> {
+  const deal = DEALS[slug], q = db(), [first] = deal.steps, venue = deal.where.split(',')[0];
+  const mine = email ? await mineOn(q, slug, email) : null;
+  const state = place ? 'in' : mine?.last === 'maybe' ? 'maybe' : mine?.last === 'cant' ? 'cant' : 'new';
+  const when = `${say(deal, { weekday: 'short' })} ${say(deal, { hour: 'numeric', minute: '2-digit' })}`;
+  const deal20 = first ? count >= first.at ? `It’s on: ${first.offer}.` : `At ${first.at} it’s ${first.offer}.` : '';
+  const sender = state === 'new' || state === 'cant' ? await fromOf(q, typeof from === 'string' ? from : undefined, slug) : null;
+  return {
+    slug, state, place, count, fine, inLine, title: deal.title, photo: deal.photo ?? null,
+    me: { email, name: mine?.name ?? null, face: mine ? faceOf(mine.party) : null },
+    deck: await deckCards(q, slug, email),
+    picks: mine?.picks ?? [], words: mine?.words ?? null, with: mine?.with ?? [], proven: mine?.proven ?? false,
+    from: sender && sender.id !== mine?.party ? { token: String(from), name: sender.name, face: sender.face } : null,
+    share: state === 'in' ? {
+      text: `I’m in for ${deal.title}, ${when} at ${venue}. ${count} so far. ${deal20} Coming?`.replace(/\s+/g, ' '),
+      url: appUrl(mine ? `/deal/${slug}?from=${fromToken(mine.party, slug)}` : `/deal/${slug}`),
+    } : null,
+    invite: { text: `${deal.title}, ${when} at ${venue}. ${count} in so far. ${deal20} Coming?`.replace(/\s+/g, ' '), url: appUrl(`/deal/${slug}`) },
+  };
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const deal = DEALS[(await params).slug];
@@ -24,7 +54,7 @@ const out = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWid
 const stamp = (iso: string) => iso.replace(/[-:]|\.\d+/g, '');
 const fmt = (iso: string, tz: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: tz, ...o }).format(new Date(iso));
 
-export default async function DealPage({ params }: Props) {
+export default async function DealPage({ params, searchParams }: Props) {
   const { slug } = await params, deal = DEALS[slug];
   if (!deal) notFound();
   const ready = await dealReady(db()).catch(() => false);
@@ -44,14 +74,19 @@ export default async function DealPage({ params }: Props) {
     : <i key={k} className={`dl-chair${back ? ' back' : ''}`} />);
   const open = second ? Math.max(0, Math.min(1, (count - first.at) / (second.at - first.at))) : 0;
 
+  const inLine = rsvp ? `${deal.organizer} will write to ${email} before it starts.` : on ? `It's on. ${deal.organizer} will write to ${email} with how to pay him back.` : `${first.at - count} more and it's on. ${deal.organizer} will write to ${email}.`;
+  const fine = rsvp ? 'Free. Bring your group.' : on ? `Two drinks held for you. Pay ${deal.organizer} back after.` : `Free to say yes. You pay only if ${first.at} come.`;
+  const pact = deal.pact && ready && await pactReady(db()).catch(() => false) ? await pactProps(slug, email, place, count, inLine, fine, (await searchParams).from) : null;
+
   const join = !ready ? <p className="dl-fine">This opens soon.</p>
+    : pact ? <PactAnswer {...pact} />
     : place ? <div className="dl-in">
         <b>You&apos;re in · #{place}</b>
-        <p>{rsvp ? `${deal.organizer} will write to ${email} before it starts.` : on ? `It's on. ${deal.organizer} will write to ${email} with how to pay him back.` : `${first.at - count} more and it's on. ${deal.organizer} will write to ${email}.`}</p>
+        <p>{inLine}</p>
         <form action={forgetAction.bind(null, slug)}><button type="submit" className="dl-pill">Not you?</button></form>
       </div>
     : <><PledgeForm slug={slug} label={"I'm in"} />
-        <p className="dl-fine">{rsvp ? 'Free. Bring your group.' : on ? `Two drinks held for you. Pay ${deal.organizer} back after.` : `Free to say yes. You pay only if ${first.at} come.`}</p></>;
+        <p className="dl-fine">{fine}</p></>;
 
   const calendar = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(deal.title)}&dates=${stamp(deal.startsAt)}/${stamp(end)}&location=${encodeURIComponent(`${deal.where}, ${deal.area}`)}&details=${encodeURIComponent(deal.about)}`;
   const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${deal.where}, ${deal.area}, New York`)}`;

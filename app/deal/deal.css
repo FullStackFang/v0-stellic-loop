@@ -129,3 +129,98 @@
   .dl-about p { font-size: 15px; line-height: 1.5; }
 }
 @media (prefers-reduced-motion: reduce) { .dl-face, .dl-door, .dl-meter::after { animation: none; } }
+
+/* I'm in, Maybe, Can't and the people sheet (openspec im-in-if; public/demo/mockups-im-in-if.html look A and
+   public/demo/mockups-im-in-invite.html). Three pills in the card; one sheet over the page, one thing at a time. */
+.dl-seg { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 8px; }
+.dl-seg.two { grid-template-columns: 1fr 1fr; }
+.dl-b { height: 54px; border: 0; border-radius: 99px; font: inherit; font-size: 16px; font-weight: 720; color: var(--cs-ink); background: var(--cs-page); box-shadow: inset 0 0 0 1.5px var(--cs-line); cursor: pointer; white-space: nowrap; }
+.dl-b.go { color: var(--cs-paper); background: var(--cs-action); box-shadow: var(--cs-soft); }
+.dl-b.go:hover { background: var(--cs-action-hover); }
+.dl-b.may { background: color-mix(in oklch, var(--cs-field) 70%, var(--cs-paper)); box-shadow: var(--cs-soft); }
+.dl-b:disabled, .dl-send:disabled, .dl-x:disabled { opacity: .6; cursor: progress; }
+.dl-b:focus-visible, .dl-send:focus-visible, .dl-x:focus-visible, .dl-chip:focus-visible, .dl-opt:focus-visible { outline: 2.5px solid var(--cs-action); outline-offset: 3px; }
+.dl-may { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 8px; border-radius: 22px; font-size: 14.5px; line-height: 1.35; font-weight: 600; background: color-mix(in oklch, var(--cs-field) 45%, var(--cs-paper)); }
+.dl-may > span:not(.dl-faces) { flex: 1; min-width: 0; padding-left: 6px; }
+.dl-may.in { background: color-mix(in oklch, var(--cs-action) 14%, var(--cs-paper)); }
+.dl-may.in b { display: block; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+.dl-faces { display: inline-flex; padding-left: 8px; flex: none; }
+.dl-faces img { width: 36px; height: 36px; margin-left: -8px; border-radius: 50%; object-fit: cover; background: #fbf7ec; box-shadow: 0 0 0 2.5px var(--cs-paper); }
+.dl-faces img.wait { filter: grayscale(1); opacity: .55; }
+.dl-from { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 99px; font-size: 15px; font-weight: 620; background: color-mix(in oklch, var(--cs-field) 55%, var(--cs-paper)); }
+.dl-from img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #fbf7ec; box-shadow: 0 0 0 2.5px var(--cs-paper); }
+
+.dl-dim { position: fixed; inset: 0; z-index: 60; background: color-mix(in oklch, var(--cs-ink) 58%, transparent); }
+.dl-pane { position: fixed; z-index: 61; left: 0; right: 0; bottom: 0; display: grid; gap: 14px; padding: 34px 18px 22px; border-radius: 30px 30px 0 0; color: var(--cs-ink); background: var(--cs-paper); box-shadow: 0 -10px 40px rgb(0 0 0 / .25); animation: dl-rise .32s var(--cs-expo) both; }
+@keyframes dl-rise { from { translate: 0 40px; opacity: 0; } }
+.dl-pane-form { display: grid; gap: 12px; }
+.dl-tab { position: absolute; top: 0; left: 18px; translate: 0 -50%; height: 34px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 99px; font-size: 16px; font-weight: 760; letter-spacing: -0.01em; color: var(--cs-paper); background: var(--cs-ink); white-space: nowrap; }
+.dl-x { position: absolute; top: 0; right: 18px; translate: 0 -50%; height: 34px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-size: 13px; font-weight: 680; color: var(--cs-ink); background: var(--cs-paper); box-shadow: var(--cs-soft-hi); cursor: pointer; }
+.dl-x.go { color: var(--cs-paper); background: var(--cs-action); }
+.dl-x.go:disabled { opacity: .45; cursor: default; }
+.dl-two { display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; }
+.dl-two .dl-b, .dl-send { height: 58px; font-size: 17px; }
+.dl-send { width: 100%; border: 0; border-radius: 99px; font: inherit; font-weight: 740; color: var(--cs-paper); background: var(--cs-action); box-shadow: var(--cs-soft); cursor: pointer; }
+.dl-send:hover:not(:disabled) { background: var(--cs-action-hover); }
+.dl-big { margin: 0; font-size: 28px; line-height: 1.12; font-weight: 820; letter-spacing: -0.035em; text-wrap: balance; }
+.dl-input { display: block; height: 56px; width: 100%; padding: 0 20px; border: 0; border-radius: 99px; font: inherit; font-size: 17px; font-weight: 520; color: var(--cs-ink); background: var(--cs-page); box-shadow: inset 0 0 0 2px var(--cs-ink); }
+.dl-input::placeholder { color: var(--cs-mute); font-weight: 460; }
+.dl-input:focus-visible { outline: 2.5px solid var(--cs-action); outline-offset: 2px; }
+.dl-input.big { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.dl-small { display: flex; flex-wrap: wrap; gap: 8px; }
+.dl-chip { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-size: 13.5px; font-weight: 660; color: var(--cs-ink); text-decoration: none; background: var(--cs-page); box-shadow: inset 0 0 0 1.5px var(--cs-line); cursor: pointer; white-space: nowrap; }
+.dl-chip img { width: 26px; height: 26px; margin-left: -9px; border-radius: 50%; object-fit: cover; background: #fbf7ec; }
+.dl-chip.on { color: var(--cs-paper); background: var(--cs-ink); box-shadow: none; }
+.dl-chip.go { color: var(--cs-paper); background: var(--cs-action); box-shadow: none; }
+.dl-chip.now { background: color-mix(in oklch, var(--cs-field) 50%, var(--cs-paper)); box-shadow: inset 0 0 0 2px var(--cs-ink); }
+.dl-chip.on.now { box-shadow: 0 0 0 2.5px var(--cs-field); }
+.dl-chip.more { margin-left: auto; width: 52px; padding: 0; font-size: 18px; font-weight: 820; letter-spacing: .04em; }
+.dl-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: -6px; }
+.dl-tabs .dl-chip { height: 40px; }
+
+/* One person at a time, a card on a card; it follows a swipe. */
+.dl-deck { position: relative; isolation: isolate; display: grid; justify-items: center; gap: 6px; padding: 22px 16px 20px; border-radius: 26px; background: color-mix(in oklch, var(--cs-field) 50%, var(--cs-paper)); box-shadow: var(--cs-soft-hi); rotate: -1.5deg; touch-action: pan-y; user-select: none; cursor: grab; transition: translate .2s, rotate .2s; }
+.dl-deck::before { content: ""; position: absolute; z-index: -1; inset: 10px -7px -9px 7px; border-radius: 26px; background: color-mix(in oklch, var(--cs-field) 26%, var(--cs-paper)); box-shadow: var(--cs-soft); rotate: 4deg; }
+.dl-deck img { width: 168px; height: 168px; border-radius: 50%; object-fit: cover; background: #fbf7ec; box-shadow: 0 0 0 4px var(--cs-paper), var(--cs-soft-hi); pointer-events: none; }
+.dl-deck b { margin-top: 6px; font-size: 34px; line-height: 1; font-weight: 820; letter-spacing: -0.04em; }
+.dl-deck span { font-size: 14px; font-weight: 620; color: var(--cs-mute); text-align: center; }
+.dl-deck .dl-badge { margin-top: 4px; padding: 5px 12px; border-radius: 99px; font-size: 13px; font-weight: 720; color: var(--cs-paper); background: var(--cs-action); }
+.dl-deck.empty { min-height: 200px; align-content: center; cursor: default; }
+.dl-deck.empty b { font-size: 26px; }
+
+.dl-opts { display: grid; gap: 9px; }
+.dl-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 62px; padding: 0 20px; border: 0; border-radius: 99px; font: inherit; font-size: 18px; font-weight: 720; letter-spacing: -0.015em; text-align: left; color: var(--cs-ink); background: color-mix(in oklch, var(--cs-field) 42%, var(--cs-paper)); cursor: pointer; }
+.dl-opt small { font-size: 12.5px; font-weight: 640; color: var(--cs-mute); white-space: nowrap; }
+.dl-opt.type { background: var(--cs-page); box-shadow: inset 0 0 0 1.5px var(--cs-line); color: var(--cs-mute); font-weight: 560; }
+.dl-opt.say input { flex: 1; min-width: 0; height: 40px; border: 0; padding: 0 4px; font: inherit; font-weight: 700; color: var(--cs-ink); background: transparent; text-align: right; }
+.dl-opt.say input:focus-visible { outline: 0; }
+.dl-opt:disabled { opacity: .5; cursor: default; }
+.dl-row { display: inline-flex; align-items: center; gap: 10px; padding-left: 10px; }
+.dl-row img { width: 40px; height: 40px; margin-left: -10px; border-radius: 50%; object-fit: cover; background: #fbf7ec; }
+
+/* Bring someone: your link as the message it sends, then the people who said Maybe. */
+.dl-group { position: relative; display: grid; gap: 10px; padding: 24px 14px 14px; border-radius: 24px; background: var(--cs-page); }
+.dl-gtab { position: absolute; top: 0; left: 14px; translate: 0 -50%; height: 28px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 99px; font-size: 12.5px; font-weight: 740; color: var(--cs-ink); background: color-mix(in oklch, var(--cs-field) 70%, var(--cs-paper)); white-space: nowrap; }
+.dl-bubble { justify-self: end; max-width: 88%; display: grid; gap: 8px; padding: 10px 12px; border-radius: 20px 20px 6px 20px; font-size: 14px; line-height: 1.35; font-weight: 560; color: #fff; background: #1a7cf5; }
+.dl-card { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 6px; border-radius: 14px; color: var(--cs-ink); background: #fff; }
+.dl-card img { grid-row: span 2; width: 52px; height: 52px; border-radius: 10px; object-fit: cover; }
+.dl-card b { font-size: 13.5px; line-height: 1.2; } .dl-card small { font-size: 11.5px; color: var(--cs-mute); }
+.dl-share { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; } .dl-share .dl-chip { height: 42px; }
+.dl-note { margin: 0; padding: 8px 14px; border-radius: 14px; font-size: 12.5px; line-height: 1.35; color: var(--cs-mute); background: var(--cs-paper); }
+.dl-pane-form .dl-note { background: var(--cs-page); }
+/* The invitation's page (/if/[token]): one screen, the nudge, two answers. */
+.dl-full { flex: 1 0 auto; width: 100%; display: grid; align-content: center; justify-items: center; gap: 16px; padding: 32px 22px; text-align: center; color: var(--cs-ink); background: color-mix(in oklch, var(--cs-field) 55%, var(--cs-paper)); }
+.dl-full h1 { margin: 0; max-width: 520px; font-size: 40px; line-height: 1; font-weight: 820; letter-spacing: -0.04em; text-wrap: balance; }
+.dl-full p { margin: 0; max-width: 420px; font-size: 16px; line-height: 1.45; font-weight: 600; }
+.dl-full .dl-two { width: 100%; max-width: 380px; }
+.dl-full .dl-two form { display: grid; }
+.dl-full .dl-b { background: var(--cs-paper); }
+.dl-full > .dl-send, .dl-full > .dl-b { width: 100%; max-width: 380px; height: 58px; }
+a.dl-send, a.dl-b { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.dl-q { display: grid; place-items: center; width: 176px; height: 176px; border-radius: 50%; font-size: 84px; font-weight: 820; color: var(--cs-ink); background: var(--cs-paper); box-shadow: var(--cs-soft-hi); }
+.dl-full .dl-small { justify-content: center; }
+@media (min-width: 900px) {
+  .dl-pane { left: 50%; right: auto; bottom: auto; top: 50%; width: 430px; translate: -50% -50%; border-radius: 30px; animation-name: dl-pop; }
+  @keyframes dl-pop { from { opacity: 0; scale: .97; } }
+}
+@media (prefers-reduced-motion: reduce) { .dl-pane { animation: none; } .dl-deck { transition: none; } }
