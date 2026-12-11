@@ -104,7 +104,7 @@ export async function ownFaceAction(own: string): Promise<ActResult> {
   return act(async viewer => { await useCustomFace(db(), viewer.personId, String(own).split('/').pop() ?? '', viewer.admin); });
 }
 
-/** Star in a plan's details, the admin's only: that plan goes to the top of its campus's week, with a star, and any other loses it. */
+/** Star in a plan's details, the admin's only: that plan goes to the top of its campus's week, with a star, beside any others starred there. */
 export async function starAction(listingId: string): Promise<ActResult> {
   return act(async viewer => {
     if (!viewer.admin) throw new CampusError('Only the admin can star a plan.');

@@ -237,7 +237,7 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
       } : null,
       // Only the line, the size and the end: what the deal really is stays on the admin page.
       deal: listing.dealId && found ? { line: found.text, need: found.reward.headCount!, until: listing.endsAt ? `until ${timeLabel(tz, listing.endsAt)}` : null } : null,
-      starred: listing.id === starred, action, status, joinToken, go, page: pages.get(listing.id) ?? null,
+      starred: starred.includes(listing.id), action, status, joinToken, go, page: pages.get(listing.id) ?? null,
       member, byFace: member && me && listing.postedBy ? face(listing.postedBy) : null, timeOpen, setBy,
     };
   });
