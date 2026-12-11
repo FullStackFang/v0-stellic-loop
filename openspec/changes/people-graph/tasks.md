@@ -53,7 +53,7 @@
 - [x] 8.2 Person card: Groups pills and a "Place in a group" picker
 - [x] 8.3 Group view (`?group=`): labelled roster with place / remove, the stated profile form, the derived values beside it with their counts
 - [x] 8.4 One press to make the class group "EMBA NYC 2027" and place all 60 (if open question 1 is a yes)
-- [ ] 8.5 Look at it at 1280×800 and 390×844 signed in as the admin (the test browser has no admin session); page tests for admin-only and the not-ready message
+- [ ] 8.5 Look at it at 1280×800 and 390×844 signed in as the admin (the test browser has no admin session); page tests for admin-only and the not-ready message *(Page tests done 2026-12-11 in app/c/admin/directory/directory-page.test.tsx; the look at both widths is left.)*
 
 ## 9. Privacy and removal
 
