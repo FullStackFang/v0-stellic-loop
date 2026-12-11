@@ -72,6 +72,15 @@
         ],
         "createdAt": "2026-12-10T23:11:31.330Z",
         "reason": "Claude decided: the outer 'cards' are the mockup's phone and laptop device frames; the page drawn inside them has one level of cards"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "public/demo/mockups-official-club.html"
+        ],
+        "createdAt": "2026-12-11T04:46:24.553Z",
+        "reason": "Claude: mockup draws app cards inside a browser/phone frame on purpose; the frame is device chrome, not a card"
       }
     ]
   }
