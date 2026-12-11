@@ -64,6 +64,16 @@ Parties map to contacts by email (`contact.email` = party email) or by `contact.
 ### D9. What was shown is logged
 When the sheet opens, the page logs `shown` in `campus_pact_log` with the order kind (`plain`/`personal`), the first 20 handles in order, and the party (or a device id from the cookie when there is no party yet). Skip, pick, unpick and Done are logged as they are pressed (skip and unpick are new). Nothing in the log is changed or removed.
 
+### D10. Your people first: a prompt, not only an order
+Founder's example: Nat and Lydia are best friends, so when either says I'm in or Maybe they should be asked to bring the other.
+- **Who:** a person's people on a deal are their strongest ties in `tie_level_v` (level 3, then 2; the higher of the two directions), at most three, who have not answered on the deal (not in, not Maybe, not Can't), have not opted out, and whom the person has not already picked.
+- **On the page, for someone identified** (personal link, account, or a phone that knows a proven party): right after I'm in, Bring someone opens on "Lydia isn't in yet" with her face and two buttons, **Ask Lydia** (one tap: the pick, as any pick) and **Not now**; then the rest of Bring someone. After Maybe the deck starts with the same people, with "Lydia too" as usual. No reason is given ("best friends" is never shown); the screen only says she isn't in yet.
+- **By email, for someone known only by a typed address** that matches a classmate: the page shows the plain order (a typed address must not reveal anyone's ties), and one email goes to that address: "You're in. Lydia isn't yet. Ask her?", whose button is the person's personal link opening on the prompt. Only the owner of the address sees whom it suggests, and opening it proves them. At most one such email per person per deal, behind `PACT_MAIL_SENDING`, never to an opted-out address.
+- **A typed name with no address** gets no prompt.
+- **Both ways:** it fires for whichever of the two answers first; if Lydia answers later and Nat still has not, Lydia gets the prompt for Nat. Once Nat asks Lydia, Nat is proven and close, so Lydia's invitation reads "Nat wants you there".
+- **Logged:** `prompt_shown` (who was suggested, page or email), `prompt_ask`, `prompt_not_now`, so the research can compare prompted picks with picks from the list.
+*Alternative:* tell Lydia directly that Nat is in, without Nat's tap. Rejected: it acts in Nat's name without asking; the tap keeps the invitation Nat's.
+
 ## Risks / Trade-offs
 
 - [Someone types a classmate's name and picks three people] → they are never named, their picks draw no tie until a yes, each reader gets at most one invitation a day, and every invitation has "Don't send me these".

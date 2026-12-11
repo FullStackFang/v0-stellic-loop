@@ -27,6 +27,8 @@
 
 ## 6. The page
 
+- [ ] 6.0 Your people first (design D10): the people query (strongest untouched ties, at most three); the prompt on the page for identified people (Ask / Not now) after I'm in and at the head of Maybe; the one email for people known by a typed address, with their personal link; logging `prompt_shown`, `prompt_ask`, `prompt_not_now`. Tests: Nat and Lydia both ways; a typed address sees nothing on screen; one email per deal; an opted-out friend is never suggested.
+
 - [ ] 6.1 `app/deal/[slug]/pact.tsx` and `page.tsx`: the longer deck, the send step with first name and optional email, Bring someone with the class, as the mockup.
 - [ ] 6.2 Logging (D9): `shown` when the sheet opens, skip, pick, unpick and Done with positions. Test the order of the log for a skip then a pick.
 

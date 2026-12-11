@@ -44,8 +44,31 @@ A person identified by a personal link SHALL see first the people they have a ti
 - **WHEN** Sam later opens the plain deal link on the same phone
 - **THEN** he still sees his personal order, because the phone knows him
 
+### Requirement: Your people first
+When a person says I'm in or Maybe on a deal, Loopd SHALL prompt them to bring their people: their strongest ties in the tie graph, at most three, who have not answered on the deal, have not opted out and have not been picked by them. A person identified on the page SHALL see the prompt there, one person at a time, with Ask and Not now; Ask SHALL make the same pick as any pick. A person known only by an address they typed SHALL NOT see the prompt on the page; they SHALL get at most one email per deal, to that address, with the prompt and their personal link. A person with no address SHALL get no prompt. The prompt SHALL say only that the person is not in yet, never why they were suggested. The prompt SHALL work both ways: whichever of two people answers first is prompted for the other.
+
+#### Scenario: Nat says I'm in from his personal link
+- **WHEN** the tie map has Nat and Lydia close, Lydia has not answered, and Nat says I'm in from his personal link
+- **THEN** Bring someone opens on "Lydia isn't in yet" with Ask Lydia and Not now, and nothing says they are close
+
+#### Scenario: Nat typed his address
+- **WHEN** Nat says I'm in on a shared link, typing nat@cornell.edu
+- **THEN** the page shows the plain Bring someone, and one email to nat@cornell.edu says "You're in. Lydia isn't yet. Ask her?" with his personal link
+
+#### Scenario: Someone types Nat's address
+- **WHEN** another student types nat@cornell.edu and says Maybe
+- **THEN** nothing on their screen suggests Lydia
+
+#### Scenario: The other way
+- **WHEN** Lydia says Maybe from her link first and Nat has not answered
+- **THEN** her deck starts with "Nat isn't in yet"
+
+#### Scenario: Asked
+- **WHEN** Nat presses Ask Lydia
+- **THEN** Lydia gets one invitation after the wait, reading "Nat wants you there"
+
 ### Requirement: What was shown is logged
-Each time the sheet opens, Loopd SHALL record which order was shown (plain or personal), the first twenty people in it, and who saw it (the party, or the phone when there is none yet). Every skip, pick, unpick and Done SHALL be recorded with its time and the person's position in the list. Nothing recorded SHALL be changed or removed.
+Each time the sheet opens, Loopd SHALL record which order was shown (plain or personal), any prompt shown and its answer,, the first twenty people in it, and who saw it (the party, or the phone when there is none yet). Every skip, pick, unpick and Done SHALL be recorded with its time and the person's position in the list. Nothing recorded SHALL be changed or removed.
 
 #### Scenario: A skip
 - **WHEN** Maya skips Dev, the third card, and picks Priya, the fourth
