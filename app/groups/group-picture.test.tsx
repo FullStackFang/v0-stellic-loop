@@ -189,3 +189,19 @@ it('stops at six, and closes on Done', async () => {
   fireEvent.click(card.getByRole('button', { name: 'Done' }));
   expect(screen.queryByRole('dialog', { name: 'Group picture' })).toBeNull();
 });
+
+it('takes the admin straight from the animals to drawing: no Ink+ plate, no count of tries', async () => {
+  const { owner } = await cheapskates();
+  vi.stubEnv('LOOP_ADMIN', 'owner@example.test');
+  await members(owner);
+  fireEvent.click(tileButton()!);
+  const card = within(screen.getByRole('dialog', { name: 'Group picture' }));
+  fireEvent.click(card.getByRole('button', { name: /Draw one/ }));
+  fireEvent.click(card.getByRole('button', { name: 'Animal 5' }));
+  fireEvent.click(card.getByRole('button', { name: 'Animal 12' }));
+  fireEvent.click(card.getByRole('button', { name: /Draw us together/ }));
+  expect(card.queryByText('$9.99')).toBeNull();
+  expect(await card.findByText('Draw these 2 together?')).toBeInTheDocument();
+  expect(card.queryByText(/more times?/)).toBeNull();
+  expect(model.asked).toEqual([]);
+});

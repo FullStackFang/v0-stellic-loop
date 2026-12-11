@@ -12,18 +12,18 @@
 ## 3. Serving the picture
 
 - [x] 3.1 Routes `app/animals/group/[token]/route.ts` (small) and `app/animals/group/[token]/full/route.ts`, immutable, 404 for an unknown token
-- [ ] 3.2 Carry each group's picture address on the group types the pages use (`groupPictures` reads them in one statement; waits for the groups look-and-feel work)
+- [x] 3.2 Carry each group's picture address on the group types the pages use (`groupPictures` reads them in one statement; waits for the groups look-and-feel work)
 
 ## 4. The pane
 
-- [ ] 4.1 Server actions: subscribe to Ink+, ask for drawings (with `maxDuration`), keep one; each checks again who the person is
-- [ ] 4.2 "Group picture" pane on the group's page for people who run it, in the campus look of the groups pages: the Ink+ plate, the animals to pick with a count, the wait, the two drawings, keep one
-- [ ] 4.3 Page tests for the pane: not offered to a plain member, the Ink+ plate first, the admin straight to the animals
+- [x] 4.1 Server actions: subscribe to Ink+, ask for drawings (with `maxDuration`), keep one; each checks again who the person is
+- [x] 4.2 "Group picture" pane on the group's page for people who run it, in the campus look of the groups pages: the Ink+ plate, the animals to pick with a count, the wait, the two drawings, keep one
+- [x] 4.3 Page tests for the pane: not offered to a plain member, the Ink+ plate first, the admin straight to the animals
 
 ## 5. Where it shows
 
-- [ ] 5.1 `GroupTile`: the picture or the rings; use it in the group head, the groups list, the inside list and the team page
-- [ ] 5.2 The top bar shows the picture in place of the group's letter
+- [x] 5.1 `GroupTile`: the picture or the rings; use it in the group head, the groups list, the inside list and the team page
+- [x] 5.2 The top bar shows the picture in place of the group's letter *(dropped 2026-12-11: the groups pages now use the campus bar, which has no group letter; the picture shows in the group head instead)*
 - [ ] 5.3 Check in the running app, signed in as a test account: make a picture for a group, keep one, and see it as another member
 
 ## 6. The free picture of members' faces
