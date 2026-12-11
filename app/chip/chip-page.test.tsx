@@ -151,7 +151,7 @@ it('gives monthly, with Loopd taking 3% of each month, and hands over the link t
   expect(f.asked[0]).toMatchObject({ chargeCents: 1000, monthly: { feePercent: 3 } });
   await payBy();
   await waitFor(() => expect(windowOf().getByText('Thank you!')).toBeTruthy());
-  expect(windowOf().getByText(/\$10 a month to 6am Crew, starting today\./)).toBeTruthy();
+  expect(windowOf().getByText(/\$10 a month to 6am Crew\. The stop link ends it at any time\./)).toBeTruthy();
   expect(windowOf().queryByRole('button', { name: /Make it/ })).toBeNull();
   const copied = vi.fn(async () => {}); vi.stubGlobal('navigator', { clipboard: { writeText: copied } });
   fireEvent.click(windowOf().getByRole('button', { name: 'Copy the stop link' }));

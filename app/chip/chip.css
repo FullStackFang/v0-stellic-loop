@@ -68,10 +68,10 @@
 .ch-side .ch-back { padding: 0; }
 .ch-wait { grid-column: 1 / -1; display: grid; place-items: center; min-height: 176px; color: var(--mute); }
 
-.ch-ty { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding-block: 26px 30px; }
-.ch-ty > div { display: grid; gap: 2px; }
+.ch-ty { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px 12px; padding-block: 22px 26px; }
+.ch-ty > div { display: grid; gap: 4px; }
 .ch-ty b { font-size: 26px; line-height: 1.1; font-weight: 820; font-stretch: 86%; letter-spacing: -0.03em; }
-.ch-ty span { color: var(--mute); }
+.ch-ty span { color: var(--mute); text-wrap: balance; }
 
 /* The stop page, and a page with nothing to give on: one line across. */
 .ch-stop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 18px 20px; border-radius: 16px; background: var(--paper); box-shadow: var(--soft); }
@@ -81,7 +81,7 @@
   .ch-who { grid-template-columns: auto minmax(0, 1fr); } .ch-open { grid-column: 1 / -1; grid-row: auto; margin-top: 12px; }
   .ch-win { width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0; max-height: 100dvh; overflow-y: auto; scrollbar-width: none; }
   .ch-amts, .ch-check, .ch-s3, .ch-s4, .ch-s5, .ch-card, .ch-side { grid-column: 1 / -1; }
-  .ch-ty { grid-template-columns: minmax(0, 1fr); }
+  .ch-ty { grid-template-columns: auto minmax(0, 1fr); } .ch-ty > div { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ch-step, .ch-amt, .ch-go { transition: none; animation: none; }

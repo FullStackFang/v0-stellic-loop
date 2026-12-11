@@ -120,7 +120,7 @@ export function ChipWindow({ scope, path, group, presets, stripeKey, back }: { s
       {step === 'done' && <div className="ch-step ch-ty">
         {!gift ? <div><b>Finishing up</b><span>Your gift shows on the page in a moment. Your receipt is on its way.</span></div>
           : <div><b>{gift.name.trim() ? `Thank you, ${gift.name.trim().split(' ')[0]}!` : 'Thank you!'}</b>
-              <span>{gift.kind === 'monthly' ? `${money(gift.giftCents)} a month to ${group}, starting today. Keep the stop link: it ends it at any time.` : `${money(gift.giftCents)} is with ${group}. Your receipt is in your email.`}</span></div>}
+              <span>{gift.kind === 'monthly' ? `${money(gift.giftCents)} a month to ${group}. The stop link ends it at any time.` : `${money(gift.giftCents)} is with ${group}. Your receipt is in your email.`}</span></div>}
         <button type="button" className="ch-back" onClick={shut}>Done</button>
         {stopLink ? <button type="button" className="ch-go" onClick={() => navigator.clipboard.writeText(stopLink).then(() => setCopied(true), () => setCopied(false))}>{copied ? 'Copied' : 'Copy the stop link'}</button>
           : gift?.kind === 'once' && <button type="button" className="ch-go" disabled={asking} onClick={() => give('monthly', gift.giftCents)}><SeatsWord on={asking} word="Continue" plate>Make it {money(gift.giftCents)} a month</SeatsWord></button>}
