@@ -26,7 +26,7 @@
 .ch-note b { font-weight: 700; } .ch-note small { font-size: 13.5px; color: var(--mute); } .ch-note p { font-size: 15px; overflow-wrap: anywhere; }
 
 /* The window: give, pay, thanks. It grows out of the Chip in button and shrinks back into it. */
-.ch-win { width: min(760px, calc(100vw - 24px)); max-width: none; margin: auto; padding: 0; border: 0; border-radius: 16px; color: var(--ink); background: var(--paper); box-shadow: var(--lift); overflow: clip; }
+.ch-win { width: min(880px, calc(100vw - 24px)); max-width: none; margin: auto; padding: 0; border: 0; border-radius: 16px; color: var(--ink); background: var(--paper); box-shadow: var(--lift); overflow: clip; }
 .ch-win[open] { view-transition-name: chip; }
 .ch-win::backdrop { background: color-mix(in oklch, oklch(25% 0.07 252) 46%, transparent); backdrop-filter: blur(3px); }
 ::view-transition-group(chip) { animation-duration: .5s; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
@@ -53,11 +53,11 @@
 .ch-check::before { content: ""; flex: none; width: 20px; height: 20px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--mute); transition: background .2s, box-shadow .2s; }
 .ch-check[aria-pressed="true"] { background: var(--field); }
 .ch-check[aria-pressed="true"]::before { background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 10.5 3.2 3.2L15 7'/%3E%3C/svg%3E"); box-shadow: none; }
-.ch-go { padding: 0 24px; font-size: 17px; font-weight: 760; letter-spacing: -0.015em; color: var(--paper); background: var(--action); cursor: pointer; transition: background .2s, transform .25s var(--expo); font-variant-numeric: tabular-nums; }
+.ch-go { padding: 0 24px; white-space: nowrap; font-size: 17px; font-weight: 760; letter-spacing: -0.015em; color: var(--paper); background: var(--action); cursor: pointer; transition: background .2s, transform .25s var(--expo); font-variant-numeric: tabular-nums; }
 .ch-go:hover { background: var(--action-hi); } .ch-go:active { transform: scale(.98); } .ch-go:disabled { opacity: .75; cursor: progress; }
 .ch-back { display: inline-grid; place-items: center; padding: 0 20px; font-size: 15px; font-weight: 660; background: var(--well); cursor: pointer; text-decoration: none; transition: background .2s; }
 .ch-back:hover { background: var(--line); } .ch-back svg { width: 16px; height: 16px; }
-.ch-s3 { grid-column: span 3; } .ch-s6 { grid-column: span 6; }
+.ch-s3 { grid-column: span 3; } .ch-s4 { grid-column: span 4; } .ch-s5 { grid-column: span 5; }
 .ch-err { grid-column: 1 / -1; min-height: 20px; padding: 0 6px; font-size: 13.5px; font-weight: 620; color: var(--bad); }
 .ch-err:empty { display: none; }
 
@@ -80,7 +80,7 @@
 @media (max-width: 700px) {
   .ch-who { grid-template-columns: auto minmax(0, 1fr); } .ch-open { grid-column: 1 / -1; grid-row: auto; margin-top: 12px; }
   .ch-win { width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0; max-height: 100dvh; overflow-y: auto; scrollbar-width: none; }
-  .ch-amts, .ch-check, .ch-s3, .ch-s6, .ch-card, .ch-side { grid-column: 1 / -1; }
+  .ch-amts, .ch-check, .ch-s3, .ch-s4, .ch-s5, .ch-card, .ch-side { grid-column: 1 / -1; }
   .ch-ty { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {

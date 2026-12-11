@@ -108,8 +108,8 @@ export function ChipWindow({ scope, path, group, presets, stripeKey, back }: { s
           }} /></div>
         <button type="button" className="ch-check" aria-pressed={monthly} onClick={() => setMonthly(!monthly)}>Make this monthly</button>
         <input className="ch-in ch-s3" placeholder="Your name" aria-label="Your name, optional" autoComplete="name" maxLength={40} value={name} onChange={event => setName(event.target.value)} />
-        <input className="ch-in ch-s6" placeholder="Say something nice" aria-label="Your message, optional" maxLength={200} value={message} onChange={event => setMessage(event.target.value)} />
-        <button className="ch-go ch-s3" disabled={asking} aria-busy={asking}><SeatsWord on={asking} word="Continue" plate>{cents ? `Continue · ${money(cents)}${per}` : 'Continue'}</SeatsWord></button>
+        <input className="ch-in ch-s5" placeholder="Say something nice" aria-label="Your message, optional" maxLength={200} value={message} onChange={event => setMessage(event.target.value)} />
+        <button className="ch-go ch-s4" disabled={asking} aria-busy={asking}><SeatsWord on={asking} word="Continue" plate>{cents ? `Continue · ${money(cents)}${per}` : 'Continue'}</SeatsWord></button>
         <p className="ch-err" role="alert">{error}</p>
       </form>}
 
