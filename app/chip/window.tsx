@@ -24,6 +24,13 @@ const LOOK = { theme: 'flat' as const, variables: { colorPrimary: '#17599f', col
 // Apple Pay and Google Pay alone in the wallet row. Stripe's type asks for every field by name; unset ones keep its defaults.
 const WALLETS = { buttonHeight: 48, buttonTheme: undefined, buttonType: undefined, layout: undefined, paymentMethodOrder: undefined, paymentMethods: { link: 'never' as const } };
 
+/** The amount on a button, on a small plate with a mark: a heart for a gift given once, two arrows going round for a monthly one. The button's own label says it in words. */
+function Sum({ monthly, children }: { monthly: boolean; children: React.ReactNode }) {
+  return <span className="ch-sum" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{monthly
+    ? <><path d="M15.6 8.2A6 6 0 0 0 4.9 6.6L3.6 8" /><path d="M3.4 4.6V8h3.4" /><path d="M4.4 11.8a6 6 0 0 0 10.7 1.6l1.3-1.4" /><path d="M16.6 15.4V12h-3.4" /></>
+    : <path d="M10 16.2s-6-3.5-6-7.9A3.3 3.3 0 0 1 10 6.4a3.3 3.3 0 0 1 6 1.9c0 4.4-6 7.9-6 7.9Z" fill="currentColor" stroke="none" />}</svg>{children}</span>;
+}
+
 /** Stripe's card form, the wallets, the email for the receipt and Pay. */
 function PayForm({ per, finishing, onPaid, onBack }: { /** " a month" on a monthly gift. */ per: string; /** Stripe took the payment and Loopd is asking it to be sure. */ finishing: boolean; onPaid: () => void; onBack: () => void }) {
   const state = useCheckoutElements();
@@ -43,7 +50,7 @@ function PayForm({ per, finishing, onPaid, onBack }: { /** " a month" on a month
       <ExpressCheckoutElement options={WALLETS} onConfirm={async event => { setBusy(true); setError(''); settle(await checkout.confirm({ expressCheckoutConfirmEvent: event, redirect: 'if_required' })); }} />
       <input className="ch-in" type="email" autoComplete="email" inputMode="email" placeholder="Email for your receipt" aria-label="Email for your receipt" maxLength={120} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} />
       <div className="ch-row"><button type="button" className="ch-back" aria-label="Back" onClick={onBack} disabled={busy}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5" /></svg></button>
-        <button className="ch-go" disabled={busy} aria-busy={busy}><SeatsWord on={busy} word="Paying" plate>Pay {checkout.total.total.amount}{per}</SeatsWord></button></div>
+        <button className="ch-go" disabled={busy} aria-busy={busy} aria-label={`Pay ${checkout.total.total.amount}${per || ' once'}`}><SeatsWord on={busy} word="Paying" plate>Pay<Sum monthly={!!per}>{checkout.total.total.amount}</Sum></SeatsWord></button></div>
       <p className="ch-err" role="alert">{error}</p>
     </form>
   </>;
@@ -109,7 +116,7 @@ export function ChipWindow({ scope, path, group, presets, stripeKey, back }: { s
         <button type="button" className="ch-check" aria-pressed={monthly} onClick={() => setMonthly(!monthly)}>Make this monthly</button>
         <input className="ch-in ch-s3" placeholder="Your name" aria-label="Your name, optional" autoComplete="name" maxLength={40} value={name} onChange={event => setName(event.target.value)} />
         <input className="ch-in ch-s5" placeholder="Say something nice" aria-label="Your message, optional" maxLength={200} value={message} onChange={event => setMessage(event.target.value)} />
-        <button className="ch-go ch-s4" disabled={asking} aria-busy={asking}><SeatsWord on={asking} word="Continue" plate>{cents ? `Continue · ${money(cents)}${per}` : 'Continue'}</SeatsWord></button>
+        <button className="ch-go ch-s4" disabled={asking} aria-busy={asking} aria-label={cents ? `Continue, ${money(cents)}${per || ' once'}` : 'Continue'}><SeatsWord on={asking} word="Continue" plate>Continue{cents > 0 && <Sum monthly={monthly}>{money(cents)}</Sum>}</SeatsWord></button>
         <p className="ch-err" role="alert">{error}</p>
       </form>}
 
@@ -123,7 +130,7 @@ export function ChipWindow({ scope, path, group, presets, stripeKey, back }: { s
               <span>{gift.kind === 'monthly' ? `${money(gift.giftCents)} a month to ${group}. The stop link ends it at any time.` : `${money(gift.giftCents)} is with ${group}. Your receipt is in your email.`}</span></div>}
         <button type="button" className="ch-back" onClick={shut}>Done</button>
         {stopLink ? <button type="button" className="ch-go" onClick={() => navigator.clipboard.writeText(stopLink).then(() => setCopied(true), () => setCopied(false))}>{copied ? 'Copied' : 'Copy the stop link'}</button>
-          : gift?.kind === 'once' && <button type="button" className="ch-go" disabled={asking} onClick={() => give('monthly', gift.giftCents)}><SeatsWord on={asking} word="Continue" plate>Make it {money(gift.giftCents)} a month</SeatsWord></button>}
+          : gift?.kind === 'once' && <button type="button" className="ch-go" disabled={asking} aria-label={`Make it ${money(gift.giftCents)} a month`} onClick={() => give('monthly', gift.giftCents)}><SeatsWord on={asking} word="Continue" plate>Make it monthly<Sum monthly>{money(gift.giftCents)}</Sum></SeatsWord></button>}
         <p className="ch-err" role="alert">{error}</p>
       </div>}
     </dialog>

@@ -87,7 +87,7 @@ it('shows anyone the group, one Chip in button, and a window with the three amou
   expect(screen.getByRole('dialog').hasAttribute('open')).toBe(true);
   for (const amount of ['$5', '$10', '$25']) expect(windowOf().getByRole('button', { name: amount })).toBeTruthy();
   expect(windowOf().getByRole('button', { name: '$10' }).getAttribute('aria-pressed')).toBe('true');
-  expect(windowOf().getByRole('button', { name: 'Continue · $10' })).toBeTruthy();
+  expect(windowOf().getByRole('button', { name: 'Continue, $10 once' })).toBeTruthy();
   preview('chip-give');
   fireEvent.click(windowOf().getByRole('button', { name: 'Close' }));
   expect(screen.getByRole('dialog', { hidden: true }).hasAttribute('open')).toBe(false);
@@ -141,7 +141,7 @@ it('refuses an amount out of range before anything is started', async () => {
   fireEvent.click(windowOf().getByRole('button', { name: 'Continue' }));
   expect(f.asked).toHaveLength(0);
   fireEvent.change(windowOf().getByLabelText('Another amount, $1 to $500'), { target: { value: '12.50' } });
-  expect(windowOf().getByRole('button', { name: 'Continue · $12.50' })).toBeTruthy();
+  expect(windowOf().getByRole('button', { name: 'Continue, $12.50 once' })).toBeTruthy();
 });
 
 it('gives monthly, with Loopd taking 3% of each month, and hands over the link that stops it', async () => {
