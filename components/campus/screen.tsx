@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { SignInHere, type Door } from './sign-in-here';
 import { QrCode } from './qr';
+import { PrintStillMap } from './print-still-map';
 import { LIVE } from '@/lib/qr';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -26,7 +27,6 @@ import { GetInk } from './join-plan';
 import { rememberMe } from '@/components/loading/last-bar';
 import { SeatsSmall, SeatsWord } from '@/components/loading/seats';
 import { PicturesWait } from '@/components/loading/pictures-wait';
-import { FrameWait } from '@/components/loading/frame-wait';
 import './deal-card.css';
 import './invite-panel.css';
 import { INK_PAGE } from '@/lib/campus/ink';
@@ -273,7 +273,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
   };
 
   const more = (ticket: Ticket) => {
-    const map = near || wide ? null : ticket.map, box = map && [map.lon - .0062, map.lat - .0026, map.lon + .0062, map.lat + .0026].map(n => n.toFixed(4)).join('%2C');
+    const map = near || wide ? null : ticket.map;
     const people = ticket.mine ? ticket.mine.members.filter(face => !face.me).map(face => ({ ...face, why: face.here ? 'Checked in' : 'In your group' })) : ticket.known;
     return <div className={`cs-regp ${map ? '' : 'wide'}`}><div className="cs-regd">
       {ticket.about && <p>{ticket.about}</p>}
@@ -285,7 +285,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
         {viewer?.admin && <li><b><button className="cs-btn sm" disabled={busy} aria-pressed={ticket.starred} aria-busy={busy && pressed === `star ${ticket.id}`} onClick={() => run(`star ${ticket.id}`, () => starAction(ticket.id))}>{say(`star ${ticket.id}`, ticket.starred ? 'Unstar' : 'Star', false)}</button></b>Only you see this. One starred plan at a time, first in the week.</li>}
         {ticket.link && <li><b><a href={ticket.link} target="_blank" rel="noopener noreferrer nofollow">{ticket.link.slice('https://'.length).split('/')[0]}</a></b>Event page</li>}
         {people.map((face, at) => <li className="who" key={at}><FaceDot face={face} /><span><b>{face.first}</b>{face.why}</span></li>)}</ul></div>
-      {map && <figure className="cs-map"><FrameWait key={box} title={`Map of ${map.name}`} loading="lazy" src={`https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${map.lat}%2C${map.lon}`} /><figcaption><b>{map.name}</b>{ticket.place !== map.name ? ticket.place : ''}</figcaption></figure>}
+      {map && <figure className="cs-map"><PrintStillMap key={`${map.lat},${map.lon}`} className="cs-still" at={[map.lat, map.lon]} venue={map.name} title={map.name} /><figcaption><b>{map.name}</b>{ticket.place !== map.name ? ticket.place : ''}</figcaption></figure>}
       <div className="cs-regact">{ticket.mine && ticket.action !== 'go' ? <>
           <small>{ticket.mine.registered ? 'You are registered, in Loopd. ' : 'You are in. '}A reward only unlocks for people who check in together, so bring them.{' '}
             {ticket.mine.canEdit && <Link className="quiet" href={`/c/${campus.slug}/post?plan=${ticket.id}`}>Change this plan</Link>}{' '}

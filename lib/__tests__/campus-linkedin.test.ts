@@ -45,8 +45,8 @@ describe('unlocking schools with a LinkedIn profile', () => {
     await pickFace(t.db, ana.personId, 39);
     await expect(pickFace(t.db, ana.personId, 38)).rejects.toThrow('Pick one of the animals.');
     const viewer = (await withPortalTestSession(ana.as, () => campusViewer()))!;
-    expect(viewer.campus?.slug).toBe('cornell');
-    expect(viewer.visits.sort()).toEqual([await campusId('cornell-tech'), await campusId('nyu')].sort());
+    expect(viewer.campus?.slug).toBe('cornell-tech');
+    expect(viewer.visits.sort()).toEqual([await campusId('cornell'), await campusId('weill-cornell'), await campusId('nyu')].sort());
     expect(mayUse(viewer, { id: await campusId('nyu') })).toBe(true);
     expect(mayUse(viewer, { id: await campusId('columbia') })).toBe(false);
     // Saving again replaces the schools: NYU is closed, Columbia opens.
@@ -125,7 +125,7 @@ describe('unlocking schools with a LinkedIn profile', () => {
     expect(await linkedinPeople(t.db)).toEqual([]);
     // Ana keeps the school her email is at; Omar, whom the profile let in, has no campus again.
     expect(await mascots(ana.personId)).toEqual(['Cornell bear']);
-    expect((await withPortalTestSession(ana.as, () => campusViewer()))!.campus?.slug).toBe('cornell');
+    expect((await withPortalTestSession(ana.as, () => campusViewer()))!.campus?.slug).toBe('cornell-tech');
     expect((await withPortalTestSession(omar.as, () => campusViewer()))!.campus).toBeNull();
   });
 });

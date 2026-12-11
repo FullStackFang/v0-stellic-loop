@@ -13,6 +13,9 @@ vi.mock('next/headers', () => ({ cookies: async () => ({ get: (k: string) => jar
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 const missing = new Error('NEXT_NOT_FOUND');
 vi.mock('next/navigation', () => ({ notFound: () => { throw missing; } }));
+// Who is looking: nobody by default; the admin where a test says so.
+const looking = vi.hoisted(() => ({ admin: false }));
+vi.mock('@/lib/campus/session', () => ({ campusViewer: async () => looking.admin ? { admin: true } : null }));
 const { default: DealPage } = await import('./[slug]/page');
 const { pledgeAction, forgetAction, inAction, picksAction, cantAction, goAction } = await import('./[slug]/actions');
 
@@ -21,7 +24,7 @@ beforeAll(async () => { t = await openTestDb(); setDb(t.db); });
 afterAll(async () => { setDb(null); await t?.close(); });
 beforeEach(async () => {
   vi.stubEnv('SESSION_SECRET', 'a-test-secret-of-length');
-  jar.clear();
+  jar.clear(); looking.admin = false;
   await t.db.query('truncate campus_pact_log, campus_pact_optout, campus_pact_mail, campus_pact_attendance, campus_pact_match, campus_pact_commit, campus_pact, campus_pact_invite, campus_pact_party, deal_pledge cascade');
 });
 afterEach(cleanup);
@@ -95,6 +98,20 @@ it('a plain RSVP (no steps) shows the count, the room, no deal, and keeps its on
   await page('humai-demo-day');
   expect(screen.getByText("You're in · #4")).toBeTruthy();
   expect(screen.getByText(/write to ab1@cornell.edu before it starts/)).toBeTruthy();
+});
+
+it('shows the admin who is in, by name where Loopd knows one, and nobody else', async () => {
+  await t.db.query("insert into contact(email,name,source) values('ana@cornell.edu','Ana Lopez','sign_in') on conflict (email) do update set name=excluded.name");
+  await pledge(t.db, 'humai-demo-day', 'ana@cornell.edu'); await pledge(t.db, 'humai-demo-day', 'zed@cornell.edu');
+  await page('humai-demo-day');
+  expect(screen.queryByText('Ana Lopez')).toBeNull();
+  expect(screen.queryByText('zed@cornell.edu')).toBeNull();
+  cleanup(); looking.admin = true;
+  await page('humai-demo-day');
+  expect(screen.getByText('only you see this')).toBeTruthy();
+  expect(screen.getAllByRole('listitem').filter(li => li.closest('.dl-names')).map(li => li.textContent)).toEqual(['Ana Lopezana@cornell.edu', 'zedzed@cornell.edu']);
+  expect(screen.getByRole('img', { name: 'Ana Lopez' })).toBeTruthy();
+  await t.db.query("delete from contact where email='ana@cornell.edu'");
 });
 
 it('an unknown deal is not found', async () => {

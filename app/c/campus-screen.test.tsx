@@ -134,7 +134,7 @@ describe('who sees whom', () => {
     cleanup();
     await campusOf(t.db, { personId: ben.personId, verifiedEmail: 'ben@cornell.edu' });
     await show(as(ana));
-    expect(screen.getByRole('img', { name: 'Ben' })).toHaveAttribute('data-school', cornell.name);
+    expect(screen.getByRole('img', { name: 'Ben' })).toHaveAttribute('data-school', 'Cornell Tech');   // a new Cornell email starts in New York
     expect(screen.getByRole('img', { name: 'Ben' })).toHaveAttribute('data-school-kit', 'cornell');
   });
   it('shows on the groups pages the same account card as the campus screen', async () => {
@@ -714,10 +714,10 @@ describe('the row and its panel', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Details' })[0]);
     expect(screen.getByText('Five-minute games, all levels.')).toBeInTheDocument();
     expect(screen.getByText(/Once 3 of you check in together/)).toBeInTheDocument();
-    expect(document.querySelector('iframe')).toBeNull();   // Willard Straight Hall is not a place Loopd knows
+    expect(screen.queryByRole('img', { name: /^Map of / })).toBeNull();   // Willard Straight Hall is not a place Loopd knows
     fireEvent.click(screen.getAllByRole('button', { name: 'Details' })[0]);
     expect(screen.queryByText('Five-minute games, all levels.')).toBeNull();
-    expect(document.querySelector('iframe')).toHaveAttribute('title', 'Map of Olin Library');
+    expect(screen.getByRole('img', { name: 'Map of Olin Library' })).toBeInTheDocument();
     expect(document.querySelectorAll('.cs-side')).toHaveLength(1);
     expect(document.querySelector('.cs-sheet')).toBeNull();
   });
@@ -912,7 +912,7 @@ describe('the pages', () => {
     // Signed in, it is the person's own bar: their account, on their own campus.
     render(await withPortalTestSession(ana, () => InkPage()));
     expect(screen.getByRole('button', { name: /Ana Lopez, Member/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/c/cornell');
+    expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/c/cornell-tech');   // a new Cornell email starts in New York
   });
   it('sends a signed-out visitor from the campus screen to sign in, and back', async () => {
     await world();
@@ -952,7 +952,7 @@ describe('the pages', () => {
     cleanup(); jar.cookies.delete(THANKED);
     // Someone with a school has the plain link, and no thanks.
     render(await withPortalTestSession(ana, () => doodles()));
-    expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/c/cornell');
+    expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/c/cornell-tech');
     expect(screen.queryByRole('region', { name: 'Signed up' })).toBeNull();
     cleanup();
     vi.stubEnv('LOOP_ADMIN', 'omar@gmail.com');

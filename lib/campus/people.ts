@@ -8,14 +8,14 @@ import { builtAnimals, NEEDS_PREMIUM, schoolsOfPerson } from './animal-tiers';
 import { hasInk } from './ink';
 import { CampusError } from './errors';
 import { listCampuses, type Campus } from './listings';
-import { schoolOf, schoolOfEmail } from './schools';
+import { FIRST_PART, schoolOf, schoolOfEmail } from './schools';
 import { nearestCampus, type Point } from './sections';
 
 /**
  * The campus a person belongs to (design D21). They are placed the first time they are seen, at the school their
  * verified email ends in, and stay there. Null for an address at no school: that person has no campus.
  * Where the school has more than one campus they are placed at the one nearest `near`, which is where they seem to be
- * (openspec loop-nyc-campus, design D2); with nothing to go on, at the school's first.
+ * (openspec loop-nyc-campus, design D2); with nothing to go on, at the school's FIRST_PART (New York for Cornell), else the school itself.
  */
 export async function campusOf(db: Db, who: { personId: string; verifiedEmail: string | null }, near?: Point | null): Promise<Campus | null> {
   const campuses = await listCampuses(db);
@@ -24,7 +24,7 @@ export async function campusOf(db: Db, who: { personId: string; verifiedEmail: s
   if (!id) {
     const school = schoolOfEmail(campuses, who.verifiedEmail);
     if (!school) return null;
-    const home = nearestCampus(campuses.filter(each => schoolOf(each.slug) === school.slug), near) ?? school;
+    const home = nearestCampus(campuses.filter(each => schoolOf(each.slug) === school.slug), near) ?? campuses.find(each => each.slug === FIRST_PART[school.slug]) ?? school;
     await db.query('insert into campus_person(person_id,campus_id) values($1,$2) on conflict do nothing', [who.personId, home.id]);
     id = await placed();
   }

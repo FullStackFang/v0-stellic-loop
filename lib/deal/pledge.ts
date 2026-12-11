@@ -1,4 +1,5 @@
 import type { Q } from '@/lib/db';
+import { UNNAMED } from '@/lib/emba/member-name';
 
 // A group deal anyone reaches from a QR code (/deal/[slug]): they type a school email and say "I'm in". No sign-in;
 // the organizer reads the list (table deal_pledge) and writes to people by hand. public/demo/mockups-granny-annies.html.
@@ -72,6 +73,18 @@ export async function pledge(q: Q, slug: string, email: string): Promise<number>
 export async function pledgeCount(q: Q, slug: string): Promise<number> {
   const { rows: [row] } = await q.query<{ n: number }>('select count(*)::int as n from deal_pledge where slug=$1', [slug]);
   return row.n;
+}
+
+/**
+ * Who has said I'm in, first in first, for the admin alone: each email with a name where Loopd knows one (the Loopd account
+ * signed in with that email, else the class directory's contact for it). Nobody else is shown the emails.
+ */
+export async function pledgers(q: Q, slug: string): Promise<{ email: string; name: string | null }[]> {
+  const { rows } = await q.query<{ email: string; name: string | null }>(
+    `select d.email, coalesce(nullif(p.name, $2), c.preferred, c.name) as name from deal_pledge d
+       left join contact c on c.email = d.email left join person p on p.id = c.person_id
+      where d.slug = $1 order by d.created_at, d.email`, [slug, UNNAMED]);
+  return rows;
 }
 
 /** This email's place in line (1 = first in), or null when it has not said I'm in. */

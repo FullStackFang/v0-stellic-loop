@@ -104,26 +104,27 @@ describe('a person belongs to the school of their email', () => {
     expect((await t.db.query('select 1 from campus_person')).rows).toHaveLength(0);
     vi.stubEnv('LOOP_ADMIN', 'user_omar');
     const admin = (await withPortalTestSession(omar, () => campusViewer()))!;
-    expect(admin).toMatchObject({ admin: true, campus: { slug: 'cornell' } });
+    expect(admin).toMatchObject({ admin: true, campus: { slug: 'cornell-tech' } });   // the default campus is New York
     expect(mayUse(admin, cornell)).toBe(true);
     expect(mayUse(admin, (await listCampuses(t.db)).find(campus => campus.slug === 'nyu')!)).toBe(true);
   });
-  it('lets a Cornell person look at Cornell Tech without moving there, and nobody is placed there by their email', async () => {
+  it('starts a Cornell person in New York and lets them look at Ithaca without moving there', async () => {
     const { id } = await makePerson(t.db, 'Sam'), sam = who({ personId: id });
-    const all = await listCampuses(t.db), tech = all.find(campus => campus.slug === 'cornell-tech')!, nyu = all.find(campus => campus.slug === 'nyu')!;
+    const all = await listCampuses(t.db), ithaca = all.find(campus => campus.slug === 'cornell')!, nyu = all.find(campus => campus.slug === 'nyu')!;
     expect(schoolOfEmail(all, 'sam@cornell.edu')?.slug).toBe('cornell');
     const viewer = (await withPortalTestSession(sam, () => campusViewer()))!;
     // Weill Cornell is a campus of Cornell too (openspec events-across-cornell, design D1).
     const weill = all.find(campus => campus.slug === 'weill-cornell')!;
-    expect(viewer).toMatchObject({ campus: { slug: 'cornell' }, kit: 'cornell', visits: [tech.id, weill.id] });
-    expect(mayUse(viewer, tech)).toBe(true);
+    expect(viewer).toMatchObject({ campus: { slug: 'cornell-tech' }, kit: 'cornell' });
+    expect([...viewer.visits].sort()).toEqual([ithaca.id, weill.id].sort());
+    expect(mayUse(viewer, ithaca)).toBe(true);
     expect(mayUse(viewer, nyu)).toBe(false);
     // Opening the other campus does not move them.
-    expect((await campusOf(t.db, sam))?.slug).toBe('cornell');
+    expect((await campusOf(t.db, sam))?.slug).toBe('cornell-tech');
     const { id: other } = await makePerson(t.db, 'Noor');
     const noor = (await withPortalTestSession(who({ personId: other, subject: 'user_noor', verifiedEmail: 'noor@nyu.edu' }), () => campusViewer()))!;
     expect(noor.visits).toEqual([]);
-    expect(mayUse(noor, tech)).toBe(false);
+    expect(mayUse(noor, ithaca)).toBe(false);
   });
   it('moves a person to another campus of their school when they ask, and to no other school', async () => {
     const { id } = await makePerson(t.db, 'Sam'), sam = who({ personId: id });
@@ -141,13 +142,13 @@ describe('a person belongs to the school of their email', () => {
     expect((await campusOf(t.db, sam))?.slug).toBe('cornell');
     expect((await t.db.query('select 1 from campus_person where person_id=$1', [id])).rows).toHaveLength(1);
   });
-  it('places a new person at the nearer campus of their school, and at the school itself when nothing says where they are', async () => {
+  it('places a new person at the nearer campus of their school, and in New York when nothing says where a Cornell person is', async () => {
     const NEW_YORK: [number, number] = [-73.99, 40.73], SYRACUSE: [number, number] = [-76.15, 43.05];
     const place = async (name: string, email: string, near?: [number, number] | null) => (await campusOf(t.db, { personId: (await makePerson(t.db, name)).id, verifiedEmail: email }, near))?.slug;
     expect(await place('Tess', 'tess@cornell.edu', NEW_YORK)).toBe('cornell-tech');
     expect(await place('Ira', 'ira@cornell.edu', SYRACUSE)).toBe('cornell');
-    expect(await place('Sam', 'sam@cornell.edu', null)).toBe('cornell');
-    expect(await place('Una', 'una@cornell.edu')).toBe('cornell');
+    expect(await place('Sam', 'sam@cornell.edu', null)).toBe('cornell-tech');
+    expect(await place('Una', 'una@cornell.edu')).toBe('cornell-tech');
     // A school with one campus places there wherever the person is.
     expect(await place('Noor', 'noor@nyu.edu', SYRACUSE)).toBe('nyu');
     expect(await place('Gus', 'gus@gmail.com', NEW_YORK)).toBeUndefined();

@@ -3,11 +3,12 @@
 import { useEffect, useRef } from 'react';
 import type { Map as GlMap, Marker, StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import './print-still-map.css';
 import { GLYPHS, OMT, paints, printLayers, swatches } from '@/lib/campus/print-map';
 
-// Where the deal is, printed in the campus map's Print look (lib/campus/print-map.ts), with the venue as a postage
-// stamp in the hot ink on the spot. A still picture: no dragging or zooming, the directions link above does the rest.
-export function DealMap({ at, venue, title }: { at: [number, number]; venue: string; title: string }) {
+// Where a place is, printed in the campus map's Print look (lib/campus/print-map.ts), with the place as a postage stamp
+// in the hot ink on the spot. A still picture: no dragging or zooming. The deal page and a plan's Details use it.
+export function PrintStillMap({ at, venue, title, className = 'dl-map' }: { at: [number, number]; venue: string; title: string; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let gone = false, made: GlMap | null = null;
@@ -27,5 +28,5 @@ export function DealMap({ at, venue, title }: { at: [number, number]; venue: str
     });
     return () => { gone = true; made?.remove(); };
   }, [at, venue]);
-  return <div className="dl-map dl-sheet" ref={box} role="img" aria-label={`Map of ${title}`} />;
+  return <div className={`${className} dl-sheet`} ref={box} role="img" aria-label={`Map of ${title}`} />;
 }

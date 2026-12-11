@@ -77,18 +77,18 @@ describe('the door', () => {
   it('signed in, goes on to the person\'s own school; the admin from no school to the default campus', async () => {
     await expect(withPortalTestSession(await signedIn('Noor', 'noor@stern.nyu.edu'), () => FrontDoor())).rejects.toEqual(sentTo('/c/nyu'));
     vi.stubEnv('LOOP_ADMIN', 'user_fay');
-    await expect(withPortalTestSession(await signedIn('Fay', 'fay@gmail.com'), () => FrontDoor())).rejects.toEqual(sentTo('/c/cornell'));
+    await expect(withPortalTestSession(await signedIn('Fay', 'fay@gmail.com'), () => FrontDoor())).rejects.toEqual(sentTo('/c/cornell-tech'));
   });
   it('signed in, goes back to the campus of their school they were last looking at, and to no campus they may not open', async () => {
     const sam = await signedIn('Sam', 'sam@cornell.edu');
-    jar.at = 'cornell-tech';
-    await expect(withPortalTestSession(sam, () => FrontDoor())).rejects.toEqual(sentTo('/c/cornell-tech'));
-    expect((await withPortalTestSession(sam, () => lookingAt()))?.slug).toBe('cornell-tech');
-    // Looking does not move them: New York is still not their own.
-    expect((await withPortalTestSession(sam, () => campusViewer()))?.campus?.slug).toBe('cornell');
+    jar.at = 'cornell';
+    await expect(withPortalTestSession(sam, () => FrontDoor())).rejects.toEqual(sentTo('/c/cornell'));
+    expect((await withPortalTestSession(sam, () => lookingAt()))?.slug).toBe('cornell');
+    // Looking does not move them: Ithaca is still not their own, New York is.
+    expect((await withPortalTestSession(sam, () => campusViewer()))?.campus?.slug).toBe('cornell-tech');
     for (const other of ['nyu', 'nowhere', '../x']) {
       jar.at = other;
-      await expect(withPortalTestSession(sam, () => FrontDoor())).rejects.toEqual(sentTo('/c/cornell'));
+      await expect(withPortalTestSession(sam, () => FrontDoor())).rejects.toEqual(sentTo('/c/cornell-tech'));
     }
     // The admin, who has no school, goes back to wherever they were.
     vi.stubEnv('LOOP_ADMIN', 'user_fay'); jar.at = 'cornell-tech';

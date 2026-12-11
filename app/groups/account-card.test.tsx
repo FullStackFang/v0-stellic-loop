@@ -50,9 +50,9 @@ it('a groups page and a campus page draw the same account card as the week page,
     await t.db.query("insert into emba_role(org_id,loop_id,person_id,role) values($1,$2,$3,'member')", [org.id, loop.id, who.personId]);
   }
   const viewer = (await withPortalTestSession(ana, () => campusViewer()))!;
-  expect(viewer.campus?.slug).toBe('cornell');
+  expect(viewer.campus?.slug).toBe('cornell-tech');   // a new Cornell email starts in New York
   await pickFace(t.db, ana.personId, 3);
-  const cornell = (await findCampus(t.db, 'cornell'))!;
+  const cornell = (await findCampus(t.db, 'cornell-tech'))!;
   for (const ago of [48, 24]) {
     const at = new Date(Date.now() - ago * 3600000), listing = (await addHandListing(t.db, { campusId: cornell.id, title: `Run ${ago}`, startsAt: at.toISOString() })).id;
     const { token } = await imIn(t.db, ana.personId, listing, at); await joinByToken(t.db, ben.personId, token, at);

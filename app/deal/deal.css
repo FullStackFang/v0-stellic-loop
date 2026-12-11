@@ -71,20 +71,12 @@
 .dl-about .dl-deal-top { margin: 0; }
 .dl-about p { padding: 14px 18px 16px; font-size: 16px; line-height: 1.55; max-width: 62ch; }
 .dl-map { display: block; width: 100%; height: 200px; border: 0; border-radius: 18px; box-shadow: var(--cs-soft); background: var(--cs-line); }
-/* On the map (app/deal/[slug]/map.tsx, the Print look): the venue as the hot-ink stamp, an ink dot on the door. */
-.dl-stamp.dl-pin { display: grid; justify-items: center; }
-.dl-stamp.dl-pin::after { content: ""; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--cs-ink); box-shadow: 0 0 0 2.5px var(--pp); }
 
 /* Who's in: a printed floor plan in the campus map's Print look (app/c/campus.css .cs-near, approved 2026-11-18):
    warm paper with tooth, a band with a small caps line and a wide heading over a double ink rule, rooms and chairs
    drawn in ink with the school colour printed a little off register under them, halftone where it is not open yet,
    and the count to the back room as a perforated postage stamp in the hot ink. The halftone and stamp slide back as
    the count climbs from the first step to the second. */
-.dl-sheet { --pp: #f0e8d4; --card: #fbf7ec; --hot: #ff5a43; --second: color-mix(in oklab, var(--cs-field) 60%, var(--cs-field-shadow)); --soft: color-mix(in oklab, var(--cs-ink) 22%, transparent);
-  position: relative; isolation: isolate; overflow: hidden; border-radius: var(--cs-r); color: var(--cs-ink); background: var(--pp); box-shadow: var(--cs-soft-hi); }
-:root[data-kit="cornell"] .dl-sheet { --hot: oklch(90% 0.17 98); }
-.dl-sheet::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; mix-blend-mode: multiply;
-  background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgb(150 120 70 / .16)), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3  0 0 0 0 .28  0 0 0 0 .24  0 0 0 -1.25 .27'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
 .dl-band { position: relative; z-index: 1; padding: 11px 16px 9px; box-shadow: 0 1.5px 0 var(--cs-ink), 0 4.5px 0 var(--pp), 0 5.5px 0 var(--cs-ink); }
 .dl-band p { margin-bottom: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-stretch: 88%; font-size: 10.5px; font-weight: 640; letter-spacing: .1em; text-transform: uppercase; opacity: .75; }
 .dl-band h2 { font-stretch: 118%; font-weight: 820; font-size: 24px; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; }
@@ -94,6 +86,9 @@
 .dl-room h3 span { font-variant-numeric: tabular-nums; }
 .dl-chairs { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px 5px; }
 .dl-chairs > * { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 50%; }
+/* The names, for the admin alone: one line each, the name then the email, in the order they said I'm in. */
+.dl-names { display: grid; gap: 4px; padding-left: 22px; font-size: 14px; } .dl-names li::marker { font-variant-numeric: tabular-nums; font-size: 12px; }
+.dl-names b { font-weight: 640; margin-right: 8px; } .dl-names small { font-size: 12.5px; opacity: .7; overflow-wrap: anywhere; }
 .dl-chair { background: var(--card); box-shadow: inset 0 0 0 1.4px var(--cs-ink), 1.5px 1.5px 0 var(--second); }
 .dl-chair.back { background: radial-gradient(circle, var(--second) 30%, transparent 36%) 0 0 / 4px 4px, var(--card); }
 .dl-face { object-fit: cover; background: var(--card); box-shadow: 0 0 0 1.4px var(--cs-ink), 2px 2px 0 1.4px var(--second); animation: dl-sit .55s cubic-bezier(.34, 1.56, .64, 1) both; }
@@ -103,12 +98,6 @@
 /* Not open yet: halftone in the school colour over the back room, with the stamp on it. */
 .dl-door { position: absolute; inset: 28px 6px 6px; display: grid; place-items: center; background: radial-gradient(circle, var(--second) 34%, transparent 40%) 0 0 / 6px 6px, color-mix(in oklab, var(--pp) 70%, transparent); clip-path: inset(0 0 0 var(--open, 0%)); animation: dl-door 1.4s var(--cs-expo) .2s both; }
 @keyframes dl-door { from { clip-path: inset(0 0 0 0); } }
-.dl-stamp { display: block; filter: drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(2px 2.5px 0 var(--soft)); rotate: -3deg; }
-.dl-stamp > span { position: relative; display: grid; justify-items: center; gap: 2px; padding: 11px 16px 10px; line-height: 1; background: var(--hot);
-  mask: linear-gradient(#000 0 0) center / calc(100% - 6px) calc(100% - 6px) no-repeat, radial-gradient(circle 2.1px at 50% 50%, #0000 94%, #000) -3px -3px / 6px 6px; }
-.dl-stamp > span::before { content: ""; position: absolute; inset: 5.5px; box-shadow: inset 0 0 0 1.2px var(--cs-ink); }
-.dl-stamp b { font-stretch: 112%; font-size: 17px; font-weight: 820; letter-spacing: -0.03em; white-space: nowrap; }
-.dl-stamp small { font-stretch: 86%; font-size: 8.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
 
 /* On a phone the sign-up comes before how it works, so I'm in is on the first screen. */
 @media (max-width: 899px) { .dl-how { order: 2; } .dl-join { order: 1; } }

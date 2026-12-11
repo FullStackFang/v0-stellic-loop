@@ -3,13 +3,14 @@ import type { CSSProperties } from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
-import { DEALS, cookieName, type Deal, type Step, dealReady, placeOf, pledgeCount, schoolEmail } from '@/lib/deal/pledge';
+import { DEALS, cookieName, type Deal, type Step, dealReady, placeOf, pledgeCount, pledgers, schoolEmail } from '@/lib/deal/pledge';
+import { campusViewer } from '@/lib/campus/session';
 import { deckCards, faceOf, mineOn, pactReady } from '@/lib/campus/pact';
 import { fromOf, fromToken } from '@/lib/campus/pact-send';
 import { appUrl } from '@/lib/url';
 import { forgetAction } from './actions';
 import { PledgeForm } from './form';
-import { DealMap } from './map';
+import { PrintStillMap } from '@/components/campus/print-still-map';
 import { PactAnswer, type PactProps } from './pact';
 
 // A group deal opened from a QR code. On a laptop the whole page fits one screen: the title, a row of when / where /
@@ -61,6 +62,9 @@ export default async function DealPage({ params, searchParams }: Props) {
   const count = ready ? await pledgeCount(db(), slug) : 0;
   const email = schoolEmail((await cookies()).get(cookieName(slug))?.value ?? '');
   const place = ready && email ? await placeOf(db(), slug, email) : null;
+  // The admin sees who they are: a name on each face and the list under the room. Everyone else sees animals only.
+  const admin = !!(await campusViewer().catch(() => null))?.admin, who = admin && ready ? await pledgers(db(), slug) : null;
+  const named = (at: number) => who?.[at] ? who[at].name ?? who[at].email : undefined;
   // No steps: a plain RSVP. The card says how many are coming and the room has a seat for each, with room to spare.
   const [first, second] = deal.steps, rsvp = !first, on = rsvp || count >= first.at;
   const togo = (step: Step) => count >= step.at ? `${step.label} · on` : `${step.label} · ${step.at - count} to go`;
@@ -70,7 +74,7 @@ export default async function DealPage({ params, searchParams }: Props) {
   // A chair: an animal once someone sits in it, otherwise empty (paler in the back room).
   const chairs = (from: number, to: number, back = false) => Array.from({ length: to - from }, (_, k) => from + k < count
     // eslint-disable-next-line @next/next/no-img-element -- an icon from public/animals
-    ? <img key={k} className="dl-face" style={{ animationDelay: `${(from + k) * 45}ms` }} src={`/animals/${String((from + k) % 48 + 1).padStart(2, '0')}.webp`} alt="" />
+    ? <img key={k} className="dl-face" style={{ animationDelay: `${(from + k) * 45}ms` }} src={`/animals/${String((from + k) % 48 + 1).padStart(2, '0')}.webp`} alt={named(from + k) ?? ''} title={named(from + k)} />
     : <i key={k} className={`dl-chair${back ? ' back' : ''}`} />);
   const open = second ? Math.max(0, Math.min(1, (count - first.at) / (second.at - first.at))) : 0;
 
@@ -115,7 +119,7 @@ export default async function DealPage({ params, searchParams }: Props) {
       {/* eslint-disable-next-line @next/next/no-img-element -- one fixed picture, already sized for the page */}
       <img src={deal.photo} alt={deal.title} />
     </figure>}
-    <DealMap at={deal.at} venue={venue} title={deal.where} />
+    <PrintStillMap at={deal.at} venue={venue} title={deal.where} />
 
     <section className="dl-deal" aria-label="The deal">
       <p className="dl-deal-top"><span>{rsvp ? 'RSVP' : 'Group deal'}</span><span>{count} in</span></p>
@@ -156,6 +160,10 @@ export default async function DealPage({ params, searchParams }: Props) {
           {count < second.at && <div className="dl-door" style={{ '--open': `${Math.round(open * 100)}%` } as CSSProperties}>
             <span className="dl-stamp"><span><b>{second.at - count} more</b><small>opens the door</small></span></span>
           </div>}
+        </div>}
+        {who && who.length > 0 && <div className="dl-room">
+          <h3>Names <span>only you see this</span></h3>
+          <ol className="dl-names">{who.map(each => <li key={each.email}><b>{each.name ?? each.email.split('@')[0]}</b><small>{each.email}</small></li>)}</ol>
         </div>}
       </div>
     </section>

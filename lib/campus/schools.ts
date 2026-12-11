@@ -34,5 +34,7 @@ export const SWAP_TICKET: Record<string, { title: string; line: string; mark: 't
  */
 export const AT_COOKIE = 'loop-at';
 
-/** The campus shown to a signed-in person whose email is at none of the schools. */
-export const DEFAULT_CAMPUS = 'cornell';
+/** The campus shown to a signed-in person whose email is at none of the schools (the admin's start): New York, where the pilot runs (founder, 2026-12-10). */
+export const DEFAULT_CAMPUS = 'cornell-tech';
+/** Where a new person of a school is placed when nothing says which of its campuses is nearer: Cornell's is New York, not Ithaca (founder, 2026-12-10). */
+export const FIRST_PART: Record<string, string> = { cornell: 'cornell-tech' };

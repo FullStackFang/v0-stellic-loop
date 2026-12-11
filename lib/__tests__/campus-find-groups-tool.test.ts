@@ -126,13 +126,13 @@ describe('find_groups', () => {
     const { ana } = await world(), s = await connect(ana);
     try {
       const answer = await s.call('find_groups', { about: ['falconry'] });
-      expect(answer.text).toMatch(/Nothing at Cornell fits those yet/);
-      expect(answer.text).toContain('/c/cornell');
+      expect(answer.text).toMatch(/Nothing at Cornell Tech fits those yet/);
+      expect(answer.text).toContain('/c/cornell-tech');
       expect(answer.data).toMatchObject({ groups: [], event: null, wants: [] });
     } finally { await s.close(); }
   });
   it('includes the one event this week that fits', async () => {
-    const { ana } = await world(), cornell = (await findCampus(t.db, 'cornell'))!;
+    const { ana } = await world(), cornell = (await findCampus(t.db, 'cornell-tech'))!;   // Ana starts in New York
     await addHandListing(t.db, { campusId: cornell.id, title: 'Thursday trivia night', startsAt: '2099-03-06T01:00:00Z', endsAt: null });
     const s = await connect(ana);
     try {
