@@ -10,7 +10,7 @@
 // The animals' sheet is asked for here, before the game's scripts have come, so it is on its way from the first moment.
 // A small screen takes the small sheet. The game below takes this same picture.
 var congaCell = Math.min(innerWidth, innerHeight * 1.25) / 760 * Math.min(2, devicePixelRatio || 1) > 1.4 ? 192 : 96;
-var congaSheet = Object.assign(new Image(), { fetchPriority: 'high', src: './conga/animals-' + congaCell + '.v2.webp' });
+var congaSheet = Object.assign(new Image(), { fetchPriority: 'high', src: './conga/animals-' + congaCell + '.v3.webp' });
 </script>
 <style>
 @font-face { font-family: Archivo; src: url(/fonts/Archivo.ttf); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
@@ -309,7 +309,7 @@ const C = { field: css('--field'), ink: css('--ink'), paper: css('--paper'), act
 // It was asked for in the page's head (congaSheet). The version is in the name so the file can be kept by the browser for good.
 // The faces on the cards take it only once it is whole (.face in the style); the field draws a blot in its place till then.
 const COLS = 7, ROWS = 7, SHEET = window.congaCell ?? 96;
-const sheet = window.congaSheet ?? Object.assign(new Image(), { src: `./conga/animals-${SHEET}.v2.webp` });
+const sheet = window.congaSheet ?? Object.assign(new Image(), { src: `./conga/animals-${SHEET}.v3.webp` });
 sheet.decode().catch(() => {}).then(() => { document.documentElement.style.setProperty('--sheet', `url(${sheet.src})`); document.documentElement.classList.add('in'); stale = true; });
 // Who is playing, for someone signed in (app/conga): whether they have Ink (`ink`) or Ink+ (`plus`), their school, and the animals that are theirs to
 // play as, the one they wear on campus first. `chosen` is the one in their seat. Face 0 is a made pet, a picture apart from the sheet.
