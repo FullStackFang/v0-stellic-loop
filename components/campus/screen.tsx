@@ -434,10 +434,10 @@ export function CampusScreen({ screen, groups, club = null, signInHref, door, op
 /** Whether a campus is open to the person: signed out (to look), the admin, or anyone with a school. Someone signed in with an email at no school has the games alone. */
 export const atSchool = (viewer: Screen['viewer']) => !viewer || viewer.admin || !!viewer.schools.home || viewer.schools.added.length > 0;
 
-export function CampusBar({ screen, groups = [], club = null, signInHref, door, signOut = null, on, swap, children }: { screen: Screen; /** The person's groups, named in the bar as on the groups pages. */ groups?: BarGroup[]; /** The person's official clubs: the bar's club pill. */ club?: BarClub | null; signInHref: string; /** With it, "Sign in" opens the sign-in card over the page in place of going to the sign-in page. */ door?: Door; signOut?: ReactNode; on?: 'week' | 'ink' | 'doodles' | 'organizers'; swap?: SwapCampus[]; children?: ReactNode }) {
+export function CampusBar({ screen, groups = [], club = null, signInHref, door, signOut = null, on, swap, lean, children }: { screen: Screen; /** A shared event's page: the bar without its links (TopBar lean). */ lean?: boolean; /** The person's groups, named in the bar as on the groups pages. */ groups?: BarGroup[]; /** The person's official clubs: the bar's club pill. */ club?: BarClub | null; signInHref: string; /** With it, "Sign in" opens the sign-in card over the page in place of going to the sign-in page. */ door?: Door; signOut?: ReactNode; on?: 'week' | 'ink' | 'doodles' | 'organizers'; swap?: SwapCampus[]; children?: ReactNode }) {
   const { campus, viewer } = screen;
   // The groups pages' links are in the card for anyone who has a group, as they are on those pages.
-  return <TopBar home={`/c/${campus.slug}`} on={on} club={club} member={groups.length > 0} plus={viewer?.plan === 'plus' || viewer?.admin} school={atSchool(viewer)}
+  return <TopBar home={`/c/${campus.slug}`} on={on} club={club} member={groups.length > 0} plus={viewer?.plan === 'plus' || viewer?.admin} school={atSchool(viewer)} lean={lean}
     account={viewer ? <Account screen={screen} signOut={signOut} swap={swap} groups={groups.length > 0} /> : door ? <SignInHere {...door} /> : <Link className="cs-btn sm go" href={signInHref}>Sign in</Link>}>{children}</TopBar>;
 }
 

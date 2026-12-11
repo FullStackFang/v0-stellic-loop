@@ -26,7 +26,7 @@ export type PactAbout = {
   time: string;
   /** The place by its short name: "Granny Annie's". The address is on the event's page. */
   where: string;
-  /** The deal: what everyone gets once `at` people are in. Null for an event with no deal. */
+  /** The deal: what everyone gets once `at` people are in (at 0: everyone in, from the first). Null for an event with no deal. */
   offer: { line: string; at: number } | null;
   /** How many are in so far. */
   going: number;
@@ -58,12 +58,13 @@ const dateTile = (about: PactAbout) => `<table role="presentation" width="44" ce
 <tr><td align="center" style="background:${SOFT};padding:3px 0 2px;font:600 9.5px/1 ${FONT};color:${MUTE};letter-spacing:.06em">${esc(about.date.month.toUpperCase())}</td></tr>
 <tr><td align="center" style="padding:5px 0 6px;font:500 17px/1 ${FONT};color:${INK}">${esc(about.date.day)}</td></tr></table>`;
 /** The one lime thing: how many are in, of how many it takes. */
-const countTile = (going: number, at: number) => `<table role="presentation" width="44" cellpadding="0" cellspacing="0" style="width:44px;border-radius:9px;border-collapse:separate;overflow:hidden;background:${FIELD}">
+const countTile = (going: number, at: number | null) => `<table role="presentation" width="44" cellpadding="0" cellspacing="0" style="width:44px;border-radius:9px;border-collapse:separate;overflow:hidden;background:${FIELD}">
 <tr><td align="center" style="padding:7px 0 1px;font:700 17px/1 ${FONT};color:${INK}">${going}</td></tr>
-<tr><td align="center" style="padding:0 0 7px;font:600 9.5px/1 ${FONT};color:${INK};letter-spacing:.02em">of ${at}</td></tr></table>`;
+<tr><td align="center" style="padding:0 0 7px;font:600 9.5px/1 ${FONT};color:${INK};letter-spacing:.02em">${at === null ? 'in' : `of ${at}`}</td></tr></table>`;
 function dealRow(about: PactAbout): string {
   if (!about.offer) return '';
   const left = about.offer.at - about.going;
+  if (about.offer.at <= 0) return `<div style="height:14px;font-size:0;line-height:0">&nbsp;</div>${row(countTile(about.going, null), about.offer.line, 'For everyone who says they’re in')}`;
   return `<div style="height:14px;font-size:0;line-height:0">&nbsp;</div>${row(countTile(about.going, about.offer.at), about.offer.line, left > 0 ? `${left} more and it’s on` : 'It’s on')}`;
 }
 /** Two answers side by side. The first is the main one. */
@@ -95,7 +96,7 @@ ${rule(18, 18)}
 }
 
 const when = (about: PactAbout) => `${about.date.full} · ${about.time} · ${about.where}`;
-const told = (about: PactAbout) => [about.title, when(about), ...(about.offer ? [`${about.offer.line} once ${about.offer.at} are in. ${about.going} so far.`] : [])];
+const told = (about: PactAbout) => [about.title, when(about), ...(about.offer ? [about.offer.at <= 0 ? `${about.offer.line} for everyone in. ${about.going} so far.` : `${about.offer.line} once ${about.offer.at} are in. ${about.going} so far.`] : [])];
 const plain = (lines: string[], buttons: [string, string][], links: PactLinks) =>
   [...lines, '', ...buttons.map(([label, url]) => `${label}: ${url}`), '', `See the event: ${links.page}`, `Privacy: ${links.privacy}`, `Don’t send me these: ${links.stop}`].join('\n');
 

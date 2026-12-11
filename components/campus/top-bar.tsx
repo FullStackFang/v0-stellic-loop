@@ -23,8 +23,8 @@ import { LinkWait } from '@/components/loading/link-wait';
  * The bar tells the loading state what it shows (components/loading/last-bar.ts), so the next page's loading state can
  * draw it again. `going` is for that copy: the address of the link that was pressed, which is marked in place of `on`.
  */
-export function TopBar({ home = '/', on, member = false, plus = false, school = true, club = null, going, account, children }: { home?: string; /** The person's official clubs: one dark pill before "Claim your club", beside the menu on a phone. None, no pill. */ club?: BarClub | null; on?: string; going?: string; /** Whether the campus is theirs: false for someone signed in with an email at no school. */ school?: boolean; /** Whether the person is in a group, and so has assistants to connect. */ member?: boolean; /** Whether they have Ink+, which Assistants is part of: the link then goes straight there. */ plus?: boolean; /** The end of the bar: the account card, or the way in. */ account: ReactNode; /** What a page puts before the account. */ children?: ReactNode }) {
-  useEffect(() => { if (going === undefined) rememberBar({ home, on, member, plus, school, club, account }); });
+export function TopBar({ home = '/', on, member = false, plus = false, school = true, club = null, going, account, lean = false, children }: { home?: string; /** A shared event's page (a deal, an invitation): the wordmark and the account only, no links that lead away from it. */ lean?: boolean; /** The person's official clubs: one dark pill before "Claim your club", beside the menu on a phone. None, no pill. */ club?: BarClub | null; on?: string; going?: string; /** Whether the campus is theirs: false for someone signed in with an email at no school. */ school?: boolean; /** Whether the person is in a group, and so has assistants to connect. */ member?: boolean; /** Whether they have Ink+, which Assistants is part of: the link then goes straight there. */ plus?: boolean; /** The end of the bar: the account card, or the way in. */ account: ReactNode; /** What a page puts before the account. */ children?: ReactNode }) {
+  useEffect(() => { if (going === undefined && !lean) rememberBar({ home, on, member, plus, school, club, account }); });
   // On a phone the links fold into a menu (app/c/campus.css). It closes when a link is pressed, on Escape, and on a press anywhere else.
   const [menu, setMenu] = useState(false);
   useEffect(() => {
@@ -35,6 +35,7 @@ export function TopBar({ home = '/', on, member = false, plus = false, school = 
   }, [menu]);
   /** Whether a link is the page: the one pressed, in the copy a loading state draws; else the one the page says. */
   const at = (href: string, here: boolean) => (going === undefined ? here : going === href) ? 'page' as const : undefined;
+  if (lean) return <header className="cs-nav"><span className="cs-wm"><Rings />Loopd</span><div className="cs-nav-end">{account}</div><HeldInk /></header>;
   return <header className="cs-nav">
     <Link className="cs-wm" href={home}><Rings />Loopd</Link>
     {club && <ClubPill club={club} phone />}

@@ -5,9 +5,13 @@ import { UNNAMED } from '@/lib/emba/member-name';
 // the organizer reads the list (table deal_pledge) and writes to people by hand. public/demo/mockups-granny-annies.html.
 
 export type Step = { at: number; label: string; offer: string; was?: string };
-export type Deal = { slug: string; title: string; startsAt: string; tz: string; where: string; at: [number, number]; organizer: string; host: string; about: string;
+export type Deal = { slug: string; title: string; startsAt: string;
+  /** When it ends; without it the page guesses three hours after the start. */
+  endsAt?: string; tz: string; where: string; at: [number, number]; organizer: string; host: string; about: string;
   /** The counts it unlocks at; none for a plain RSVP, where saying I'm in is all there is. */
   steps: Step[];
+  /** What everyone who says I'm in gets, with no count to reach (Granny Annie's $6 house drafts). */
+  perk?: string;
   /** The venue's picture; without one the map takes its place. */
   photo?: string; area: string;
   /** The host's own logo, square, in place of their initial. */
@@ -21,7 +25,8 @@ export const DEALS: Record<string, Deal> = {
   'granny-annies': {
     slug: 'granny-annies',
     title: 'Innovation Wrap Up',
-    startsAt: '2026-12-12T22:45:00Z', // Saturday 5:45pm in New York
+    startsAt: '2026-12-12T18:00:00Z', // Saturday 1pm in New York
+    endsAt: '2026-12-12T22:00:00Z', // until 5pm
     tz: 'America/New_York',
     where: "Granny Annie's, 425 Main St",
     at: [40.7586086, -73.9528404],
@@ -30,11 +35,10 @@ export const DEALS: Record<string, Deal> = {
     photo: '/deal/granny-annies.webp',
     organizer: 'Stephen',
     host: 'Stephen Fang',
-    about: "End the semester with Cornell Tech at Granny Annie's. Say you're in with your Cornell email. At 20 of us, everyone gets two drinks for $12; at 40, the bar opens the back room and puts out fries.",
-    steps: [
-      { at: 20, label: '20+ of you', offer: '2 drinks for $12', was: '$20 at the bar' },
-      { at: 40, label: '40+ of you', offer: '+ the back room & fries on the house' },
-    ],
+    about: "End the semester with Cornell Tech at Granny Annie's, any time from 1 to 5pm on Saturday. Say you're in with your Cornell email and Granny Annie's house drafts are $6 for you all afternoon.",
+    perk: '$6 house drafts',
+    // The founder's goal: at 40 in, Loopd earns its first dollar.
+    steps: [{ at: 40, label: '40+ of you', offer: 'Loopd’s first dollar' }],
     pact: true,
     cohort: 'emba-nyc-2027',
   },

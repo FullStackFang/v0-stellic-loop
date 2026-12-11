@@ -5,5 +5,5 @@ import '../deal/deal.css';
 
 // The page an invitation's buttons open (openspec im-in-if, design D11): in the deal page's own look.
 export default function IfLayout({ children }: { children: ReactNode }) {
-  return <SiteFrame>{children}</SiteFrame>;
+  return <SiteFrame lean>{children}</SiteFrame>;
 }

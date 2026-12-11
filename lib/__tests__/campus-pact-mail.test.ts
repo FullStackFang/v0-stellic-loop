@@ -149,7 +149,7 @@ describe('the queue', () => {
 
   it('a pick less than three hours before the deadline skips the wait', async () => {
     await maybe('Sam');
-    const late = new Date('2026-12-12T17:00:00Z'); // 2h45m before the 2:45pm cut
+    const late = new Date('2026-12-12T12:15:00Z'); // 2h45m before the 10am cut
     await picks('Maya', ['Sam'], late);
     const { mails, it: c } = carrier();
     await drainPactMail(t.db, c, { now: late });
@@ -165,8 +165,8 @@ describe('the queue', () => {
     expect(to(mails, 'Sam')).toHaveLength(1);
   });
 
-  it('the deal reads in its own time zone, with the next step it has not reached', () => {
-    expect(aboutDeal(DEALS[S], 12)).toMatchObject({ date: { month: 'Dec', day: '12', full: 'Saturday, December 12' }, time: '5:45 PM', where: "Granny Annie's", offer: { at: 20 }, going: 12 });
-    expect(aboutDeal(DEALS[S], 25).offer?.at).toBe(40);
+  it('the deal reads in its own time zone; a perk is the offer, for everyone in (at 0), whatever the count', () => {
+    expect(aboutDeal(DEALS[S], 12)).toMatchObject({ date: { month: 'Dec', day: '12', full: 'Saturday, December 12' }, time: '1:00 PM', where: "Granny Annie's", offer: { line: '$6 house drafts', at: 0 }, going: 12 });
+    expect(aboutDeal(DEALS[S], 45).offer).toEqual({ line: '$6 house drafts', at: 0 });
   });
 });

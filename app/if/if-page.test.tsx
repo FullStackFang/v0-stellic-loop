@@ -101,7 +101,7 @@ describe('the walk on Granny Annie’s', () => {
     const token = pactToken('if', ids.Sam, KEY);
     const before = await page(token);
     expect(before.container.innerHTML).not.toContain('Maya'); // not marked close
-    expect(screen.getByText(/12 so far/)).toBeTruthy();
+    expect(screen.getByText(/\$6 house drafts for everyone in\. 12 in\./)).toBeTruthy();
     cleanup();
     await answerAction(token, true);
     expect(await pledgeCount(t.db, S)).toBe(14);

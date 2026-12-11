@@ -25,10 +25,10 @@ export async function barDoor(back?: string): Promise<Door> {
  * "This week", with the person's groups, the counters and the account, and the foot that goes with it. `back` is
  * where sign-in returns to; without it, the page "Sign in" was pressed on.
  */
-export async function siteBar({ campus, viewer, back, on }: { campus: Campus; viewer: CampusViewer | null; back?: string; on?: 'ink' | 'doodles' | 'organizers' }): Promise<{ bar: ReactNode; foot: ReactNode }> {
+export async function siteBar({ campus, viewer, back, on, lean }: { campus: Campus; viewer: CampusViewer | null; back?: string; on?: 'ink' | 'doodles' | 'organizers'; /** A shared event's page: no links that lead away from it, top or foot. */ lean?: boolean }): Promise<{ bar: ReactNode; foot: ReactNode }> {
   if (viewer) startOnYou();
   // The bar draws no week: it reads the account card alone (lib/campus/screen.ts, barScreen).
   const [screen, groups, club] = await Promise.all([barScreen(db(), campus, viewer && { personId: viewer.personId, admin: viewer.admin, groups: [] }), viewer ? barGroups(viewer.principal) : [], barClub(viewer?.personId)]), door = viewer ? undefined : await barDoor(back);
-  const bar = <CampusBar screen={screen} groups={groups} club={club} on={on} signInHref={signInHref(back ?? '/')} door={door} signOut={viewer && clerkPortalConfigured() ? <SignOut /> : null}>{viewer && <Suspense fallback={<SeatsSmall size={16} first />}><OnYou /></Suspense>}</CampusBar>;
-  return { bar, foot: <SiteFoot home={`/c/${campus.slug}`} /> };
+  const bar = <CampusBar screen={screen} groups={groups} club={club} on={on} lean={lean} signInHref={signInHref(back ?? '/')} door={door} signOut={viewer && clerkPortalConfigured() ? <SignOut /> : null}>{viewer && <Suspense fallback={<SeatsSmall size={16} first />}><OnYou /></Suspense>}</CampusBar>;
+  return { bar, foot: <SiteFoot home={lean ? null : `/c/${campus.slug}`} /> };
 }

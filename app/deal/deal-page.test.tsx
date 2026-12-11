@@ -44,12 +44,14 @@ async function maybe(name: string) {
 }
 const idOf = async (name: string) => (await deckCards(t.db, S, null)).find(c => c.name === name)!.id;
 
-it('shows the count, both steps and three answers to a stranger', async () => {
+it('shows the perk for everyone, the count toward 40 and three answers to a stranger', async () => {
   for (let i = 0; i < 14; i++) await pledge(t.db, S, `p${i}@cornell.edu`);
   await page();
-  expect(screen.getByText('14 of 20')).toBeTruthy();
-  expect(screen.getByText('20+ of you · 6 to go')).toBeTruthy();
+  expect(screen.getByText('$6 house drafts')).toBeTruthy();
+  expect(screen.getByText('For everyone who says they\'re in · 1:00 PM – 5:00 PM')).toBeTruthy();
+  expect(screen.getByText('14 of 40')).toBeTruthy();
   expect(screen.getByText('40+ of you · 26 to go')).toBeTruthy();
+  expect(screen.queryByText(/pay him back|Pay Stephen/)).toBeNull();
   for (const name of ['I’m in', 'Maybe', 'Can’t']) expect(screen.getByRole('button', { name })).toBeTruthy();
   expect(screen.queryByLabelText('Your Cornell email')).toBeNull(); // the field comes after the press
 });
@@ -75,14 +77,13 @@ it('I’m in opens one field; then the person is in, the phone remembers it, and
   await forgetAction(S);
   await page();
   expect(screen.getByRole('button', { name: 'I’m in' })).toBeTruthy();
-  expect(screen.getByText('1 of 20')).toBeTruthy();
+  expect(screen.getByText('1 of 40')).toBeTruthy();
 });
 
-it('says it is on at 20', async () => {
-  for (let i = 0; i < 20; i++) await pledge(t.db, S, `p${i}@cornell.edu`);
+it('says the goal is reached at 40', async () => {
+  for (let i = 0; i < 40; i++) await pledge(t.db, S, `p${i}@cornell.edu`);
   await page();
-  expect(screen.getByText('20+ of you · on')).toBeTruthy();
-  expect(screen.getByText('40+ of you · 20 to go')).toBeTruthy();
+  expect(screen.getByText('40+ of you · on')).toBeTruthy();
 });
 
 it('a plain RSVP (no steps) shows the count, the room, no deal, and keeps its one field', async () => {

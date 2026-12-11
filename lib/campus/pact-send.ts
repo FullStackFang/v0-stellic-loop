@@ -40,7 +40,8 @@ export function aboutDeal(deal: Deal, going: number): PactAbout {
     date: { month: part({ month: 'short' }), day: part({ day: 'numeric' }), full: part({ weekday: 'long', month: 'long', day: 'numeric' }) },
     time: part({ hour: 'numeric', minute: '2-digit' }),
     where: deal.where.split(',')[0],
-    offer: step ? { line: step.offer, at: step.at } : null,
+    // A perk has no count to reach (at 0): the count's own goals are the organizer's, not the guests'.
+    offer: deal.perk ? { line: deal.perk, at: 0 } : step ? { line: step.offer, at: step.at } : null,
     going,
   };
 }

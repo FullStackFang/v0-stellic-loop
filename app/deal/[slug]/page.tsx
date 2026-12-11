@@ -33,7 +33,7 @@ async function pactProps(slug: string, email: string | null, place: number | nul
   const firstIds = new Set(classView?.first.map(c => c.id));
   const state = place ? 'in' : mine?.last === 'maybe' ? 'maybe' : mine?.last === 'cant' ? 'cant' : 'new';
   const when = `${say(deal, { weekday: 'short' })} ${say(deal, { hour: 'numeric', minute: '2-digit' })}`;
-  const deal20 = first ? count >= first.at ? `It’s on: ${first.offer}.` : `At ${first.at} it’s ${first.offer}.` : '';
+  const deal20 = deal.perk ? `Everyone in gets ${deal.perk}.` : first ? count >= first.at ? `It’s on: ${first.offer}.` : `At ${first.at} it’s ${first.offer}.` : '';
   const sender = state === 'new' || state === 'cant' ? await fromOf(q, typeof from === 'string' ? from : undefined, slug) : null;
   return {
     slug, state, place, count, fine, inLine, title: deal.title, photo: deal.photo ?? null,
@@ -77,7 +77,7 @@ export default async function DealPage({ params, searchParams }: Props) {
   // No steps: a plain RSVP. The card says how many are coming and the room has a seat for each, with room to spare.
   const [first, second] = deal.steps, rsvp = !first, on = rsvp || count >= first.at;
   const togo = (step: Step) => count >= step.at ? `${step.label} · on` : `${step.label} · ${step.at - count} to go`;
-  const end = new Date(Date.parse(deal.startsAt) + 3 * 3600e3).toISOString(); // the end is a guess: three hours
+  const end = deal.endsAt ?? new Date(Date.parse(deal.startsAt) + 3 * 3600e3).toISOString(); // without an end, a guess: three hours
   const venue = deal.where.split(',')[0], street = deal.where.split(',').slice(1).join(',').trim();
 
   // A chair: an animal once someone sits in it, otherwise empty (paler in the back room).
@@ -87,8 +87,10 @@ export default async function DealPage({ params, searchParams }: Props) {
     : <i key={k} className={`dl-chair${back ? ' back' : ''}`} />);
   const open = second ? Math.max(0, Math.min(1, (count - first.at) / (second.at - first.at))) : 0;
 
-  const inLine = rsvp ? `${deal.organizer} will write to ${email} before it starts.` : on ? `It's on. ${deal.organizer} will write to ${email} with how to pay him back.` : `${first.at - count} more and it's on. ${deal.organizer} will write to ${email}.`;
-  const fine = rsvp ? 'Free. Bring your group.' : on ? `Two drinks held for you. Pay ${deal.organizer} back after.` : `Free to say yes. You pay only if ${first.at} come.`;
+  const hours = `${fmt(deal.startsAt, deal.tz, { hour: 'numeric', minute: '2-digit' })} – ${fmt(end, deal.tz, { hour: 'numeric', minute: '2-digit' })}`;
+  // A perk is everyone's from the first yes: nothing to reach, nobody to pay back. Its steps are only the count's goals.
+  const inLine = deal.perk ? `${deal.perk} are yours, ${hours}. ${deal.organizer} will write to ${email} before it starts.` : rsvp ? `${deal.organizer} will write to ${email} before it starts.` : on ? `It's on. ${deal.organizer} will write to ${email} with how to pay him back.` : `${first.at - count} more and it's on. ${deal.organizer} will write to ${email}.`;
+  const fine = deal.perk ? `Free to say yes. Everyone in gets ${deal.perk}.` : rsvp ? 'Free. Bring your group.' : on ? `Two drinks held for you. Pay ${deal.organizer} back after.` : `Free to say yes. You pay only if ${first.at} come.`;
   const pact = deal.pact && ready && await pactReady(db()).catch(() => false) ? await pactProps(slug, email, place, count, inLine, fine, (await searchParams).from, me) : null;
 
   const join = !ready ? <p className="dl-fine">This opens soon.</p>
@@ -131,9 +133,10 @@ export default async function DealPage({ params, searchParams }: Props) {
     <PrintStillMap at={deal.at} venue={venue} title={deal.where} />
 
     <section className="dl-deal" aria-label="The deal">
-      <p className="dl-deal-top"><span>{rsvp ? 'RSVP' : 'Group deal'}</span><span>{count} in</span></p>
+      <p className="dl-deal-top"><span>{rsvp ? 'RSVP' : deal.perk ? 'Everyone in' : 'Group deal'}</span><span>{count} in</span></p>
       <div className="dl-deal-body">
-        {first && <div className="dl-step">
+        {deal.perk && <div className="dl-step"><b>{deal.perk}</b><span>For everyone who says they&apos;re in · {hours}</span></div>}
+        {first && <div className={`dl-step${deal.perk ? ' dl-step-2' : ''}`}>
           <b>{first.offer}{first.was && <s>{first.was}</s>}</b>
           <i className="dl-meter" style={{ '--fill': `${Math.min(100, count / first.at * 100)}%` } as CSSProperties} />
           <span>{togo(first)}</span>
@@ -141,8 +144,8 @@ export default async function DealPage({ params, searchParams }: Props) {
         {second && <div className="dl-step dl-step-2"><b>{second.offer}</b><span>{togo(second)}</span></div>}
         <ol className="dl-how">
           <li>Say you&apos;re in with your Cornell email. Free to say yes.</li>
-          <li>{first ? <>At {first.at}, it&apos;s on: {deal.organizer} writes to you with how to pay him back.</> : <>{deal.organizer} writes to you before it starts.</>}</li>
-          <li>Come {fmt(deal.startsAt, deal.tz, { weekday: 'long' })} from {fmt(deal.startsAt, deal.tz, { hour: 'numeric', minute: '2-digit' })}.</li>
+          <li>{deal.perk ? <>Everyone in gets {deal.perk} at {venue}.</> : first ? <>At {first.at}, it&apos;s on: {deal.organizer} writes to you with how to pay him back.</> : <>{deal.organizer} writes to you before it starts.</>}</li>
+          <li>Come {fmt(deal.startsAt, deal.tz, { weekday: 'long' })} {deal.endsAt ? <>any time, {hours}</> : <>from {fmt(deal.startsAt, deal.tz, { hour: 'numeric', minute: '2-digit' })}</>}.</li>
         </ol>
         <div className="dl-join">{join}</div>
       </div>
@@ -157,7 +160,7 @@ export default async function DealPage({ params, searchParams }: Props) {
       </header>
       <div className="dl-floor">
         {first ? <div className="dl-room">
-          <h3>Front table <span>{Math.min(count, first.at)} of {first.at}</span></h3>
+          <h3>{second ? 'Front table' : 'The room'} <span>{Math.min(count, first.at)} of {first.at}</span></h3>
           <div className="dl-chairs">{chairs(0, first.at)}</div>
         </div> : <div className="dl-room">
           <h3>The room <span>{count} in</span></h3>

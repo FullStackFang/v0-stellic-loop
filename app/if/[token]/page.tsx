@@ -21,13 +21,14 @@ export default async function IfPage({ params }: Props) {
   await openInvite(db(), view.partyId);
   const { about } = view, stop = `/api/if-link/${pactToken('stop', view.partyId, view.eventKey)}`;
   const facts = `${about.title} · ${about.date.full} ${about.time} · ${about.where}`;
-  const deal = about.offer ? about.going >= about.offer.at ? `It’s on: ${about.offer.line}. ${about.going} in.` : `${about.offer.line} once ${about.offer.at} are in. ${about.going} so far.` : `${about.going} in so far.`;
+  const perk = !!about.offer && about.offer.at <= 0;
+  const deal = about.offer ? perk ? `${about.offer.line} for everyone in. ${about.going} in.` : about.going >= about.offer.at ? `It’s on: ${about.offer.line}. ${about.going} in.` : `${about.offer.line} once ${about.offer.at} are in. ${about.going} so far.` : `${about.going} in so far.`;
   const said = view.going || view.answer === 'yes' ? 'yes' : view.answer === 'no' ? 'no' : null;
 
   return <main className="dl-full">
     {said === 'yes' ? <>
       <h1>You’re in.</h1>
-      <p>{facts}<br />{deal}<br />{view.email ? `We’ll write to ${view.email} when it’s on.` : 'We’ll tell you when it’s on.'}</p>
+      <p>{facts}<br />{deal}<br />{view.email ? `We’ll write to ${view.email} ${perk ? 'before it starts' : 'when it’s on'}.` : perk ? 'See you there.' : 'We’ll tell you when it’s on.'}</p>
       <a className="dl-send" href={view.page}>{view.slug ? 'See who’s in' : 'See the event'}</a>
     </> : said === 'no' ? <>
       <h1>Not this time.</h1>
