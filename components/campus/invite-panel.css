@@ -15,8 +15,17 @@
 .cs-qr-row { flex-wrap: nowrap; align-items: center; gap: 14px; } .cs-qr-row small { flex: 1 1 auto; flex-basis: auto; }
 .cs-qr { flex: none; display: block; width: 150px; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #fff; box-shadow: var(--cs-soft); }
 .cs-qr svg { display: block; width: 100%; height: 100%; }
-/* Details in the panel: one column, the words, then the map, then the way in. */
-.cs-side .cs-regp { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; padding-top: 0; } .cs-side .cs-map { min-height: 180px; }
+/* Details in the panel, as Luma's event panel: when and who, then the way in, then the words, then the place. One
+   column with even gaps: nothing stretches to fill the panel's height. */
+.cs-side .cs-regp { flex: none; display: flex; flex-direction: column; gap: 16px; padding-top: 0; }
+.cs-side .cs-regd { display: contents; }
+.cs-side .cs-facts { order: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; margin: 0; }
+.cs-side .cs-facts li:has(button), .cs-side .cs-facts li.who { grid-column: 1 / -1; }
+.cs-side .cs-regact { order: 2; padding: 14px 16px; border-radius: 16px; background: color-mix(in oklab, var(--cs-ink) 4%, var(--cs-paper)); }
+.cs-side .cs-regact small { flex-basis: 100%; }
+.cs-side .cs-regd > p { order: 3; margin: 0; max-width: none; font-size: 15px; line-height: 1.5; }
+.cs-side .cs-map { order: 4; grid-template-rows: 200px auto; margin: 0; border-radius: 16px; box-shadow: var(--cs-soft); }
+.cs-side .cs-map figcaption { border-top: 0; }
 @keyframes cs-side-in { from { translate: 105% 0; } }
 @keyframes cs-shade-in { from { opacity: 0; } }
 @media (max-width: 700px) {

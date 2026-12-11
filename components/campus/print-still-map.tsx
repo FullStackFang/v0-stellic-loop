@@ -26,7 +26,10 @@ export function PrintStillMap({ at, venue, title, className = 'dl-map' }: { at: 
       stamp.querySelector('b')!.textContent = venue;
       new gl.Marker({ element: stamp, anchor: 'bottom' }).setLngLat([lon, lat]).addTo(map);
     });
-    return () => { gone = true; made?.remove(); };
+    // Drawn again whenever its box changes size: in a panel sliding in, the box is measured before it has settled.
+    const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => made?.resize()) : null;
+    if (box.current) sized?.observe(box.current);
+    return () => { gone = true; sized?.disconnect(); made?.remove(); };
   }, [at, venue]);
   return <div className={`${className} dl-sheet`} ref={box} role="img" aria-label={`Map of ${title}`} />;
 }

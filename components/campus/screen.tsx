@@ -273,7 +273,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
   };
 
   const more = (ticket: Ticket) => {
-    const map = near || wide ? null : ticket.map;
+    const map = ticket.map;   // Details opens over the page now, so its place is shown even where the big map is beside the week
     const people = ticket.mine ? ticket.mine.members.filter(face => !face.me).map(face => ({ ...face, why: face.here ? 'Checked in' : 'In your group' })) : ticket.known;
     return <div className={`cs-regp ${map ? '' : 'wide'}`}><div className="cs-regd">
       {ticket.about && <p>{ticket.about}</p>}
