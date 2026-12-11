@@ -32,7 +32,10 @@ body:has(.cs) { display: block; place-items: normal; padding: 0; background: okl
   --cs-on-ink-mute: oklch(82% 0.02 245);
   --cs-on-field-2: color-mix(in oklch, var(--cs-ink) 74%, var(--cs-field));
   --cs-stub: color-mix(in oklch, var(--cs-field) 32%, var(--cs-paper));
-  --cs-r: 22px 22px 22px 6px; --cs-ease: cubic-bezier(.22, 1, .36, 1); --cs-expo: cubic-bezier(.16, 1, .3, 1);
+  --cs-r: 22px 22px 22px 6px;
+  /* Soft shadows (grown-up pass, 2026-12-09): a lit surface on the page, never an ink outline with a hard offset. */
+  --cs-shade: color-mix(in oklch, var(--cs-ink) 16%, transparent); --cs-shade-hi: color-mix(in oklch, var(--cs-ink) 28%, transparent);
+  --cs-soft: 0 1px 2px var(--cs-shade), 0 8px 22px -10px var(--cs-shade-hi); --cs-soft-hi: 0 2px 4px var(--cs-shade), 0 16px 34px -12px var(--cs-shade-hi); --cs-ease: cubic-bezier(.22, 1, .36, 1); --cs-expo: cubic-bezier(.16, 1, .3, 1);
   display: flex; flex-direction: column; min-height: 100dvh; overflow-x: clip;
   font-family: var(--font-archivo), Archivo, system-ui, sans-serif; font-variation-settings: normal; font-size: 15px; line-height: 1.45; letter-spacing: -0.012em;
   font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; background: var(--cs-page); color: var(--cs-ink);
@@ -51,14 +54,14 @@ body:has(.cs) { display: block; place-items: normal; padding: 0; background: okl
 /* top bar: one line. It, and every panel that opens from it, lies over anything on the page (whose own pop-ups go no
    higher than 30); only the loading screen (z-index 50) covers it. */
 .cs-nav { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 11px 32px 12px; background: var(--cs-field); color: var(--cs-ink); }
-/* Its lower edge is the edge every card has: a thin ink line, and under it a hard shadow in the darker shade of the school's colour. */
-.cs-nav { border-bottom: 1.5px solid var(--cs-ink); box-shadow: 0 5px 0 var(--cs-field-shadow); }
+/* Its lower edge melts into the page: the school's colour fades out under it (grown-up pass, direction C). */
+.cs-main { background: linear-gradient(color-mix(in oklch, var(--cs-field) 45%, var(--cs-page)), var(--cs-page) 260px); }
 .cs-wm { display: flex; align-items: center; gap: 13px; font-weight: 720; font-stretch: 112%; font-size: 25px; letter-spacing: -0.045em; padding: 0 20px 0 0; --lime: var(--cs-action); }
-.cs-wm svg { display: block; width: 44px; height: 44px; padding: 6px; border-radius: 12px 12px 12px 3px; background: var(--cs-paper); box-shadow: 3px 3px 0 var(--cs-ink); transition: transform .2s var(--cs-ease), box-shadow .2s var(--cs-ease); }
-.cs-wm:hover svg { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--cs-ink); }
+.cs-wm svg { display: block; width: 44px; height: 44px; padding: 6px; border-radius: 12px 12px 12px 3px; background: var(--cs-paper); box-shadow: var(--cs-soft); transition: transform .2s var(--cs-ease), box-shadow .2s var(--cs-ease); }
+.cs-wm:hover svg { transform: translateY(-1px); box-shadow: var(--cs-soft-hi); }
 .cs-links { display: flex; gap: 2px; min-width: 0; }
 /* Nothing clickable is bare text: a link that is not the current page is an outlined pill on paper, the current one is filled ink. */
-.cs-links { gap: 6px; } .cs-links a { display: flex; align-items: center; gap: 10px; border-radius: 99px; white-space: nowrap; background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-ink); }
+.cs-links { gap: 6px; } .cs-links a { display: flex; align-items: center; gap: 10px; border-radius: 99px; white-space: nowrap; background: var(--cs-paper); box-shadow: var(--cs-soft); }
 .cs-links a[aria-current] { background: var(--cs-ink); color: var(--cs-field); box-shadow: none; }
 /* a pressed pill answers at once: it fills with ink while held and until the next page arrives, and the small blot comes with no wait */
 .cs-nav .cs-links a:active, .cs-nav .cs-org:active, .cs-nav .cs-links a:has(.seats-linkwait[data-on]), .cs-nav .cs-org:has(.seats-linkwait[data-on]) { background: var(--cs-ink); color: var(--cs-field); box-shadow: none; }
@@ -72,10 +75,10 @@ body:has(.cs) { display: block; place-items: normal; padding: 0; background: okl
 .cs-links i { width: 22px; height: 22px; border-radius: 7px 7px 7px 2px; display: grid; place-items: center; flex: none; font-style: normal; font-weight: 800; font-stretch: 75%; font-size: 12px; color: var(--cs-paper); background: linear-gradient(135deg, var(--cs-action), var(--cs-action-hover) 60%, var(--cs-action-deep)); }
 .cs-nav-end { margin-left: auto; display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
 /* "Claim your club", the organizers' door: outlined and flat, so Ink stays the loudest thing in the bar. On a phone it is a row in the account card. */
-.cs-org { display: flex; align-items: center; gap: 8px; border-radius: 99px; white-space: nowrap; background: var(--cs-paper); color: var(--cs-ink); box-shadow: inset 0 0 0 1.5px var(--cs-ink); }
+.cs-org { display: flex; align-items: center; gap: 8px; border-radius: 99px; white-space: nowrap; background: var(--cs-paper); color: var(--cs-ink); box-shadow: var(--cs-soft); }
 .cs-org[aria-current] { background: var(--cs-ink); color: var(--cs-field); box-shadow: none; }
 @media (max-width: 860px) { .cs-org { display: none; } }
-.cs-live { display: flex; align-items: baseline; gap: 10px; padding: 6px 8px 6px 14px; border-radius: 99px; background: var(--cs-action); color: var(--cs-paper); box-shadow: 3px 3px 0 var(--cs-ink); }
+.cs-live { display: flex; align-items: baseline; gap: 10px; padding: 6px 8px 6px 14px; border-radius: 99px; background: var(--cs-action); color: var(--cs-paper); box-shadow: var(--cs-soft); }
 .cs-live small { font-size: 12.5px; font-weight: 560; } .cs-live b { font-size: 16px; font-weight: 720; letter-spacing: -0.03em; } .cs-live time { font-size: 13px; font-weight: 600; }
 .cs-live button { align-self: center; height: 28px; padding: 0 12px; border-radius: 99px; background: var(--cs-paper); color: var(--cs-ink); font-size: 13px; font-weight: 620; }
 .cs-live.used { padding-right: 14px; background: var(--cs-ink); box-shadow: none; }
@@ -89,11 +92,11 @@ body:has(.cs) { display: block; place-items: normal; padding: 0; background: okl
 .cs-tile { display: grid; justify-items: center; align-content: center; flex: none; line-height: 1; min-width: 48px; min-height: 48px; padding: 6px 6px 7px; border-radius: 12px 12px 12px 3px; background: var(--cs-field); color: var(--cs-ink); }
 .cs-tile small { font-size: 11px; font-weight: 600; } .cs-tile b { font-weight: 640; font-size: 18px; margin-top: 2px; display: block; white-space: nowrap; }
 .cs-tile.met { background: var(--cs-action); color: var(--cs-paper); }
-.cs-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; font-weight: 580; white-space: nowrap; border-radius: 99px; background: var(--cs-paper); color: var(--cs-ink); box-shadow: 0 0 0 1.5px var(--cs-ink) inset; transition: background-color .15s, transform .15s var(--cs-ease); }
+.cs-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; font-weight: 580; white-space: nowrap; border-radius: 99px; background: var(--cs-paper); color: var(--cs-ink); box-shadow: 0 0 0 1.5px var(--cs-line) inset; transition: background-color .15s, transform .15s var(--cs-ease); }
 .cs .cs-btn:hover { background: color-mix(in oklch, var(--cs-ink) 6%, var(--cs-paper)); }
-.cs .cs-btn.go { background: var(--cs-action); color: var(--cs-paper); box-shadow: 0 0 0 1.5px var(--cs-ink) inset, 3px 3px 0 var(--cs-ink); }
+.cs .cs-btn.go { background: var(--cs-action); color: var(--cs-paper); box-shadow: var(--cs-soft); }
 .cs .cs-btn.go:hover { background: var(--cs-action-hover); }
-.cs .cs-btn.go:active { transform: translate(2px, 2px); }
+.cs .cs-btn.go:active { transform: translateY(1px); }
 .cs .cs-btn:disabled { opacity: .6; cursor: default; }
 .cs-btn.sm { height: 36px; }
 .cs-pill { font-size: 12.5px; font-weight: 560; padding: 3px 10px; border-radius: 99px; background: var(--cs-page); color: var(--cs-mute); white-space: nowrap; }
@@ -108,8 +111,8 @@ body:has(.cs) { display: block; place-items: normal; padding: 0; background: okl
 .cs-main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 14px 32px 24px; }
 .cs-fill { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .cs-ask { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; margin-bottom: 14px; }
-.cs-ask input { flex: 1 1 320px; min-width: 0; height: 52px; padding: 0 24px; border: 0; border-radius: 99px; font: inherit; font-size: 18px; font-weight: 520; letter-spacing: -0.02em; color: var(--cs-ink); background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-ink), 4px 4px 0 var(--cs-field-shadow); }
-.cs-ask input::placeholder { color: var(--cs-mute); } .cs-ask input:focus-visible { outline: 0; box-shadow: inset 0 0 0 2.5px var(--cs-action), 4px 4px 0 var(--cs-field-shadow); }
+.cs-ask input { flex: 1 1 320px; min-width: 0; height: 52px; padding: 0 24px; border: 0; border-radius: 99px; font: inherit; font-size: 18px; font-weight: 520; letter-spacing: -0.02em; color: var(--cs-ink); background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.cs-ask input::placeholder { color: var(--cs-mute); } .cs-ask input:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--cs-action), var(--cs-soft); }
 .cs-tabs { display: flex; gap: 4px; flex: none; }
 .cs-tabs button { padding: 6px 14px; border-radius: 99px; font-weight: 540; color: var(--cs-ink); background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-line); }
 .cs-tabs button[aria-pressed=true] { background: var(--cs-ink); color: var(--cs-field); box-shadow: none; }
@@ -124,28 +127,28 @@ body:has(.cs) { display: block; place-items: normal; padding: 0; background: okl
 .cs-evs { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 330px; }
 .cs-railwrap { position: relative; display: flex; margin: -6px -16px -6px -6px; container-type: inline-size; }
 .cs-rail { flex: 1; min-width: 0; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: 6px; padding: 6px 16px 16px 6px; scrollbar-width: none; } .cs-rail::-webkit-scrollbar { display: none; }
-.cs-rgo { position: absolute; top: calc(50% - 26px); width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--cs-ink); color: var(--cs-field); box-shadow: 3px 3px 0 var(--cs-action); transition: transform .2s var(--cs-ease); }
+.cs-rgo { position: absolute; top: calc(50% - 26px); width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--cs-ink); color: var(--cs-field); box-shadow: var(--cs-soft); transition: transform .2s var(--cs-ease); }
 .cs .cs-rgo { background: var(--cs-ink); color: var(--cs-field); } .cs-rgo:hover { transform: scale(1.08); }
 .cs-rgo svg { width: 18px; height: 18px; } .cs-rgo.l { left: -26px; } .cs-rgo.l svg { transform: rotate(90deg); } .cs-rgo.r { right: -6px; } .cs-rgo.r svg { transform: rotate(-90deg); }
 .cs-then { flex: 0 0 58px; display: grid; align-content: center; justify-items: center; gap: 10px; border-radius: 99px; border: 1.5px dashed color-mix(in oklch, var(--cs-ink) 45%, transparent); color: var(--cs-on-field-2); }
 .cs-then b { font-stretch: 108%; font-size: 24px; font-weight: 720; letter-spacing: -0.04em; color: var(--cs-ink); } .cs-then span { writing-mode: vertical-rl; font-size: 13.5px; font-weight: 580; white-space: nowrap; }
-.cs-nothing { align-self: start; width: min(480px, 100%); overflow: hidden; border-radius: var(--cs-r); background: var(--cs-paper); box-shadow: 0 0 0 1.5px var(--cs-ink), 6px 6px 0 var(--cs-field-shadow); animation: cs-in .4s var(--cs-expo); }
+.cs-nothing { align-self: start; width: min(480px, 100%); overflow: hidden; border-radius: var(--cs-r); background: var(--cs-paper); box-shadow: var(--cs-soft); animation: cs-in .4s var(--cs-expo); }
 .cs-nothing-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; padding: 20px 22px; }
 .cs-nothing-top .cs-tile { min-width: 64px; min-height: 60px; padding: 6px 10px 7px; }
 .cs-nothing h3 { font-size: 22px; font-weight: 700; font-stretch: 108%; letter-spacing: -0.035em; line-height: 1.1; } .cs-nothing p { margin-top: 3px; font-size: 14px; color: var(--cs-mute); }
 .cs-nothing-stub { padding: 12px 22px 14px; background: var(--cs-stub); border-top: 2px dashed color-mix(in oklch, var(--cs-ink) 55%, transparent); }
 .cs-nothing-stub small { display: block; font-size: 13.5px; font-weight: 580; color: var(--cs-on-field-2); }
 
-.cs-ev { --cut: 10px; --lift: 5px; flex: 0 0 286px; scroll-snap-align: start; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--cs-r); filter: drop-shadow(var(--lift) var(--lift) 0 var(--cast, var(--cs-field-shadow))); transition: transform .22s var(--cs-ease), filter .22s var(--cs-ease); }
+.cs-ev { --cut: 10px; --lift: 5px; flex: 0 0 286px; scroll-snap-align: start; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--cs-r); filter: drop-shadow(0 calc(var(--lift) * .6) calc(var(--lift) * 2.2) var(--cast, var(--cs-shade))); transition: transform .22s var(--cs-ease), filter .22s var(--cs-ease); }
 .cs-evs.in .cs-ev, .cs-evs.in .cs-then { animation: cs-in .45s var(--cs-expo) backwards; animation-delay: calc(var(--i) * 45ms); }
-.cs-ev.open { --cast: var(--cs-ink); transform: translate(-2px, -2px); --lift: 7px; }
-.cs-ev:has(.cs-mech.near, .cs-mech.met) { --cast: var(--cs-ink); }
-.cs-ev:not(.open):hover { --lift: 8px; transform: translate(-3px, -3px); }
+.cs-ev.open { --cast: var(--cs-shade-hi); transform: translateY(-2px); --lift: 9px; }
+.cs-ev:has(.cs-mech.near, .cs-mech.met) { --cast: var(--cs-shade-hi); }
+.cs-ev:not(.open):hover { --lift: 9px; transform: translateY(-2px); }
 .cs-top { flex: none; display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 16px; background: var(--cs-paper); cursor: pointer; }
 .cs-top:has(+ .cs-mech:not(.none)) { -webkit-mask: radial-gradient(circle var(--cut) at 0 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)), radial-gradient(circle var(--cut) at 100% 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)); -webkit-mask-composite: source-in; mask: radial-gradient(circle var(--cut) at 0 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)), radial-gradient(circle var(--cut) at 100% 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)); mask-composite: intersect; }
 .cs-top .cs-body { grid-column: 1 / -1; grid-row: 2; min-height: 66px; min-width: 0; } .cs-top .cs-more { grid-column: 2; grid-row: 1; justify-self: end; }
 .cs-top > .cs-tile { min-width: 58px; min-height: 58px; }
-.cs-more { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 11px 0 15px; border-radius: 99px; font-size: 14px; font-weight: 580; box-shadow: inset 0 0 0 1.5px var(--cs-ink); transition: background-color .15s, color .15s; }
+.cs-more { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 11px 0 15px; border-radius: 99px; font-size: 14px; font-weight: 580; box-shadow: inset 0 0 0 1.5px var(--cs-line); transition: background-color .15s, color .15s; }
 .cs .cs-top:hover .cs-more, .cs .cs-more[aria-expanded=true] { background: var(--cs-ink); color: var(--cs-field); }
 .cs-more svg { width: 15px; height: 15px; transition: transform .35s var(--cs-expo); } .cs-more[aria-expanded=true] svg { transform: rotate(180deg); }
 .cs-ev h3 { font-size: 20px; font-weight: 660; letter-spacing: -0.032em; line-height: 1.15; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -173,17 +176,17 @@ body:has(.cs) { display: block; place-items: normal; padding: 0; background: okl
 .cs-pips { display: flex; gap: 4px; flex: none; flex-wrap: wrap; } .cs-pips i { width: 14px; height: 30px; border-radius: 5px 5px 5px 2px; box-shadow: inset 0 0 0 1.5px var(--cs-ink); opacity: .4; } .cs-pips i.lit { background: var(--cs-ink); opacity: 1; } .cs-pips i.next { opacity: 1; background: repeating-linear-gradient(135deg, transparent 0 3px, var(--cs-action) 3px 5px); }
 
 /* the panel: unfolds to the right of its ticket, inside the row */
-.cs-sheet { flex: 0 0 min(660px, calc(100vw - 32px)); display: flex; flex-direction: column; overflow-y: auto; padding: 14px 20px 16px; border-radius: var(--cs-r); background: var(--cs-paper); box-shadow: 5px 5px 0 var(--cs-ink); cursor: default; }
+.cs-sheet { flex: 0 0 min(660px, calc(100vw - 32px)); display: flex; flex-direction: column; overflow-y: auto; padding: 14px 20px 16px; border-radius: var(--cs-r); background: var(--cs-paper); box-shadow: var(--cs-soft-hi); cursor: default; }
 .cs-sheet.fresh { animation: cs-side .5s var(--cs-expo); }
 /* An open ticket and its panel are one piece (founder, 2026-11-18): no gap, the same height, one shadow, and where they meet the same tear the stubs have,
    a dashed line with a notch bitten out at each end. The notches are masks, as on the stubs, so the shadow follows them. */
-.cs-rail > .cs-ev.open:has(+ .cs-sheet) { transform: none; --lift: 5px; border-top-right-radius: 0; border-bottom-right-radius: 0; filter: drop-shadow(0 var(--lift) 0 var(--cs-ink)); }
+.cs-rail > .cs-ev.open:has(+ .cs-sheet) { transform: none; --lift: 5px; border-top-right-radius: 0; border-bottom-right-radius: 0; filter: drop-shadow(0 calc(var(--lift) * .6) calc(var(--lift) * 2.2) var(--cs-shade-hi)); }
 .cs-rail > .cs-ev.open:has(+ .cs-sheet) .cs-more { display: none; }
 .cs-rail > .cs-ev.open:has(+ .cs-sheet) .cs-top { -webkit-mask: radial-gradient(circle var(--cut) at 100% 0, #0000 calc(var(--cut) - .5px), #000 var(--cut)); -webkit-mask-composite: source-in; mask: radial-gradient(circle var(--cut) at 100% 0, #0000 calc(var(--cut) - .5px), #000 var(--cut)); mask-composite: intersect; }
 .cs-rail > .cs-ev.open:has(+ .cs-sheet) .cs-top:has(+ .cs-mech:not(.none)) { -webkit-mask: radial-gradient(circle var(--cut) at 100% 0, #0000 calc(var(--cut) - .5px), #000 var(--cut)), radial-gradient(circle var(--cut) at 0 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)), radial-gradient(circle var(--cut) at 100% 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)); -webkit-mask-composite: source-in; mask: radial-gradient(circle var(--cut) at 100% 0, #0000 calc(var(--cut) - .5px), #000 var(--cut)), radial-gradient(circle var(--cut) at 0 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)), radial-gradient(circle var(--cut) at 100% 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)); mask-composite: intersect; }
 .cs-rail > .cs-ev.open:has(+ .cs-sheet) .cs-mech.none { -webkit-mask: radial-gradient(circle var(--cut) at 100% 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)); -webkit-mask-composite: source-in; mask: radial-gradient(circle var(--cut) at 100% 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)); mask-composite: intersect; }
 .cs-rail > .cs-ev.open:has(+ .cs-sheet) .cs-mech:not(.none) { -webkit-mask: radial-gradient(circle var(--cut) at 0 0, #0000 calc(var(--cut) - .5px), #000 var(--cut)), radial-gradient(circle var(--cut) at 100% 0, #0000 calc(var(--cut) - .5px), #000 var(--cut)), radial-gradient(circle var(--cut) at 100% 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)); -webkit-mask-composite: source-in; mask: radial-gradient(circle var(--cut) at 0 0, #0000 calc(var(--cut) - .5px), #000 var(--cut)), radial-gradient(circle var(--cut) at 100% 0, #0000 calc(var(--cut) - .5px), #000 var(--cut)), radial-gradient(circle var(--cut) at 100% 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)); mask-composite: intersect; }
-.cs-rail > .cs-ev.open + .cs-sheet { --cut: 10px; position: relative; margin-left: -16px; border-top-left-radius: 0; border-bottom-left-radius: 0; background: none; box-shadow: none; filter: drop-shadow(5px 5px 0 var(--cs-ink)) drop-shadow(-5px 0 0 transparent); }
+.cs-rail > .cs-ev.open + .cs-sheet { --cut: 10px; position: relative; margin-left: -16px; border-top-left-radius: 0; border-bottom-left-radius: 0; background: none; box-shadow: none; filter: drop-shadow(0 6px 14px var(--cs-shade-hi)); }
 .cs-rail > .cs-ev.open + .cs-sheet::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--cs-paper); -webkit-mask: radial-gradient(circle var(--cut) at 0 0, #0000 calc(var(--cut) - .5px), #000 var(--cut)), radial-gradient(circle var(--cut) at 0 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)); -webkit-mask-composite: source-in; mask: radial-gradient(circle var(--cut) at 0 0, #0000 calc(var(--cut) - .5px), #000 var(--cut)), radial-gradient(circle var(--cut) at 0 100%, #0000 calc(var(--cut) - .5px), #000 var(--cut)); mask-composite: intersect; }
 .cs-rail > .cs-ev.open + .cs-sheet::after { content: ''; position: absolute; left: -1px; top: 18px; bottom: 18px; border-left: 2px dashed color-mix(in oklch, var(--cs-ink) 55%, transparent); }
 .cs-sheet-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .cs-sheet-top h3 { font-size: 20px; font-weight: 660; letter-spacing: -0.032em; }
@@ -541,7 +544,7 @@ button.cs-dseat:not(.you)::before { content: ''; width: 14px; height: 14px; back
 .cs-line-bad { font-size: 14px; font-weight: 580; color: var(--cs-action); }
 .cs-at { margin-right: 7px; font-weight: 660; color: var(--cs-action); }
 /* the "+" that starts a plan sits in the line above the row; its panel opens in the row, the line beside what others are doing */
-.cs-tally { display: inline-flex; align-items: center; gap: 11px; min-width: 0; padding: 5px 20px 5px 5px; border-radius: 99px; background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-ink), 4px 4px 0 var(--cs-field-shadow); }
+.cs-tally { display: inline-flex; align-items: center; gap: 11px; min-width: 0; padding: 5px 20px 5px 5px; border-radius: 99px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
 .cs-tally h2 { font-size: 17px; }
 .cs .cs-plus { position: relative; flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--cs-action); color: var(--cs-paper); transition: transform .2s var(--cs-ease), background-color .15s; }
 /* it asks to be pressed: a ring leaves it and the cross turns, then it rests; still once the panel is open */
@@ -665,7 +668,7 @@ button.cs-dseat:not(.you)::before { content: ''; width: 14px; height: 14px; back
 @keyframes cs-show { from { opacity: 0; } }
 @keyframes cs-thunk { from { opacity: 0; translate: 6px -14px; rotate: -30deg; } 60% { opacity: .9; } }
 .cs-near { --pp: #f0e8d4; --card: #fbf7ec; --hot: #ff5a43; --second: color-mix(in oklab, var(--cs-field) 60%, var(--cs-field-shadow)); --soft: color-mix(in oklab, var(--cs-ink) 22%, transparent);
-  position: relative; isolation: isolate; flex: 1; min-height: min(600px, calc(100dvh - 32px)); margin: 0 6px 6px 0; overflow: hidden; border-radius: var(--cs-r); color: var(--cs-ink); background: var(--pp); box-shadow: inset 0 0 0 1.5px var(--cs-ink), 6px 6px 0 var(--cs-field-shadow); }
+  position: relative; isolation: isolate; flex: 1; min-height: min(600px, calc(100dvh - 32px)); margin: 0 6px 6px 0; overflow: hidden; border-radius: var(--cs-r); color: var(--cs-ink); background: var(--pp); box-shadow: var(--cs-soft-hi); }
 /* where the school's colour is already warm, plans take a hot ink that still stands apart from it */
 :root[data-kit="cornell"] .cs-near { --hot: oklch(90% 0.17 98); }
 /* the map library sets its own position on this element; this has to win */
@@ -735,7 +738,7 @@ button.cs-dseat:not(.you)::before { content: ''; width: 14px; height: 14px; back
   mask: radial-gradient(circle 5px at 0 0, #0000 96%, #000), radial-gradient(circle 5px at 0 100%, #0000 96%, #000); mask-composite: intersect; }
 .cs-bub .stub b { font-size: 21px; font-weight: 820; letter-spacing: -0.04em; } .cs-bub .stub small { font-stretch: 86%; font-size: 8.5px; font-weight: 720; letter-spacing: .1em; text-transform: uppercase; text-align: center; }
 /* push against the wall and the way on appears at that edge; a way that is not open yet is the same ticket greyed, and it shakes once */
-.cs-way { position: absolute; left: 0; top: 0; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 10px 14px 11px 16px; text-align: left; border-radius: 4px; color: var(--cs-ink); box-shadow: inset 0 0 0 1.5px var(--cs-ink), 4px 4px 0 var(--cs-ink); animation: cs-way-in .3s var(--cs-expo); transition: translate .15s var(--cs-ease); }
+.cs-way { position: absolute; left: 0; top: 0; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 10px 14px 11px 16px; text-align: left; border-radius: 4px; color: var(--cs-ink); box-shadow: inset 0 0 0 1.5px var(--cs-ink), var(--cs-soft); animation: cs-way-in .3s var(--cs-expo); transition: translate .15s var(--cs-ease); }
 .cs .cs-way { background: var(--card); } button.cs-way:hover { translate: -1px -2px; }
 .cs-way > span { display: grid; font-size: 12.5px; line-height: 1.3; } .cs-way b { font-stretch: 108%; font-size: 18px; font-weight: 820; letter-spacing: -0.04em; line-height: 1.1; white-space: nowrap; }
 .cs-way .go { flex: none; display: grid; place-items: center; width: 50px; height: 50px; margin: -2px -4px -2px 0; border-radius: 50%; background: var(--cs-ink); box-shadow: 0 0 0 3px var(--soft); rotate: var(--a, 0rad); }
@@ -743,7 +746,7 @@ button.cs-dseat:not(.you)::before { content: ''; width: 14px; height: 14px; back
 .cs .cs-way.none { background: color-mix(in oklab, var(--pp) 86%, var(--cs-ink)); color: color-mix(in oklab, var(--cs-ink) 62%, var(--pp)); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--cs-ink) 45%, var(--pp)); animation: cs-nope .45s cubic-bezier(.3, 0, .3, 1); }
 .cs-way.none .go { background: color-mix(in oklab, var(--cs-ink) 38%, var(--pp)); box-shadow: none; } .cs-way.none .go svg { stroke: var(--pp); animation: none; }
 /* In New York the way on is the next stop's platform sign: a black plate, a white rule along the top, the lines' bullets. */
-.cs .cs-way.sign { gap: 9px; padding: 14px 13px 10px 14px; border-radius: 3px; color: var(--card); background: #17120f; box-shadow: 4px 4px 0 var(--soft); }
+.cs .cs-way.sign { gap: 9px; padding: 14px 13px 10px 14px; border-radius: 3px; color: var(--card); background: #17120f; box-shadow: var(--cs-soft); }
 .cs-way.sign::before { content: ''; position: absolute; inset: 5px 0 auto; border-top: 1.5px solid var(--card); }
 .cs-way.sign > span:first-child { font-size: 11.5px; font-weight: 500; white-space: nowrap; } .cs-way.sign b { font-stretch: 100%; font-size: 17px; font-weight: 720; letter-spacing: -0.015em; line-height: 1.15; }
 .cs-way > .cs-lines { flex: none; display: flex; gap: 3px; } .cs-lines i { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; font-style: normal; font-size: 15px; font-weight: 800; line-height: 1; color: var(--card); } .cs-lines i.dark { color: #17120f; }
@@ -795,7 +798,7 @@ button.cs-dseat:not(.you)::before { content: ''; width: 14px; height: 14px; back
 .cs-dial > div { position: relative; height: 100%; } .cs-dial > div::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px dashed var(--cs-ink); opacity: .55; }
 .cs-tick { position: absolute; top: 50%; translate: -50% -50%; display: grid; justify-items: center; line-height: 1; min-width: 52px; padding: 8px 8px 9px; border-radius: 3px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--cs-ink); white-space: nowrap; transition: scale .3s var(--cs-ease), rotate .3s var(--cs-ease), background-color .2s; }
 .cs-tick small { font-stretch: 88%; font-size: 10.5px; font-weight: 640; letter-spacing: .08em; text-transform: uppercase; } .cs-tick b { margin-top: 3px; font-size: 16.5px; font-weight: 760; letter-spacing: -0.02em; }
-.cs-tick.on { z-index: 1; scale: 1.16; rotate: -3deg; background: var(--hot); box-shadow: inset 0 0 0 1.5px var(--cs-ink), 3px 3px 0 var(--cs-ink); }
+.cs-tick.on { z-index: 1; scale: 1.16; rotate: -3deg; background: var(--hot); box-shadow: inset 0 0 0 1.5px var(--cs-ink), var(--cs-soft); }
 
 /* Looking at another campus (components/campus/swap.tsx; public/demo/mockups-campus-swap.html): a small luggage tag lying in the
    corner of the map's head, clear of the map, and the one yellow thing up there. It swings in on its eyelet when the map
@@ -803,9 +806,9 @@ button.cs-dseat:not(.you)::before { content: ''; width: 14px; height: 14px; back
 .cs-swap { --hot: oklch(90% 0.17 98); position: absolute; z-index: 5; top: 15px; right: 20px; }
 .cs-swap svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .cs-near-band.swaps small { top: calc(100% + 9px); bottom: auto; right: auto; left: 12px; padding: 1px 6px; border-radius: 99px; font-size: 9px; opacity: 1; color: var(--cs-mute); background: color-mix(in oklab, var(--pp) 80%, transparent); } .cs-near-band.swaps p { padding-right: 220px; }
-.cs-tag { display: flex; height: 48px; text-align: left; line-height: 1.1; rotate: -2deg; transform-origin: 15px 50%; filter: drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(3px 4px 0 var(--cs-ink));
+.cs-tag { display: flex; height: 48px; text-align: left; line-height: 1.1; rotate: -2deg; transform-origin: 15px 50%; filter: drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(0 4px 8px var(--cs-shade-hi));
   animation: cs-swing 1.5s cubic-bezier(.3, 0, .3, 1) .5s both; transition: rotate .5s var(--cs-expo), translate .15s, filter .15s; }
-.cs-tag:hover, .cs-tag[aria-expanded=true] { rotate: 1.5deg; } .cs-tag:active { translate: 2px 2px; filter: drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(1px 2px 0 var(--cs-ink)); }
+.cs-tag:hover, .cs-tag[aria-expanded=true] { rotate: 1.5deg; } .cs-tag:active { translate: 2px 2px; filter: drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(0 2px 4px var(--cs-shade-hi)); }
 @keyframes cs-swing { from { rotate: 13deg; } 26% { rotate: -8deg; } 50% { rotate: 3deg; } 72% { rotate: -4deg; } 88% { rotate: -1deg; } to { rotate: -2deg; } }
 .cs-tag-face { --cham: polygon(15px 0, 100% 0, 100% 100%, 15px 100%, 0 70%, 0 30%); position: relative; isolation: isolate; display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 8px; padding: 0 14px 0 34px; color: var(--cs-ink); background: var(--hot); clip-path: var(--cham);
   mask: radial-gradient(circle 5px at 100% 0, #0000 96%, #000), radial-gradient(circle 5px at 100% 100%, #0000 96%, #000); mask-composite: intersect; }
@@ -816,10 +819,10 @@ button.cs-dseat:not(.you)::before { content: ''; width: 14px; height: 14px; back
 .cs-tag-stub { display: flex; align-items: center; gap: 5px; padding: 0 12px 0 11px; font-size: 12.5px; font-weight: 720; color: var(--cs-paper); background: var(--cs-action); border-left: 1.5px dashed var(--cs-ink); border-radius: 0 6px 6px 0; transition: background-color .15s;
   mask: radial-gradient(circle 5px at 0 0, #0000 96%, #000), radial-gradient(circle 5px at 0 100%, #0000 96%, #000); mask-composite: intersect; }
 .cs-tag:hover .cs-tag-stub { background: var(--cs-action-hover); } .cs-tag-stub svg { width: 15px; height: 15px; stroke-width: 2; transition: rotate .5s var(--cs-expo); } .cs-tag:hover .cs-tag-stub svg, .cs-tag[aria-expanded=true] .cs-tag-stub svg { rotate: 180deg; }
-.cs-swap-menu { position: absolute; top: calc(100% + 12px); right: 0; display: grid; gap: 14px; width: min(368px, calc(100vw - 40px)); padding: 16px 20px 18px 16px; border-radius: 22px 22px 22px 6px; color: var(--cs-ink); background: var(--pp, #f0e8d4); box-shadow: inset 0 0 0 1.5px var(--cs-ink), 6px 6px 0 var(--cs-ink); animation: cs-swap-in .35s var(--cs-expo); }
+.cs-swap-menu { position: absolute; top: calc(100% + 12px); right: 0; display: grid; gap: 14px; width: min(368px, calc(100vw - 40px)); padding: 16px 20px 18px 16px; border-radius: 22px 22px 22px 6px; color: var(--cs-ink); background: var(--pp, #f0e8d4); box-shadow: var(--cs-soft-hi); animation: cs-swap-in .35s var(--cs-expo); }
 @keyframes cs-swap-in { from { opacity: 0; transform: translateY(-8px); } }
 .cs-swap-menu > small { font-size: 13px; color: var(--cs-mute); }
-.cs-tk { display: grid; grid-template-columns: 1fr 74px; text-align: left; filter: drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(4px 4px 0 var(--cs-ink)); transition: translate .15s; } a.cs-tk:hover { translate: -1px -2px; }
+.cs-tk { display: grid; grid-template-columns: 1fr 74px; text-align: left; filter: drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(0 0 .7px var(--cs-ink)) drop-shadow(0 4px 8px var(--cs-shade-hi)); transition: translate .15s; } a.cs-tk:hover { translate: -1px -2px; }
 .cs-tk > span { display: grid; align-content: center; background: var(--cs-paper); }
 .cs-tk-main { gap: 3px; padding: 15px 12px 16px 16px; border-radius: 5px 0 0 5px; mask: radial-gradient(circle 6px at 100% 0, #0000 96%, #000), radial-gradient(circle 6px at 100% 100%, #0000 96%, #000); mask-composite: intersect; }
 .cs-tk-main small { font-stretch: 88%; font-size: 10.5px; font-weight: 680; letter-spacing: .1em; text-transform: uppercase; } .cs-tk-main b { font-stretch: 112%; font-size: 24px; font-weight: 820; letter-spacing: -0.045em; line-height: 1; } .cs-tk-main em { font-style: normal; font-size: 12.5px; line-height: 1.3; }
@@ -837,17 +840,17 @@ button.cs-dseat:not(.you)::before { content: ''; width: 14px; height: 14px; back
 .cs-wide .cs-main { min-height: 0; padding-bottom: 20px; }
 .cs-strip { flex: none; display: flex; align-items: center; gap: 12px 16px; margin: 0 6px 14px 0; }
 .cs-find { position: relative; z-index: 5; flex: 1; min-width: 0; display: flex; }
-.cs-find input { width: 100%; min-width: 0; height: var(--h); padding: 0 24px; border: 0; border-radius: 99px; font: inherit; font-size: 18px; font-weight: 520; letter-spacing: -0.02em; color: var(--cs-ink); background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-ink), 4px 4px 0 var(--cs-field-shadow); }
-.cs-find input::placeholder { color: var(--cs-mute); } .cs-find input:focus-visible { outline: 0; box-shadow: inset 0 0 0 2.5px var(--cs-action), 4px 4px 0 var(--cs-field-shadow); }
+.cs-find input { width: 100%; min-width: 0; height: var(--h); padding: 0 24px; border: 0; border-radius: 99px; font: inherit; font-size: 18px; font-weight: 520; letter-spacing: -0.02em; color: var(--cs-ink); background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.cs-find input::placeholder { color: var(--cs-mute); } .cs-find input:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--cs-action), var(--cs-soft); }
 /* the words to try are the search line's own suggestions: they open under it when it is clicked into */
-.cs-try { position: absolute; left: 0; top: calc(100% + 9px); display: flex; align-items: center; gap: 6px; padding: 8px 12px 8px 16px; border-radius: 99px; background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-ink), 4px 4px 0 var(--cs-ink);
+.cs-try { position: absolute; left: 0; top: calc(100% + 9px); display: flex; align-items: center; gap: 6px; padding: 8px 12px 8px 16px; border-radius: 99px; background: var(--cs-paper); box-shadow: var(--cs-soft-hi);
   opacity: 0; visibility: hidden; translate: 0 -6px; transition: opacity .18s, translate .3s var(--cs-expo), visibility 0s .18s; }
 .cs-find:focus-within .cs-try { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
 .cs-try small { margin-right: 4px; font-size: 13px; color: var(--cs-mute); }
 .cs-try .cs-opt { height: 30px; padding: 0 12px; font-size: 13.5px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--cs-line); }
 .cs-try .cs-opt:hover, .cs-try .cs-opt[aria-pressed=true] { background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-ink); }
 /* the sources are one control: an ink thumb slides to the one that is on. A source still to come is named and plainly not pressable. */
-.cs-srcs { position: relative; isolation: isolate; flex: none; display: inline-flex; gap: 2px; height: var(--h); padding: 4px; border-radius: 99px; background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-ink), 4px 4px 0 var(--cs-field-shadow); }
+.cs-srcs { position: relative; isolation: isolate; flex: none; display: inline-flex; gap: 2px; height: var(--h); padding: 4px; border-radius: 99px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
 .cs-srcs::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--cs-ink); clip-path: inset(4px calc(100% - var(--x, 4px) - var(--w, 0px)) 4px var(--x, 4px) round 99px); transition: clip-path .5s var(--cs-expo); }
 .cs-srcs > * { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 100%; padding: 0 13px; border-radius: 99px; font-weight: 560; font-size: 14.5px; white-space: nowrap; transition: color .25s, background-color .15s; }
 .cs-srcs button[aria-pressed=true] { color: var(--cs-field); } .cs-srcs button[aria-pressed=false]:hover { background: color-mix(in oklab, var(--cs-ink) 8%, transparent); }
@@ -864,10 +867,10 @@ button.cs-dseat:not(.you)::before { content: ''; width: 14px; height: 14px; back
 .cs-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: -6px -8px -6px -6px; padding: 6px 14px 14px 6px; scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--cs-ink) 35%, transparent) transparent; }
 .cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); grid-auto-flow: dense; gap: 16px; }
 .cs-grid .cs-ev { container-type: inline-size; cursor: pointer; }
-.cs-ev.sel { --cast: var(--cs-ink); --lift: 7px; transform: translate(-2px, -2px); } .cs-ev.hov:not(.sel, .open) { --lift: 8px; transform: translate(-3px, -3px); }
+.cs-ev.sel { --cast: var(--cs-shade-hi); --lift: 9px; transform: translateY(-2px); } .cs-ev.hov:not(.sel, .open) { --lift: 9px; transform: translateY(-2px); }
 .cs-grid .cs-top { grid-template-columns: auto 1fr auto; column-gap: 8px; } .cs-grid .cs-top .cs-more { grid-column: 3; }
 /* how far it is, which is also what says "this one is on the map" */
-.cs-walk { grid-column: 2; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 11px 0 9px; border-radius: 99px; font-size: 13px; font-weight: 640; white-space: nowrap; background: var(--hot); box-shadow: inset 0 0 0 1.5px var(--cs-ink); }
+.cs-walk { grid-column: 2; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 11px 0 9px; border-radius: 99px; font-size: 13px; font-weight: 640; white-space: nowrap; background: var(--hot); }
 .cs-walk svg { width: 14px; height: 14px; }
 /* a narrow ticket keeps the walk and drops the word: Details becomes its arrow alone */
 @container (max-width: 290px) { .cs-grid .cs-more { gap: 0; padding: 0 10px; } .cs-grid .cs-more span { display: none; } }
@@ -998,13 +1001,13 @@ button.cs-dseat:not(.you)::before { content: ''; width: 14px; height: 14px; back
 .cs-burger { display: none; } .cs-menu { display: contents; } .cs-menu > .cs-org { margin-left: auto; } .cs-menu > .cs-oy-pair, .cs-menu ~ .cs-nav-end { margin-left: 8px; }
 @media (max-width: 860px) {
   .cs-nav { flex-wrap: nowrap; gap: 8px; } .cs-nav-end { flex-wrap: nowrap; gap: 8px; } .cs-menu ~ .cs-nav-end { margin-left: auto; }
-  .cs-burger { order: 3; flex: none; display: grid; place-items: center; width: 42px; height: 38px; border-radius: 99px; background: var(--cs-paper); color: var(--cs-ink); box-shadow: inset 0 0 0 1.5px var(--cs-ink), 3px 3px 0 var(--cs-ink); }
+  .cs-burger { order: 3; flex: none; display: grid; place-items: center; width: 42px; height: 38px; border-radius: 99px; background: var(--cs-paper); color: var(--cs-ink); box-shadow: var(--cs-soft); }
   .cs-burger i, .cs-burger i::before, .cs-burger i::after { display: block; width: 18px; height: 2.5px; border-radius: 2px; background: currentColor; transition: transform .25s var(--cs-ease), opacity .15s; }
   .cs-burger i { position: relative; } .cs-burger i::before, .cs-burger i::after { content: ''; position: absolute; left: 0; } .cs-burger i::before { top: -6px; } .cs-burger i::after { top: 6px; }
   .cs .cs-burger[aria-expanded=true] { background: var(--cs-ink); color: var(--cs-field); box-shadow: none; } .cs-burger[aria-expanded=true] i { background: transparent; }
   .cs-burger[aria-expanded=true] i::before { transform: translateY(6px) rotate(45deg); } .cs-burger[aria-expanded=true] i::after { transform: translateY(-6px) rotate(-45deg); }
   .cs-menu { display: none; }
-  .cs-menu[data-open] { position: absolute; z-index: 7; left: 12px; right: 12px; top: calc(100% + 14px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-height: calc(100dvh - 92px); overflow-y: auto; scrollbar-width: none; padding: 12px; border-radius: var(--cs-r); background: var(--cs-paper); box-shadow: 0 0 0 1.5px var(--cs-ink), 6px 6px 0 var(--cs-field-shadow); animation: cs-in .3s var(--cs-expo); }
+  .cs-menu[data-open] { position: absolute; z-index: 7; left: 12px; right: 12px; top: calc(100% + 14px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-height: calc(100dvh - 92px); overflow-y: auto; scrollbar-width: none; padding: 12px; border-radius: var(--cs-r); background: var(--cs-paper); box-shadow: var(--cs-soft); animation: cs-in .3s var(--cs-expo); }
   .cs-menu .cs-links, .cs-menu > .cs-oy-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; } .cs-menu .cs-oy { min-width: 0; }
   .cs-nav .cs-links a, .cs-nav .cs-links a.cs-inktab, .cs-menu > .cs-org { display: flex; height: 46px; margin: 0; padding: 0 16px; font-size: 16px; } .cs-nav .cs-inktab span:not(.seats-linkwait) { display: inline; } .cs-nav .cs-asst > a { flex: 1; }
   .cs-menu > .cs-oy-pair .cs-oy-pill { width: 100%; height: 46px; padding: 0 10px 0 16px; justify-content: space-between; font-size: 16px; }
