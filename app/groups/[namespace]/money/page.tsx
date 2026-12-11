@@ -4,6 +4,8 @@ import { appUrl } from '@/lib/url';
 import { groupPath, type GroupRoute } from '@/lib/emba/group-path';
 import { Crumbs } from '@/app/groups/group-nav';
 import { SuiteHead } from '@/app/groups/suite-nav';
+import { clubDoor } from '@/app/groups/club-door';
+import { isOfficial } from '@/lib/clubs/official';
 import { getPortalPrincipal, openGroup } from '@/lib/emba/portal-session';
 import { groupTile } from '@/lib/emba/group-picture';
 import { CUSTOM, animal, animalOf, customFace } from '@/lib/campus/animals';
@@ -50,7 +52,7 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
     const chip = list ? await chipAdmin(db(), principal, scope, api).catch(() => null) : null;
     return { ready: true as const, mine, list, tile, picks, made, cards, pay, chip, canRemind: await remindReady(db()).catch(() => false) };
   }).catch(() => null);
-  if (!opened) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
+  if (!opened) return await clubDoor(principal, route, 'money') ?? <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, data } = opened;
   if (!data.ready) return <section className="lt-editor"><h1>Money</h1><p>Dues are not set up yet.</p><Link href={`${base}/team`}>Back to the group</Link></section>;
   const { mine, list, tile, picks, made, canRemind, cards, pay, chip } = data;
@@ -59,7 +61,7 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
   const people: Paying[] = (list?.people ?? []).map(person => ({ personId: person.personId, name: person.name, face: faceOf(person.personId), state: person.state, way: person.way, isYou: person.personId === principal.personId }));
   return <div className="gt gt-people">
     {group.trail.length > 1 && <Crumbs trail={group.trail} here="Money" />}
-    <SuiteHead group={group} base={base} here="money" manager={mine.manager} money tile={tile} />
+    <SuiteHead official={await isOfficial(db(), scope).catch(() => false)} group={group} base={base} here="money" manager={mine.manager} money tile={tile} />
     <div className="gs-grid">
       <DuesCard scope={scope} base={base} group={group.orgName} dues={mine.dues && shown(mine.dues)} mine={mine.mine} venmoLink={mine.venmoLink}
         card={mine.dues?.pay && cards ? cardWords(mine.dues.cents, mine.dues.feeOn) : null} finishing={checkout !== null && cards} actions={{ sent: sentOnVenmo, card: payByCard }} />

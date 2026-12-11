@@ -10,6 +10,7 @@ import { sheetAddress, sheetFormula } from '@/lib/tools/sheet';
 import { eventMessage, inviteLink, inviteMessage, nextEvent } from '@/lib/tools/whatsapp';
 import { Crumbs } from '@/app/groups/group-nav';
 import { SuiteHead } from '@/app/groups/suite-nav';
+import { isOfficial } from '@/lib/clubs/official';
 import { checkRoster, confirmRoster, connectDiscordChannel, disconnectDiscordChannel, makeInvite, makeSheet, stopSheet } from '@/app/groups/tools-actions';
 import { newCalendarAddress } from '@/app/groups/trip-actions';
 import { CalendarPanel, CampusGroupsPanel, DiscordPanel, SheetPanel, WhatsAppPanel } from './tool-panels';
@@ -43,7 +44,7 @@ export default async function ToolsPage({ params, searchParams }: { params: Prom
   const open = shelf.find(item => item.key === asked && PANELS.includes(item.key) && item.pill.href !== null)?.key as ToolKey | undefined;
   return <div className="gt gt-people">
     {group.trail.length > 1 && <Crumbs trail={group.trail} here="Tools" />}
-    <SuiteHead group={group} base={base} here="tools" manager money={money} tile={tile} />
+    <SuiteHead official={await isOfficial(db(), scope).catch(() => false)} group={group} base={base} here="tools" manager money={money} tile={tile} />
     <section className="tl-shelf" aria-label="Tools">
       {shelf.map(item => <article className="tl-tile" key={item.key} data-tool={item.key} data-open={item.key === open || undefined} aria-label={item.name}>
         <div className="tl-top"><span className="tl-logo" aria-hidden="true">{item.letter}</span><h2>{item.name}</h2></div>

@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { groupPath, type GroupRoute } from '@/lib/emba/group-path';
 import { Crumbs } from '@/app/groups/group-nav';
 import { SuiteHead } from '@/app/groups/suite-nav';
+import { isOfficial } from '@/lib/clubs/official';
 import { duesReady } from '@/lib/dues/dues';
 import { getPortalPrincipal, openGroup } from '@/lib/emba/portal-session';
 import { joinLinkMode, listMembershipRequests } from '@/lib/emba/access-requests';
@@ -38,7 +39,7 @@ export default async function AddPeoplePage({ params }: { params: Promise<GroupR
   const waiting: Waiting[] = requests.map(request => ({ key: `r-${request.personId}`, personId: request.personId, name: request.name, at: new Date(request.requestedAt).toISOString() }));
   return <div className="gt gt-people">
     {group.trail.length > 1 && <Crumbs trail={group.trail} here="Add people" />}
-    <SuiteHead group={group} base={base} here="members" manager money={await duesReady(db()).catch(() => false)} tile={tile} note={`${roles.length} ${roles.length === 1 ? 'person' : 'people'}`} asking={waiting.length} />
+    <SuiteHead official={await isOfficial(db(), scope).catch(() => false)} group={group} base={base} here="members" manager money={await duesReady(db()).catch(() => false)} tile={tile} note={`${roles.length} ${roles.length === 1 ? 'person' : 'people'}`} asking={waiting.length} />
     <nav className="gt-bar" aria-label="Members sections"><Link href={base}>Everyone<span>{roles.length}</span></Link>
       <Link href={`${base}/add`} aria-current="page" aria-label={waiting.length ? `Add people, ${waiting.length} asking to join` : 'Add people'}>Add people{waiting.length > 0 && <span>{waiting.length}</span>}</Link></nav>
     <div className="lp-mb-add">

@@ -4,6 +4,8 @@ import { db } from '@/lib/db';
 import { groupPath, type GroupRoute } from '@/lib/emba/group-path';
 import { Crumbs, Inside } from '@/app/groups/group-nav';
 import { SuiteHead } from '@/app/groups/suite-nav';
+import { clubDoor } from '@/app/groups/club-door';
+import { isOfficial } from '@/lib/clubs/official';
 import { addDays, dayNum, dow, dowLong, mon } from '@/lib/days';
 import { DaysRow } from '@/app/groups/days-row';
 import { getPortalPrincipal, openGroup } from '@/lib/emba/portal-session';
@@ -127,7 +129,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   const asked = typeof requested === 'string' ? WAS[requested] ?? requested : requested;
   const tab: Tab = TABS.find(([key]) => key === asked)?.[0] ?? 'all';
   const data = await load(principal, route, tab).catch(() => null);
-  if (!data) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
+  if (!data) return await clubDoor(principal, route, 'team') ?? <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, state, brief, events, manager, mine, history, upcoming, canPost, archived, asks, on, feed, travel, resources, near, feeds, polls, money } = data;
   const href = (to: Tab, record?: number) => `${base}/team?tab=${to}${record ? `#r${record}` : ''}`;
   // The group's wants (openspec conditional-intents, D11), on Plans: seen and posted by members, on the member's own campus.
@@ -255,7 +257,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   return <div className="gt">
     {group.trail.length > 1 && <Crumbs trail={group.trail} />}
 
-    <SuiteHead group={group} base={base} here="team" manager={manager} money={money && canPost} tile={data.tile}
+    <SuiteHead official={await isOfficial(db(), scope).catch(() => false)} group={group} base={base} here="team" manager={manager} money={money && canPost} tile={data.tile}
       note={daysLeft === null ? null : daysLeft > 0 ? `${plural(daysLeft, 'day')} left` : daysLeft === 0 ? 'Due today' : `${plural(-daysLeft, 'day')} past`} />
 
     <Inside group={group} pictures={data.inside} />

@@ -89,7 +89,7 @@ Build from the approved mockup in the campus tokens (`--cs-*`), with soft shadow
 
 ## Migration Plan
 
-1. Run `supabase/migrations/20261212100000_official_club.sql`. It is additive and safe to run twice. There is one shared database, so it is live on localhost and in production at once.
+1. Run `supabase/migrations/20261215100000_official_club.sql`. It is additive and safe to run twice. There is one shared database, so it is live on localhost and in production at once.
 2. Ship the code. With no `group_official` rows, nothing changes for anyone. If the table is missing, `myClubs` returns no clubs.
 3. The founder presses "Make it a club" for EMBA NYC 2027 on `/c/admin/directory`.
 4. Rollback: revert the code, then `drop table group_official`. The group and its placements stay as a plain group.

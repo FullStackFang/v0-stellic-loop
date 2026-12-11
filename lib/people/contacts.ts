@@ -45,6 +45,17 @@ export async function contacts(q: Q, cohort: string): Promise<Contact[]> {
   return rows;
 }
 
+/** Everyone placed in a group (an official club's people, openspec official-club D8), A–Z, with their stated tie counts. */
+export async function placedContacts(q: Q, group: { orgId: string; loopId: string }): Promise<Contact[]> {
+  const { rows } = await q.query<Contact>(
+    `select ${columns}, count(t.strength)::int as ties, coalesce(sum(t.strength), 0)::int as weight
+       from contact c join group_contact gc on gc.contact_id = c.id and gc.org_id = $1 and gc.loop_id = $2
+       left join (select least(from_id, to_id) as a, greatest(from_id, to_id) as b, max(level) as strength
+                    from contact_tie_mark where source = 'organizer' group by 1, 2) t on t.a = c.id or t.b = c.id
+      group by c.id order by c.name, c.email`, [group.orgId, group.loopId]);
+  return rows;
+}
+
 export async function contactById(q: Q, id: string): Promise<Contact | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { rows: [row] } = await q.query<Contact>(`select ${columns}, 0 as ties, 0 as weight from contact c where c.id = $1`, [id]);

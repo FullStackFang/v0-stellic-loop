@@ -12,10 +12,11 @@ import { allGroups, groupKey, groupsOf, parseGroupKey, roster, type Group } from
 import { CADENCES, CADENCE_LABEL, DECIDES, DECIDES_LABEL, FLOOR, profile, type Derived, type Stated } from '@/lib/people/group-profile';
 import { doorList, researchOn } from '@/lib/people/research';
 import { tieMap } from '@/lib/people/tie-map';
+import { officialClubs } from '@/lib/clubs/official';
 import { siteBar } from '../../site-bar';
 import { TieMap } from './tie-map';
 import { Circles } from './circles';
-import { checkInAction, classGroupAction, deriveNowAction, pasteLinkedinsAction, placeAction, saveProfileAction, setLinkedinAction, setNoteAction, setPullAction, setTieAction, unplaceAction } from './actions';
+import { checkInAction, deriveNowAction, makeClubAction, markClubAction, unmarkClubAction, pasteLinkedinsAction, placeAction, saveProfileAction, setLinkedinAction, setNoteAction, setPullAction, setTieAction, unplaceAction } from './actions';
 import './directory.css';
 
 export const dynamic = 'force-dynamic';
@@ -89,7 +90,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
 
   async function peopleTab() {
     const sort: Sort = params.sort && params.sort in SORTS ? params.sort as Sort : 'name';
-    const [everyone, groups] = await Promise.all([contacts(db(), cohort), allGroups(db())]);
+    const [everyone, groups, clubs] = await Promise.all([contacts(db(), cohort), allGroups(db()), officialClubs(db())]);
     const find = (params.q ?? '').trim().toLowerCase();
     const shown = everyone
       .filter(person => !find || [person.name, person.preferred, person.email, person.employer, person.title, person.location].some(field => field?.toLowerCase().includes(find)))
@@ -98,14 +99,19 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
     const [ties, theirGroups] = picked ? await Promise.all([pairsOf(db(), picked.id), groupsOf(db(), picked.id)]) : [new Map<string, Pair>(), []];
     const strength = (id: string) => { const pair = ties.get(id); return pair ? pair.guess * 10 + Math.max(pair.out?.level ?? 0, pair.back?.level ?? 0) : 0; };
     const others = picked ? everyone.filter(person => person.id !== picked.id).sort((x, y) => strength(y.id) - strength(x.id) || (x.name ?? '').localeCompare(y.name ?? '')) : [];
-    const classGroup = groups.find(each => each.handle === `@${cohort}/workspace`);
+    const club = clubs.find(each => each.cohort === cohort);
     const placedAll = everyone.length > 0;
     return <>
       <div className="cs-adm-top">
         <h1>{COHORTS[cohort]}</h1>
         <p className="dr-sum">{everyone.length} people · {everyone.filter(person => person.linkedin).length} on LinkedIn · {everyone.filter(person => person.pull).length} marked · {everyone.reduce((sum, person) => sum + person.ties, 0) / 2} ties</p>
-        {placedAll && <form action={classGroupAction}>{back}<input type="hidden" name="cohort" value={cohort} />
-          <button className="b">{classGroup ? 'Place everyone in the class group' : `Make ${COHORTS[cohort]} a group`}</button></form>}
+        {placedAll && (club
+          ? <form action={makeClubAction} className="dr-club">{back}<input type="hidden" name="cohort" value={cohort} />
+            <Link className="b" href={`/groups/${club.namespace}/games`}>{club.name}, official club</Link><button className="b">Place anyone new</button></form>
+          : <form action={makeClubAction} className="dr-club">{back}<input type="hidden" name="cohort" value={cohort} />
+            <input name="name" defaultValue={COHORTS[cohort]} maxLength={200} aria-label="Club name" />
+            <input name="namespace" defaultValue={cohort} pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={48} aria-label="Club address" />
+            <button className="b">Make it a club</button></form>)}
       </div>
       <div className="dr-tools">
         <nav className="dr-seg" aria-label="Sort">{(Object.keys(SORTS) as Sort[]).map(each => <Link key={each} href={href({ sort: each })} aria-current={each === sort ? 'true' : undefined}>{SORTS[each]}</Link>)}</nav>
@@ -235,11 +241,12 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   }
 
   async function groupsTab() {
-    const [groups, everyone] = await Promise.all([allGroups(db()), contacts(db(), cohort)]);
+    const [groups, everyone, clubs] = await Promise.all([allGroups(db()), contacts(db(), cohort), officialClubs(db())]);
     const key = parseGroupKey(params.g), picked = groups.find(each => key && each.orgId === key.orgId && each.loopId === key.loopId) ?? groups[0];
     if (!picked) return <p className="cs-adm-lede">No groups yet. Make the class a group from People, or start one on the groups site.</p>;
     const [people, shape] = await Promise.all([roster(db(), picked.orgId, picked.loopId), profile(db(), picked.orgId, picked.loopId)]);
     const onRoster = new Set(people.rows.map(row => row.contactId));
+    const official = clubs.find(club => club.orgId === picked.orgId && club.loopId === picked.loopId);
     return <>
       <div className="cs-adm-top"><h1>Groups</h1><p className="dr-sum">{groups.length} groups</p></div>
       <div className="dr-grid">
@@ -253,6 +260,8 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
         <section className="dr-card" aria-label={picked.name}>
           <h2>{picked.name}</h2>
           <p className="dr-at">{picked.handle} · {people.total} on the roster</p>
+          {!picked.parentLoopId && <form action={official ? unmarkClubAction : markClubAction} className="dr-club">{back}<input type="hidden" name="group" value={groupKey(picked)} />
+            {official && <Link className="b" href={`/groups/${official.namespace}/games`}>Official club</Link>}<button className="b">{official ? 'Take the mark back' : 'Mark official'}</button></form>}
           <h3>Profile <small>for agents</small></h3>
           <ProfileForm group={groupKey(picked)} stated={shape.stated} derived={shape.derived} back={here} />
           <form action={deriveNowAction} className="dr-derive">{back}<input type="hidden" name="group" value={groupKey(picked)} />

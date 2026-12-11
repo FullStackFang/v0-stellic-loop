@@ -10,6 +10,7 @@ import { AssistantsLink } from './assistants-link';
 import { HeldInk } from './join-plan';
 import { SchoolsOnlyLink } from './schools-only';
 import { InkMark } from './ink-mark';
+import { ClubPill, type BarClub } from './club';
 import { pressed, rememberBar } from '@/components/loading/last-bar';
 import { LinkWait } from '@/components/loading/link-wait';
 
@@ -22,8 +23,8 @@ import { LinkWait } from '@/components/loading/link-wait';
  * The bar tells the loading state what it shows (components/loading/last-bar.ts), so the next page's loading state can
  * draw it again. `going` is for that copy: the address of the link that was pressed, which is marked in place of `on`.
  */
-export function TopBar({ home = '/', on, member = false, plus = false, school = true, going, account, children }: { home?: string; on?: string; going?: string; /** Whether the campus is theirs: false for someone signed in with an email at no school. */ school?: boolean; /** Whether the person is in a group, and so has assistants to connect. */ member?: boolean; /** Whether they have Ink+, which Assistants is part of: the link then goes straight there. */ plus?: boolean; /** The end of the bar: the account card, or the way in. */ account: ReactNode; /** What a page puts before the account. */ children?: ReactNode }) {
-  useEffect(() => { if (going === undefined) rememberBar({ home, on, member, plus, school, account }); });
+export function TopBar({ home = '/', on, member = false, plus = false, school = true, club = null, going, account, children }: { home?: string; /** The person's official clubs: one dark pill before "Claim your club", beside the menu on a phone. None, no pill. */ club?: BarClub | null; on?: string; going?: string; /** Whether the campus is theirs: false for someone signed in with an email at no school. */ school?: boolean; /** Whether the person is in a group, and so has assistants to connect. */ member?: boolean; /** Whether they have Ink+, which Assistants is part of: the link then goes straight there. */ plus?: boolean; /** The end of the bar: the account card, or the way in. */ account: ReactNode; /** What a page puts before the account. */ children?: ReactNode }) {
+  useEffect(() => { if (going === undefined) rememberBar({ home, on, member, plus, school, club, account }); });
   // On a phone the links fold into a menu (app/c/campus.css). It closes when a link is pressed, on Escape, and on a press anywhere else.
   const [menu, setMenu] = useState(false);
   useEffect(() => {
@@ -36,6 +37,7 @@ export function TopBar({ home = '/', on, member = false, plus = false, school = 
   const at = (href: string, here: boolean) => (going === undefined ? here : going === href) ? 'page' as const : undefined;
   return <header className="cs-nav">
     <Link className="cs-wm" href={home}><Rings />Loopd</Link>
+    {club && <ClubPill club={club} phone />}
     <button className="cs-burger" aria-label="Menu" aria-expanded={menu} aria-controls="cs-menu" onClick={() => setMenu(now => !now)}><i /></button>
     <div className="cs-menu" id="cs-menu" data-open={menu || undefined} onClickCapture={event => { const href = (event.target as Element).closest('a')?.getAttribute('href'); if (href) { pressed(href); setMenu(false); } }}>
     <nav className="cs-links" aria-label="Loopd">
@@ -44,6 +46,7 @@ export function TopBar({ home = '/', on, member = false, plus = false, school = 
       <Link className="cs-inktab" href={INK_PAGE} aria-label="Ink" aria-current={at(INK_PAGE, on === 'ink')}><InkMark /><span>Ink</span><LinkWait on={going === INK_PAGE} /></Link>
       {member && <AssistantsLink plus={plus} />}</nav>
       {/* The organizers' door (public/demo/mockups-organizer-flow.html), then what the page adds. They sit at the bar's far end, and on a phone they are in the menu with the links. */}
+      {club && <ClubPill club={club} />}
       <Link className="cs-org" href={IMPRINT_PAGE} aria-current={at(IMPRINT_PAGE, on === 'organizers')}>Claim your club<LinkWait on={going === IMPRINT_PAGE} /></Link>{children}</div>
     <div className="cs-nav-end">{account}</div>
     {/* A sign-up pressed signed out, given here once the person is back signed in. Not in a loading state's copy. */}

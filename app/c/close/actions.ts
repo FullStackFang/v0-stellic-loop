@@ -2,7 +2,8 @@
 
 import { db } from '@/lib/db';
 import { campusViewer } from '@/lib/campus/session';
-import { guessTie, sayTie, type GameLevel } from '@/lib/people/close-game';
+import { clubAt } from '@/lib/clubs/official';
+import { guessTie, mayAnswer, sayTie, type GameLevel } from '@/lib/people/close-game';
 
 // Saves from Who's close, the phone game (people-graph D20). Each asks afresh who is playing.
 
@@ -17,12 +18,14 @@ export async function guessAction(a: string, b: string, level: number): Promise<
   await guessTie(db(), a, b, level, viewer.personId);
 }
 
-/** A classmate's own answer, from them to the other. `a` must be the classmate playing. */
-export async function sayAction(a: string, b: string, level: number): Promise<void> {
+/**
+ * A classmate's own answer in one club's game, from them to the other (openspec official-club D8). `club` is the club's
+ * namespace, bound by the page; `a` must be the classmate playing, and both must be placed in that club.
+ */
+export async function sayAction(club: string, a: string, b: string, level: number): Promise<void> {
   const viewer = await campusViewer();
   if (!viewer || !fine(a, b, level)) throw new Error('Not a pair.');
-  const { rows: [mine] } = await db().query<{ id: string }>(
-    `select a.id from contact a join contact b on b.id = $3 and b.cohort = a.cohort where a.id = $2 and a.person_id = $1`, [viewer.personId, a, b]);
-  if (!mine) throw new Error('You can only answer for yourself, about your class.');
+  const scope = await clubAt(db(), club);
+  if (!scope || !await mayAnswer(db(), scope, viewer.personId, a, b)) throw new Error('You can only answer for yourself, about your club.');
   await sayTie(db(), a, b, level);
 }

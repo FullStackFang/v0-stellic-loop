@@ -10,7 +10,7 @@ import {clerkPortalConfigured,clerkSignIn} from './clerk-identity';
 import {ROOT_SLUG,placeGroup,type GroupRoute} from './group-path';
 import {listGroupTree} from './group-tree';
 import {addressedScope} from './groups';
-import {inAGroup} from './in-a-group';
+import {inAGroup, placedInAClub} from './in-a-group';
 
 const fixture = new AsyncLocalStorage<Principal>();
 
@@ -34,7 +34,7 @@ export const getSignedInPrincipal = cache(async (): Promise<Principal | null> =>
 export const getPortalPrincipal = cache(async (): Promise<Principal | null> => {
   const found = await signedIn();
   if (!found || !frontIsCampus() || isAdmin(found.principal)) return found?.principal ?? null;
-  return (found.inAGroup ?? await inAGroup(found.principal.personId)) ? found.principal : null;
+  return (found.inAGroup ?? await inAGroup(found.principal.personId)) || await placedInAClub(found.principal.personId) ? found.principal : null;
 });
 
 /** The signed-in person's groups, read once per page view however many of its parts (the side menu, the page) ask. */

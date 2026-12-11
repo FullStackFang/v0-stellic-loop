@@ -10,6 +10,7 @@ import { flushSync } from 'react-dom';
 import { cantGoWithAction, changeCampusAction, starAction, checkInAction, faceAction, cancelPlanAction, goWithAction, imInAction, inviteAction, pickTimeAction, setTimeAction, joinAction, leaveAction, ownFaceAction, useCouponAction as markCouponUsed, useRewardAction as markRewardUsed, type ActResult } from '@/app/c/actions';
 import type { BarGroup } from '@/lib/campus/bar-groups';
 import { GroupLinks, TopBar } from './top-bar';
+import type { BarClub } from './club';
 import { animal, CUSTOM, NAMES, PHOTO } from '@/lib/campus/animals';
 import { LEVELS } from '@/lib/campus/levels';
 import { Kits } from './kit';
@@ -107,10 +108,10 @@ function Seats({ seats }: { seats: Seat[] }) {
 }
 
 type Pane = 'more' | 'invite';
-export type ScreenProps = { screen: Screen; /** The person's groups, for the top bar. */ groups?: BarGroup[]; signInHref: string; /** What the bar's "Sign in" opens over the page. */ door?: Door; openId?: string | null; signOut?: ReactNode; /** The "On you" counter (openspec loop-on-you), read on the server beside the week. */ onYou?: ReactNode; /** The campuses of this school, when it has more than one. */ swap?: SwapCampus[]; /** An event page link to start a plan from: the posting panel opens with it (the browser extension's "Finish in Loopd"). */ postLink?: string | null;
+export type ScreenProps = { screen: Screen; /** The person's groups, for the top bar. */ groups?: BarGroup[]; /** The person's official clubs, for the top bar's pill. */ club?: BarClub | null; signInHref: string; /** What the bar's "Sign in" opens over the page. */ door?: Door; openId?: string | null; signOut?: ReactNode; /** The "On you" counter (openspec loop-on-you), read on the server beside the week. */ onYou?: ReactNode; /** The campuses of this school, when it has more than one. */ swap?: SwapCampus[]; /** An event page link to start a plan from: the posting panel opens with it (the browser extension's "Finish in Loopd"). */ postLink?: string | null;
   /** Wants and the asks on them (openspec conditional-intents), when that migration has run. */ wants?: WantsData | null };
 
-export function CampusScreen({ screen, groups, signInHref, door, openId = null, signOut = null, onYou = null, swap, postLink = null, wants = null }: ScreenProps) {
+export function CampusScreen({ screen, groups, club = null, signInHref, door, openId = null, signOut = null, onYou = null, swap, postLink = null, wants = null }: ScreenProps) {
   const { campus, viewer, tickets, earning, live } = screen;
   const [typed, setTyped] = useState(''), [view, setView] = useState<'best' | 'people' | 'all' | 'near'>('best');
   const [open, setOpen] = useState<{ id: string; pane: Pane; fresh: boolean } | null>(openId ? { id: openId, pane: 'more', fresh: false } : null);
@@ -349,7 +350,7 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
   // Only an event at a place Loopd knows has a spot on the map, and the line says how many do.
   const nearLine = meant(typed).length ? `${onMap.length} on the map for “${typed.trim()}”` : !shown.length ? 'Nothing on this week yet' : onMap.length === shown.length ? `${onMap.length} on the map this week` : `${onMap.length} of ${shown.length} this week are on the map`;
 
-  const bar = <CampusBar screen={screen} groups={groups} on="week" signInHref={signInHref} door={door} signOut={signOut} swap={swap}>
+  const bar = <CampusBar screen={screen} groups={groups} club={club} on="week" signInHref={signInHref} door={door} signOut={signOut} swap={swap}>
     {onYou}
     {live && (live.usedAt ? <div className="cs-live used"><small>{live.giver}</small><b>{byId.get(live.listingId)?.status ?? 'Used'}</b></div>
       : <div className="cs-live"><small>Show at the counter</small><b>{live.text}</b><Clock /><button disabled={busy} aria-busy={busy && pressed === `use ${live.listingId}`} onClick={() => run(`use ${live.listingId}`, () => markRewardUsed(live.listingId))}>{say(`use ${live.listingId}`, 'Mark as used')}</button></div>)}
@@ -432,10 +433,10 @@ export function CampusScreen({ screen, groups, signInHref, door, openId = null, 
 /** Whether a campus is open to the person: signed out (to look), the admin, or anyone with a school. Someone signed in with an email at no school has the games alone. */
 export const atSchool = (viewer: Screen['viewer']) => !viewer || viewer.admin || !!viewer.schools.home || viewer.schools.added.length > 0;
 
-export function CampusBar({ screen, groups = [], signInHref, door, signOut = null, on, swap, children }: { screen: Screen; /** The person's groups, named in the bar as on the groups pages. */ groups?: BarGroup[]; signInHref: string; /** With it, "Sign in" opens the sign-in card over the page in place of going to the sign-in page. */ door?: Door; signOut?: ReactNode; on?: 'week' | 'ink' | 'doodles' | 'organizers'; swap?: SwapCampus[]; children?: ReactNode }) {
+export function CampusBar({ screen, groups = [], club = null, signInHref, door, signOut = null, on, swap, children }: { screen: Screen; /** The person's groups, named in the bar as on the groups pages. */ groups?: BarGroup[]; /** The person's official clubs: the bar's club pill. */ club?: BarClub | null; signInHref: string; /** With it, "Sign in" opens the sign-in card over the page in place of going to the sign-in page. */ door?: Door; signOut?: ReactNode; on?: 'week' | 'ink' | 'doodles' | 'organizers'; swap?: SwapCampus[]; children?: ReactNode }) {
   const { campus, viewer } = screen;
   // The groups pages' links are in the card for anyone who has a group, as they are on those pages.
-  return <TopBar home={`/c/${campus.slug}`} on={on} member={groups.length > 0} plus={viewer?.plan === 'plus' || viewer?.admin} school={atSchool(viewer)}
+  return <TopBar home={`/c/${campus.slug}`} on={on} club={club} member={groups.length > 0} plus={viewer?.plan === 'plus' || viewer?.admin} school={atSchool(viewer)}
     account={viewer ? <Account screen={screen} signOut={signOut} swap={swap} groups={groups.length > 0} /> : door ? <SignInHere {...door} /> : <Link className="cs-btn sm go" href={signInHref}>Sign in</Link>}>{children}</TopBar>;
 }
 

@@ -1,6 +1,7 @@
 import { ClerkProvider } from '@clerk/nextjs';
 import { db } from '@/lib/db';
 import { barGroups } from '@/lib/campus/bar-groups';
+import { barClub } from '@/lib/clubs/bar';
 import { clerkPortalConfigured } from '@/lib/emba/clerk-identity';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
@@ -49,11 +50,11 @@ export default async function GroupsLayout({ children }: { children: React.React
     // The bar's counters are read beside everything else, not after the bar is drawn (app/c/on-you.tsx).
     startOnYou();
     const seen = campusViewer().catch(() => null);
-    const [groups, { screen, ...look }, viewer] = await Promise.all([barGroups(principal), seen.then(account), seen]);
+    const [groups, { screen, ...look }, viewer, club] = await Promise.all([barGroups(principal), seen.then(account), seen, barClub(principal.personId)]);
     // The colours they may wear: Loopd's and their schools', or every school's with Ink (components/campus/kit.tsx).
     const yours = viewer?.kits ?? ['loop', look.kit], any = viewer?.anyKit ?? false;
     content = <div className="cs gb"><Kit own={look.kit} yours={yours} any={any} />
-      <Bar groups={groups} kits={yours} anyKit={any} face={look.face} plan={look.plan} screen={screen} account={configured ? <SignOut /> : null}><Suspense fallback={<SeatsSmall size={16} first />}><OnYou /></Suspense></Bar>
+      <Bar groups={groups} club={club} kits={yours} anyKit={any} face={look.face} plan={look.plan} screen={screen} account={configured ? <SignOut /> : null}><Suspense fallback={<SeatsSmall size={16} first />}><OnYou /></Suspense></Bar>
       <div className="lp"><main className="lp-main"><div className="lp-wrap">{children}</div></main></div><SiteFoot /></div>;
   }
   return configured ? <ClerkProvider signInUrl="/groups/sign-in" signInFallbackRedirectUrl="/groups" signUpFallbackRedirectUrl="/groups" telemetry={{ disabled: true }}>{content}</ClerkProvider> : content;

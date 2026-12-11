@@ -7,6 +7,7 @@ import { Kits } from '@/components/campus/kit';
 import { Account, atSchool } from '@/components/campus/screen';
 import { GroupLinks, TopBar } from '@/components/campus/top-bar';
 import type { BarGroup } from '@/lib/campus/bar-groups';
+import type { BarClub } from '@/components/campus/club';
 import type { Screen } from '@/lib/campus/view';
 import { rememberMe } from '@/components/loading/last-bar';
 
@@ -17,7 +18,7 @@ export type { BarGroup };
  * screen's own card (level, picture, Ink, colours), drawn from `screen`, with the groups pages' links added. Without a
  * screen (it could not be read) there is a plain card: colours, the links, the way out.
  */
-export function Bar({ groups, face, plan = 'free', kits = ['loop'], anyKit = false, account, screen = null, children }: { /** The colours they may wear, and whether every school's (Ink), for the plain card. */ kits?: string[]; anyKit?: boolean; /** The person's campus screen, for the account card. */ screen?: Screen | null; /** The "Groups" and "On you" counters, as on the campus screen. */ children?: ReactNode; groups: BarGroup[]; face: string | null; /** The person's plan: with Ink their avatar sits on its blot, with Ink+ on the blot with sparks. */ plan?: Plan; account: ReactNode }) {
+export function Bar({ groups, club = null, face, plan = 'free', kits = ['loop'], anyKit = false, account, screen = null, children }: { /** The colours they may wear, and whether every school's (Ink), for the plain card. */ kits?: string[]; anyKit?: boolean; /** The person's campus screen, for the account card. */ screen?: Screen | null; /** The "Groups" and "On you" counters, as on the campus screen. */ children?: ReactNode; groups: BarGroup[]; /** The person's official clubs: the bar's club pill. */ club?: BarClub | null; face: string | null; /** The person's plan: with Ink their avatar sits on its blot, with Ink+ on the blot with sparks. */ plan?: Plan; account: ReactNode }) {
   const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -32,7 +33,7 @@ export function Bar({ groups, face, plan = 'free', kits = ['loop'], anyKit = fal
   const you = face ? <img className="cs-face pet" src={face} alt="" /> : <span className="cs-face">You</span>;
   // "This week" goes straight to the campus the card is drawn for. Left at the front door, a signed-in press loaded "/"
   // and was sent on to the campus from there: two loads, and the ticket drawn twice.
-  return <TopBar home={screen ? `/c/${screen.campus.slug}` : undefined} member={groups.length > 0} plus={plan === 'plus'} school={atSchool(screen?.viewer ?? null)} account={screen?.viewer
+  return <TopBar home={screen ? `/c/${screen.campus.slug}` : undefined} club={club} member={groups.length > 0} plus={plan === 'plus'} school={atSchool(screen?.viewer ?? null)} account={screen?.viewer
       ? <Account screen={screen} signOut={account} groups />
       : <div className="cs-acct" ref={box}>
       <button aria-expanded={open} aria-label={`Your account and colours${plan === 'plus' ? '. You have Ink+' : plan === 'ink' ? '. You have Ink' : ''}`} onClick={() => setOpen(!open)}>

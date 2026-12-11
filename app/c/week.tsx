@@ -12,6 +12,7 @@ import { schoolOf, SWAP_TICKET } from '@/lib/campus/schools';
 import { campusScreen, type ShareLink } from '@/lib/campus/screen';
 import { campusViewer, mayUse, signInHref } from '@/lib/campus/session';
 import { barGroups } from '@/lib/campus/bar-groups';
+import { barClub } from '@/lib/clubs/bar';
 import { asksFor, intentsOn, intentsReady } from '@/lib/campus/intents';
 import { SeatsSmall } from '@/components/loading/seats';
 import { OnYou, startOnYou } from './on-you';
@@ -30,12 +31,12 @@ export async function Week({ campus, back, link, post }: { campus: Campus; back:
     redirect(DOODLES_PAGE);
   }
   if (viewer) startOnYou();
-  const [screen, groups] = await Promise.all([campusScreen(db(), campus, viewer && { personId: viewer.personId, admin: viewer.admin, groups: [] }, { link }), viewer ? barGroups(viewer.principal) : []]);
+  const [screen, groups, club] = await Promise.all([campusScreen(db(), campus, viewer && { personId: viewer.personId, admin: viewer.admin, groups: [] }, { link }), viewer ? barGroups(viewer.principal) : [], barClub(viewer?.personId)]);
   // The campuses of this school, when it has more than one: what the swap on the map offers.
   const parts = (await listCampuses(db())).filter(each => schoolOf(each.slug) === schoolOf(campus.slug) && SWAP_TICKET[each.slug]);
   const swap = parts.length < 2 ? [] : await Promise.all(parts.map(async each => ({ slug: each.slug, ...SWAP_TICKET[each.slug], count: (await weekListings(db(), each)).length, home: !!viewer && !viewer.admin && viewer.campus?.id === each.id, here: each.id === campus.id })));
   const door = viewer ? undefined : await barDoor(back);
   // Wants and what the viewer is asked on them (openspec conditional-intents). Nothing until that migration has run.
   const wants = await intentsReady(db()) ? { slug: campus.slug, campus: campus.name, rows: await intentsOn(db(), campus.id, viewer?.personId ?? null), asks: viewer ? await asksFor(db(), campus.id, viewer.personId) : [] } : null;
-  return <><LookingAt slug={campus.slug} /><CampusScreen screen={screen} groups={groups} swap={swap} signInHref={signInHref(back)} door={door} openId={link?.listingId ?? null} postLink={post ?? null} wants={wants} signOut={viewer && clerkPortalConfigured() ? <SignOut /> : null} onYou={viewer ? <Suspense key="on-you" fallback={<SeatsSmall size={16} first />}><OnYou going={screen.tickets.filter(ticket => ticket.mine).map(ticket => ({ id: ticket.id, title: ticket.title, when: `${ticket.day} ${ticket.time}`, href: `/o/${ticket.mine!.token}`, place: ticket.place, people: ticket.going, faces: ticket.mine!.members.flatMap(member => member.photo ? [member.photo] : []).slice(0, 4) }))} /></Suspense> : null} /><SiteFoot home={`/c/${campus.slug}`} /></>;
+  return <><LookingAt slug={campus.slug} /><CampusScreen screen={screen} groups={groups} club={club} swap={swap} signInHref={signInHref(back)} door={door} openId={link?.listingId ?? null} postLink={post ?? null} wants={wants} signOut={viewer && clerkPortalConfigured() ? <SignOut /> : null} onYou={viewer ? <Suspense key="on-you" fallback={<SeatsSmall size={16} first />}><OnYou going={screen.tickets.filter(ticket => ticket.mine).map(ticket => ({ id: ticket.id, title: ticket.title, when: `${ticket.day} ${ticket.time}`, href: `/o/${ticket.mine!.token}`, place: ticket.place, people: ticket.going, faces: ticket.mine!.members.flatMap(member => member.photo ? [member.photo] : []).slice(0, 4) }))} /></Suspense> : null} /><SiteFoot home={`/c/${campus.slug}`} /></>;
 }

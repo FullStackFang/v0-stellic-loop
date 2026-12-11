@@ -14,7 +14,7 @@ import { leadsIntoGroups } from '@/proxy';
 const { database } = vi.hoisted(() => ({ database: vi.fn(() => { throw new Error('Unexpected database access'); }) }));
 vi.mock('@/lib/db', async original => ({ ...await original<typeof import('@/lib/db')>(), db: database }));
 // The signed-in visitor here belongs to no group. (That a member of a group does get in is tested with a real database, in app/a/share-page.test.tsx.)
-vi.mock('@/lib/emba/in-a-group', () => ({ inAGroup: async () => false }));
+vi.mock('@/lib/emba/in-a-group', () => ({ inAGroup: async () => false, placedInAClub: async () => false }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 afterEach(() => { vi.unstubAllEnvs(); database.mockClear(); });
 

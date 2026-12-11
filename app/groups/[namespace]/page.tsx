@@ -3,6 +3,8 @@ import { db } from '@/lib/db';
 import { ROOT_SLUG, groupPath, type GroupRoute } from '@/lib/emba/group-path';
 import { Crumbs } from '@/app/groups/group-nav';
 import { SuiteHead } from '@/app/groups/suite-nav';
+import { clubDoor } from '@/app/groups/club-door';
+import { isOfficial } from '@/lib/clubs/official';
 import { duesReady } from '@/lib/dues/dues';
 import { getPortalPrincipal, openGroup } from '@/lib/emba/portal-session';
 import { listInvitations } from '@/lib/emba/invitations';
@@ -50,7 +52,7 @@ export default async function GroupPage({ params }: { params: Promise<GroupRoute
   if (!principal) return <section className="lt-editor"><h1>Group unavailable</h1><Link href={`/groups/sign-in?redirect_url=${encodeURIComponent(`${groupPath((await params).namespace, (await params).slug)}`)}`}>Sign in</Link></section>;
   const route = await params, base = groupPath(route.namespace, route.slug);
   const data = await loadGroup(principal, route).catch(() => null);
-  if (!data) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
+  if (!data) return await clubDoor(principal, route, 'members') ?? <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, roles, invitations, requests, owner, members, tagHandle, handles, emails, picks, made, tile } = data;
   const faceOf = (id: string) => { const pick = picks.get(id), own = made.get(id)?.token; return pick === CUSTOM && own ? customFace(own) : animal(pick === undefined || pick < 0 ? animalOf(id) : pick); };
   const top = group.slug === ROOT_SLUG;
@@ -70,7 +72,7 @@ export default async function GroupPage({ params }: { params: Promise<GroupRoute
     .sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email));
   return <div className="gt gt-people">
       {group.trail.length > 1 && <Crumbs trail={group.trail} here="Members" />}
-      <SuiteHead group={group} base={base} here="members" manager={Boolean(roles)} money={await duesReady(db()).catch(() => false)} tile={tile} note={roles ? `${roles.length} ${roles.length === 1 ? 'person' : 'people'}` : null} asking={requests?.length ?? 0} />
+      <SuiteHead official={await isOfficial(db(), scope).catch(() => false)} group={group} base={base} here="members" manager={Boolean(roles)} money={await duesReady(db()).catch(() => false)} tile={tile} note={roles ? `${roles.length} ${roles.length === 1 ? 'person' : 'people'}` : null} asking={requests?.length ?? 0} />
       {roles && <nav className="gt-bar" aria-label="Members sections"><Link href={base} aria-current="page">Everyone<span>{roles.length}</span></Link>
         <Link href={`${base}/add`} aria-label={requests?.length ? `Add people, ${requests.length} asking to join` : 'Add people'}>Add people{requests && requests.length > 0 && <span>{requests.length}</span>}</Link></nav>}
       {/* The list is the page. Adding people, the join link and the people asking to join are on Add people. */}

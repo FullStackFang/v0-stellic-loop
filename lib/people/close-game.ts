@@ -1,6 +1,6 @@
 import type { Q } from '@/lib/db';
 import { animal, animalOf } from '@/lib/campus/animals';
-import { callName, contacts } from './contacts';
+import { callName, placedContacts } from './contacts';
 import { pairOf } from './pair-key';
 import { setTie } from './ties';
 
@@ -27,18 +27,30 @@ export type GameLevel = 0 | 2 | 3;
 
 export { pairOf };
 
-/** The class for one game. `asker` is the playing classmate's contact id in member mode, null for the organizer. */
-export async function gameDeck(q: Q, cohort: string, asker: string | null): Promise<GameDeck> {
-  const everyone = await contacts(q, cohort);
+/** A club the game is played in: the top-level group whose placed contacts are the deck (openspec official-club D8). */
+export type GameClub = { orgId: string; loopId: string };
+
+/**
+ * One club's game. Everyone in it is a contact placed in the club, and the groups shown in rounds are the club's own
+ * inner groups only. `asker` is the playing classmate's contact id in member mode, null for the organizer.
+ */
+export async function gameDeck(q: Q, club: GameClub, asker: string | null): Promise<GameDeck> {
+  const everyone = await placedContacts(q, club);
   const [{ rows: marks }, { rows: member }] = await Promise.all([
     asker
-      ? q.query<{ a: string; b: string }>(`select from_id as a, to_id as b from contact_tie_mark where source = 'member' and from_id = $1`, [asker])
+      ? q.query<{ a: string; b: string }>(
+        `select m.from_id as a, m.to_id as b from contact_tie_mark m
+           join group_contact gb on gb.contact_id = m.to_id and gb.org_id = $2 and gb.loop_id = $3 where m.source = 'member' and m.from_id = $1`, [asker, club.orgId, club.loopId])
       : q.query<{ a: string; b: string }>(
-        `select distinct m.from_id as a, m.to_id as b from contact_tie_mark m join contact c on c.id = m.from_id where m.source = 'organizer' and c.cohort = $1`, [cohort]),
+        `select distinct m.from_id as a, m.to_id as b from contact_tie_mark m
+           join group_contact ga on ga.contact_id = m.from_id and ga.org_id = $1 and ga.loop_id = $2
+           join group_contact gb on gb.contact_id = m.to_id and gb.org_id = $1 and gb.loop_id = $2 where m.source = 'organizer'`, [club.orgId, club.loopId]),
     q.query<{ contact_id: string; key: string; name: string }>(
       `select gc.contact_id, gc.org_id || '/' || gc.loop_id as key, coalesce(l.name, o.name) as name
-         from group_contact gc join contact c on c.id = gc.contact_id join emba_loop l on l.org_id = gc.org_id and l.id = gc.loop_id
-         join emba_organization o on o.id = gc.org_id where c.cohort = $1`, [cohort]),
+         from group_contact gc join emba_loop l on l.org_id = gc.org_id and l.id = gc.loop_id
+         join emba_organization o on o.id = gc.org_id
+        where gc.org_id = $1 and gc.loop_id <> $2
+          and gc.contact_id in (select contact_id from group_contact where org_id = $1 and loop_id = $2)`, [club.orgId, club.loopId]),
   ]);
   // Groups that hold some of the class but not all of it say something about who sits together.
   const byKey = new Map<string, { name: string; ids: Set<string> }>();
@@ -69,6 +81,15 @@ export async function sayTie(q: Q, me: string, other: string, level: GameLevel):
   if (me === other) throw new Error('Nobody is tied to themselves');
   await q.query(`delete from contact_tie_mark where source = 'member' and from_id = $1 and to_id = $2`, [me, other]);
   if (level) await q.query(`insert into contact_tie_mark (from_id, to_id, source, level, by_person) select $1, $2, 'member', $3, person_id from contact where id = $1`, [me, other, level]);
+}
+
+/** Whether a classmate may save an answer in a club's game: `a` is their own contact, and both are placed in that club. */
+export async function mayAnswer(q: Q, club: GameClub, personId: string, a: string, b: string): Promise<boolean> {
+  const { rows } = await q.query(
+    `select 1 from contact c join group_contact ga on ga.contact_id = c.id and ga.org_id = $1 and ga.loop_id = $2
+       join group_contact gb on gb.contact_id = $5 and gb.org_id = $1 and gb.loop_id = $2
+      where c.id = $4 and c.person_id = $3`, [club.orgId, club.loopId, personId, a, b]);
+  return rows.length > 0;
 }
 
 /** The organizer's answer in the game: the same guess, both ways, as the Who's close tab. */

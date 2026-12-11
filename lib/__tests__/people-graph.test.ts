@@ -9,7 +9,8 @@ import { callName, contactFor, contacts, forgetLinkTries, linkContact, pasteLink
 import { pairsOf, setTie, tieTable, tiesOf } from '@/lib/people/ties';
 import { groupsOf, place, roster, unplace } from '@/lib/people/roster';
 import { placeMap, tieMap } from '@/lib/people/tie-map';
-import { gameDeck, guessTie, pairOf, sayTie } from '@/lib/people/close-game';
+import { gameDeck, guessTie, mayAnswer, pairOf, sayTie } from '@/lib/people/close-game';
+import { createInnerGroup } from '@/lib/emba/group-tree';
 import { derive, deriveProfile, profile, saveStated, type PlanFact } from '@/lib/people/group-profile';
 import { answerCondition, assign, checkIn, correctedKinds, freezeForecasts, recordCondition, researchRows, toCsv } from '@/lib/people/research';
 import { groupContext, openConditions, personContext } from '@/lib/people/context';
@@ -173,23 +174,50 @@ describe('ties', () => {
 });
 
 describe('who’s close game', () => {
-  it('gives the organizer the whole class with what is already guessed, and saves a guess both ways', async () => {
-    const [a, b, c] = [await classmate('a@cornell.edu', 'Ann A'), await classmate('b@cornell.edu', 'Bob B'), await classmate('c@cornell.edu', 'Cy C')];
-    await guessTie(t.db, a, b, 3, null);
-    const deck = await gameDeck(t.db, 'emba-nyc-2027', null);
-    expect([deck.mode, deck.me, deck.people.length, deck.possible, deck.known]).toEqual(['organizer', null, 3, 3, [pairOf(a, b)]]);
+  /** A club holding the three classmates, plus a stranger placed only in another club. */
+  async function club() {
+    const [a, b, c, d] = [await classmate('a@cornell.edu', 'Ann A'), await classmate('b@cornell.edu', 'Bob B'), await classmate('c@cornell.edu', 'Cy C'), await classmate('d@cornell.edu', 'Di D')];
+    const home = await group(1, 'EMBA NYC 2027'), other = await group(2, 'Wine club');
+    for (const id of [a, b, c]) await place(t.db, { ...home, contactId: id });
+    await place(t.db, { ...other, contactId: d });
+    return { a, b, c, d, home, other };
+  }
+
+  it('gives the organizer the club’s placed people with what is already guessed, and saves a guess both ways', async () => {
+    const { a, b, c, d, home } = await club();
+    await guessTie(t.db, a, b, 3, null); await guessTie(t.db, d, c, 3, null);
+    const deck = await gameDeck(t.db, home, null);
+    expect([deck.mode, deck.me, deck.people.map(p => p.id).sort(), deck.possible, deck.known]).toEqual(['organizer', null, [a, b, c].sort(), 3, [pairOf(a, b)]]);
     expect((await level(b, a))?.level).toBe(3);
     await guessTie(t.db, a, c, 2, null);
-    expect((await gameDeck(t.db, 'emba-nyc-2027', null)).known).toHaveLength(2);
+    expect((await gameDeck(t.db, home, null)).known).toHaveLength(2);
+  });
+
+  it('shows only the club’s own inner groups in rounds', async () => {
+    const { a, b, home, other } = await club();
+    const crew = await createInnerGroup(t.db, home.owner, { orgId: home.orgId, parentLoopId: home.loopId, name: 'Running crew', description: '', slug: 'running-crew' });
+    await place(t.db, { orgId: crew.orgId, loopId: crew.loopId, contactId: a }); await place(t.db, { orgId: crew.orgId, loopId: crew.loopId, contactId: b });
+    await place(t.db, { ...other, contactId: a }); await place(t.db, { ...other, contactId: b });
+    const deck = await gameDeck(t.db, home, null);
+    expect(deck.groups).toEqual(['Running crew']);
+  });
+
+  it('lets a classmate answer only for themselves, about someone in the same club', async () => {
+    const { a, b, d, home } = await club();
+    const ann = await seedPerson(t.db, 21, 'Ann');
+    await linkContact(t.db, ann.personId, 'a@cornell.edu');
+    expect(await mayAnswer(t.db, home, ann.personId, a, b)).toBe(true);
+    expect(await mayAnswer(t.db, home, ann.personId, a, d)).toBe(false);
+    expect(await mayAnswer(t.db, home, ann.personId, b, a)).toBe(false);
   });
 
   it('lets a classmate say their own ties, one way, over the organizer guess, and take them back', async () => {
-    const [a, b, c] = [await classmate('a@cornell.edu', 'Ann A'), await classmate('b@cornell.edu', 'Bob B'), await classmate('c@cornell.edu', 'Cy C')];
+    const { a, b, c, home } = await club();
     await guessTie(t.db, a, b, 3, null);
     await sayTie(t.db, a, b, 2);
     expect(await level(a, b)).toMatchObject({ level: 2, source: 'said' });
     expect(await level(b, a)).toMatchObject({ level: 3, source: 'guess' });
-    const deck = await gameDeck(t.db, 'emba-nyc-2027', a);
+    const deck = await gameDeck(t.db, home, a);
     expect([deck.mode, deck.me?.id, deck.people.map(p => p.id).sort(), deck.possible, deck.known]).toEqual(['member', a, [b, c].sort(), 2, [pairOf(a, b)]]);
     expect(deck.people.every(p => p.face.startsWith('/animals/'))).toBe(true);
     await sayTie(t.db, a, b, 0);

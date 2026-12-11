@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { groupPath, type GroupRoute } from '@/lib/emba/group-path';
 import { Crumbs } from '@/app/groups/group-nav';
 import { SuiteHead } from '@/app/groups/suite-nav';
+import { isOfficial } from '@/lib/clubs/official';
 import { getPortalPrincipal, openGroup } from '@/lib/emba/portal-session';
 import { groupTile } from '@/lib/emba/group-picture';
 import { sendingOn } from '@/lib/emba/reach-send';
@@ -75,7 +76,7 @@ export default async function HomePage({ params, searchParams }: { params: Promi
   const note = weekNote({ numbers, needs, wants });
   return <div className="gt gt-people gh">
     {group.trail.length > 1 && <Crumbs trail={group.trail} here="Home" />}
-    <SuiteHead group={group} base={base} here="home" manager money={money} tile={tile} />
+    <SuiteHead official={await isOfficial(db(), scope).catch(() => false)} group={group} base={base} here="home" manager money={money} tile={tile} />
     <nav className="gt-bar" aria-label="Home sections"><Link href={`${base}/home`} scroll={false} aria-current={going ? undefined : 'page'}>This week</Link><Link href={`${base}/home?tab=go`} scroll={false} aria-current={going ? 'page' : undefined}>Where members go</Link></nav>
     {going ? <MembersGoView go={go} /> : <>
     {steps.some(step => !step.done) && <SetupSteps id={scope.loopId} steps={steps.map(step => ({ key: step.key, label: STEPS[step.key].label, href: STEPS[step.key].to(base), done: step.done }))} />}
