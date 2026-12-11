@@ -19,7 +19,7 @@
 - [x] 4.2 Tests first, on PGlite: who may set; on needs a ready account; the amount range; text lengths; the burst limit; what the public page reads (wall order, private, hidden, "Someone", the goal count); what a manager reads and what a member does not; an assistant refused.
 - [x] 4.3 The functions: `setChipIn`, `chipPage` (public), `chipList` (manager), `startChip`, `hideChip`.
 - [x] 4.4 `lib/pay/api.ts`: checkout takes a monthly mode and a fee percent; read a subscription; stop a subscription. Written and type-checked against stripe 23.2.
-- [ ] 4.4b Run each new call once against a Stripe test account that can take payments. The one on this project is restricted, so none could be run on 2026-12-10. Run on 2026-12-10 against the test group "Extreme Cheapskates", through the window: the one-time checkout, the monthly checkout, reading the session, and stopping a subscription. Not yet run: a refund.
+- [x] 4.4b Run each new call once against a Stripe test account that can take payments. The one on this project is restricted, so none could be run on 2026-12-10. Run on 2026-12-10 against the test group "Extreme Cheapskates", through the window: the one-time checkout, the monthly checkout, reading the session, and stopping a subscription. Not yet run: a refund. The refund ran on 2026-12-11 too: every call has now run against the test group.
 - [x] 4.5 Tests first, then `settle` routes a checkout to chip or dues by its metadata; once only; a checkout on another group's account marks nothing.
 - [x] 4.6 Tests first, then the subscription states: renewed, late, ended, re-read from Stripe; `stopChip` by token and by a manager; a wrong token.
 - [x] 4.7 Tests first, then `refundChip`, and `refunded` covering a gift.
@@ -41,6 +41,6 @@
 
 - [x] 7.1 Only the affected tests with `--maxWorkers=3`, eslint, `tsc --noEmit`.
 - [ ] 6.7 Register the site's domain on each group's Stripe account when it is set up (`payment_method_domains`), so Apple Pay and Google Pay show in the window.
-- [ ] 7.2 A test-mode gift, once and monthly, clicked through on localhost, then stopped and refunded. Needs the migration run. Done on 2026-12-10: once, monthly, and the stop link. Left: Hide, Refund and Stop from the Money card, which need a signed-in organizer.
-- [ ] 7.3 One production build, with no dev server running. Commit on local main (no push).
+- [x] 7.2 A test-mode gift, once and monthly, clicked through on localhost, then stopped and refunded. Needs the migration run. Done on 2026-12-10: once, monthly, and the stop link. Left: Hide, Refund and Stop from the Money card, which need a signed-in organizer. On 2026-12-11 Hide, Show, Refund (and a second refund refused) and Stop ran as the organizer against the test group, each checked at Stripe.
+- [x] 7.3 One production build, with no dev server running. Commit on local main (no push). Built on 2026-12-11 with no dev server running: it passes.
 - [ ] 7.4 (Founder) Run the SQL; add the four event kinds to the connected-accounts endpoint at Stripe. The SQL is run.
