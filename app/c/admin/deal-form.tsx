@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition, type ReactNode } from 'react';
 import { dealAction } from './actions';
+import { usePressWait } from '@/components/loading/press-wait';
 
 /**
  * One form of the Deals tab (openspec campus-deals, design D7). Save and Hide stay on the page, as the animal form does:
@@ -11,6 +12,7 @@ import { dealAction } from './actions';
  */
 export function DealForm({ className, fresh = false, children }: { className?: string; /** The form that adds a deal. */ fresh?: boolean; children: ReactNode }) {
   const [said, setSaid] = useState<{ text: string; n: number } | null>(null), [busy, start] = useTransition(), form = useRef<HTMLFormElement>(null);
+  usePressWait(busy);
   return <form ref={form} className={className} aria-busy={busy} onSubmit={event => {
     event.preventDefault();
     if (busy) return;

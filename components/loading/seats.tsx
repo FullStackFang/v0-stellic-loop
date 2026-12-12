@@ -5,6 +5,7 @@ import { animal } from '@/lib/campus/animals';
 import { inkBlot } from '@/lib/campus/ink-blot';
 import { ARRIVE_MS, HOLD_MS, leave, SEEN_MS, type Me, type Plan } from './ending';
 import { lastBar } from './last-bar';
+import { usePressWait } from './press-wait';
 
 // "Saving seats", the one loader of the app (openspec loop-loading-seats). Two sizes: the ticket for a whole page, and
 // the small one ("Your blot") for a button, a row, or a part of a page. Styles are in seats.css, loaded by the root layout.
@@ -71,12 +72,14 @@ export function useShown(on: boolean) {
 }
 
 /**
- * What a button says. While its own press is being answered (`on`) and the answer is slow, the small one and one short
- * word with no ellipsis (design D10); otherwise its own words (the children). The button is disabled meanwhile by its
- * owner, and the word is what a screen reader hears.
+ * What a button says: its own words (the children), always. While its press is being answered (`on`) and the answer is
+ * slow, the small one is held on the button's corner (press-wait.tsx), the same as on a pressed link of the top bar: one
+ * look for every small wait in the app. The button is disabled meanwhile by its owner. `word` and `plate` are from when
+ * the wait was drawn inside the button; they are taken and not drawn.
  */
-export function SeatsWord({ on, word, plate, children }: { on: boolean; word: ReactNode; plate?: boolean; children: ReactNode }) {
-  return useShown(on) ? <span className="seats-hold"><SeatsSmall plate={plate} />{word}</span> : <>{children}</>;
+export function SeatsWord({ on, children }: { on: boolean; word?: ReactNode; plate?: boolean; children: ReactNode }) {
+  usePressWait(on);
+  return <>{children}</>;
 }
 
 /** The small one and its line over a positioned box (a frame, a picture) while what goes in it is on its way. */

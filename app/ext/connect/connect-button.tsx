@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { connectExtAction, disconnectExtAction } from './actions';
+import { usePressWait } from '@/components/loading/press-wait';
 
 // The page and the extension speak through window messages on this page only (design D4, task 1.2): the extension's
 // small script on Loopd's own address answers "ext-here", takes "ext-token" to its service worker, and says "ext-saved".
@@ -12,6 +13,7 @@ const send = (said: Said) => window.postMessage(said, window.location.origin);
 /** Connect, or Disconnect once connected. Connect waits until the extension says it is in this browser. */
 export function ConnectButton({ connected: was }: { connected: boolean }) {
   const [here, setHere] = useState(false), [connected, setConnected] = useState(was), [said, setSaid] = useState(''), [busy, start] = useTransition();
+  usePressWait(busy);
   useEffect(() => {
     const hear = (event: MessageEvent) => {
       if (event.source !== window || event.origin !== window.location.origin) return;

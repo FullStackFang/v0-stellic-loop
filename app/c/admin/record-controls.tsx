@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { recordAction } from './actions';
+import { usePressWait } from '@/components/loading/press-wait';
 
 /**
  * A place's record link on the Places tab (openspec campus-venue-record): "Copy record link", "New link" and the Public
@@ -9,6 +10,7 @@ import { recordAction } from './actions';
  */
 export function RecordControls({ campus, place, name, open }: { campus: string; place: string; name: string; /** Whether the record is public. */ open: boolean }) {
   const [said, setSaid] = useState<string | null>(null), [busy, start] = useTransition();
+  usePressWait(busy);
   const press = (step: string) => start(async () => {
     const data = new FormData();
     data.set('campus', campus); data.set('tab', 'places'); data.set('place', place); data.set('step', step);

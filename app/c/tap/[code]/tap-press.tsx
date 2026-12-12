@@ -3,12 +3,14 @@
 import { useState, useTransition } from 'react';
 import { tapAction } from './actions';
 import { TAP_SAYS } from './says';
+import { usePressWait } from '@/components/loading/press-wait';
 
 /** The one button that does the step, and "Not now", which leads back without doing anything. */
 export function TapPress({ code, label, back, done, joined }: { code: string; label: string; back: string; done: string;
   /** For joining a group: what each outcome says, since asking first is not joining. */
   joined?: Record<'joined' | 'requested' | 'contact_organizer', string> }) {
   const [said, setSaid] = useState<{ ok: boolean; text: string; href?: string } | null>(null), [busy, start] = useTransition();
+  usePressWait(busy);
   const press = () => start(async () => {
     const result = await tapAction(code);
     setSaid(!result.done ? { ok: false, text: result.reason === 'refused' ? result.message : TAP_SAYS[result.reason] }

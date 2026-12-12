@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { answerOnYouAction, askGroupAction, claimOnYouAction, interestOnYouAction, type OnYouResult } from '@/app/c/actions';
 import { readDue } from '@/lib/campus/line';
 import type { OnYouClaim, OnYouGroup, OnYouItem, OnYouView } from '@/lib/campus/on-you';
+import { usePressWait } from '@/components/loading/press-wait';
 import '@/app/c/on-you.css';
 
 // "Groups" and "On you" (openspec loop-on-you, design D4 and D12): two counters in the top bar. Groups opens every group the
@@ -29,6 +30,7 @@ function withLeaving<T extends { id: string }>(listed: T[], leaving: Leaving[], 
 
 export function OnYouPanel({ view, going = [] }: { view: OnYouView; going?: Going[] }) {
   const [open, setOpen] = useState<'oy' | 'gr' | null>(view.claims.length > 0 ? 'oy' : null), [asking, setAsking] = useState(false), [busy, start] = useTransition();
+  usePressWait(busy);
   const [leaving, setLeaving] = useState<Leaving[]>([]), [notes, setNotes] = useState<Record<string, string>>({});
   // What has left stays gone, also while the list the server sent is a moment behind.
   const [finished, setFinished] = useState<string[]>([]), listed = <T extends { id: string }>(all: T[]) => all.filter(each => !finished.includes(each.id) || leaving.some(one => one.id === each.id));
@@ -140,6 +142,7 @@ function dueWords(due: string) {
 /** Asking a group in one line, like posting a plan: the group, the kind and the date are read out of the sentence and shown. */
 function AskLine({ groups, onAsked }: { groups: OnYouGroup[]; onAsked: () => void }) {
   const [text, setText] = useState(''), [kind, setKind] = useState<AskKind | null>(null), [options, setOptions] = useState(''), [message, setMessage] = useState(''), [busy, start] = useTransition();
+  usePressWait(busy);
   const read = useMemo(() => {
     const tags = readDue(text, 'UTC', new Date()).tags, group = groups.find(each => tags.includes(each.tag)) ?? (groups.length === 1 ? groups[0] : null);
     return { group, ...readDue(text, group?.timezone ?? groups[0].timezone, new Date()) };

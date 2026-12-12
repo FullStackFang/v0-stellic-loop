@@ -6,6 +6,7 @@ import { dayNum, dow, mon } from '@/lib/days';
 import { hourText, type Slot } from '@/lib/when/slots';
 import type { Said } from '../actions';
 import { Panel, Stack, Ticket, Tile, type Shown } from '../parts';
+import { usePressWait } from '@/components/loading/press-wait';
 
 /** One of the times most people can make, as the list beside the grid shows it on a laptop. */
 export type Best = { at: string; dow: string; date: string; time: string; line: string; people: Shown[] };
@@ -58,6 +59,7 @@ export function Grid({ slots, free, me: given = null, mine = [], draft = false, 
   const pages = Array.from({ length: Math.max(1, Math.ceil(days.length / per)) }, (_, page) => days.slice(page * per, (page + 1) * per));
   const [picked, setPicked] = useState(() => new Set(mine)), [saved, setSaved] = useState(() => new Set(draft ? [] : mine)), [kept, setKept] = useState(mine.length > 0 && !draft);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [touched, setTouched] = useState<string | null>(null);
+  usePressWait(busy);
   const [turned, setTurned] = useState(0), page = Math.min(turned, pages.length - 1), shown = pages[page];
   const painting = useRef<boolean | null>(null), box = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null);
   // A guest says who they are before painting: the card is open on arrival for someone this browser does not know,
@@ -213,7 +215,7 @@ export function Grid({ slots, free, me: given = null, mine = [], draft = false, 
       <i className="cs-face wn-ini" aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</i>
       {inviting && !sentTo && onEmail ? <>
         <input ref={field} autoFocus type="email" aria-label="Email for the invite" value={email} maxLength={254} autoComplete="email" placeholder="you@email.com" onChange={event => { setEmail(event.target.value); setMiss(false); }} onKeyDown={enter(send)} />
-        <button className="cs-btn wn-go" type="button" disabled={busy} onClick={send}>{busy ? 'Sending' : 'Send it to me'}</button>
+        <button className="cs-btn wn-go" type="button" disabled={busy} onClick={send}>Send it to me</button>
         <button className="cs-btn wn-alt" type="button" onClick={() => { setInviting(false); setMiss(false); }}>Back</button>
       </> : <>
         <span className="wn-who-name"><small>{changed ? 'Saving as ' : 'Saved as '}</small><b>{name.trim()}</b></span>
@@ -280,7 +282,7 @@ export function Grid({ slots, free, me: given = null, mine = [], draft = false, 
                 <div className={`wn-cap${miss ? ' miss' : ''}`}>
                   <i key={name.trim().charAt(0)} className={`cs-face wn-ini${name.trim() ? '' : ' none'}`} aria-hidden="true">{name.trim().charAt(0).toUpperCase() || '?'}</i>
                   <input ref={who} autoFocus aria-label="Your name" value={name} maxLength={40} autoComplete="name" placeholder="Your name" onChange={event => { setName(event.target.value); setMiss(false); }} onKeyDown={enter(named)} />
-                  <button className="cs-btn wn-go" type="button" disabled={busy} onClick={named}>{busy ? 'Saving' : picked.size > 0 ? 'Save my times' : 'Pick my times'}</button>
+                  <button className="cs-btn wn-go" type="button" disabled={busy} onClick={named}>{picked.size > 0 ? 'Save my times' : 'Pick my times'}</button>
                 </div>
                 {error && <p className="wn-note bad" role="alert">{error}</p>}
               </div>
@@ -293,7 +295,7 @@ export function Grid({ slots, free, me: given = null, mine = [], draft = false, 
         </div>}
       </div> : onSave ? <div className="wn-save">
         {error && <p className="wn-note bad" role="alert">{error}</p>}
-        <button className={`cs-btn go wn-big${due ? ' due' : ''}`} type="button" disabled={busy || (kept && !changed)} onClick={() => void save()}>{busy ? 'Saving' : changed || !kept ? 'Save my times' : 'Saved'}</button>
+        <button className={`cs-btn go wn-big${due ? ' due' : ''}`} type="button" disabled={busy || (kept && !changed)} onClick={() => void save()}>{changed || !kept ? 'Save my times' : 'Saved'}</button>
         <p className={`wn-note${due ? ' due' : ''}`} role="status">{changed ? 'Not saved yet. Press Save my times to send them.' : after}</p>
       </div> : null}
     </div>

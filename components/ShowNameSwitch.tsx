@@ -2,10 +2,12 @@
 import { useRouter } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
 import { setShowName } from "@/actions/settings";
+import { usePressWait } from '@/components/loading/press-wait';
 
 export function ShowNameSwitch({ show }: { show: boolean }) {
   const router = useRouter();
-  const [, start] = useTransition();
+  const [busy, start] = useTransition();
+  usePressWait(busy);
   const [on, setOn] = useOptimistic(show);
   return (
     <div className="toggle">

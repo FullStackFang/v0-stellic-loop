@@ -179,7 +179,7 @@ export function AddPerson({ scope, isOwner, actions }: { scope: Scope; isOwner: 
       <input className="lp-mb-field" name="name" required maxLength={80} placeholder="Their name" aria-label="Name of the person" autoComplete="off" disabled={pending} />
       <input className="lp-mb-field" name="email" type="email" required placeholder="name@school.edu" aria-label="Email of the person" autoComplete="off" disabled={pending} />
       <select className="lp-mb-role lp-mb-boxed" name="role" aria-label="Add as" disabled={pending}><option value="member">Member</option><option value="follower">Follower</option>{isOwner && <option value="organizer">Organizer</option>}</select>
-      <button className="lp-mb-go" disabled={pending}>{pending ? 'Adding' : 'Add'}</button>
+      <button className="lp-mb-go" disabled={pending}>Add</button>
     </form>
     <p className="lp-mb-note" role={result.status === 'error' ? 'alert' : 'status'} data-warn={result.status === 'error' || undefined}>{result.message || 'They are in the group at once and open it when they sign in with that address. Loopd sends them no email. The name becomes their tag, so teammates can mention them.'}</p>
   </section>;

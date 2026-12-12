@@ -17,12 +17,23 @@ let last: { button: Element; at: number } | null = null, tell: ((spot: Spot | nu
  */
 export function holdPress(): () => void {
   if (typeof document === 'undefined') return () => {};
-  const button = last && Date.now() - last.at < 1000 ? last.button : document.activeElement?.closest('button') ?? null;
+  // The button that was pressed; or the one in focus; or, for a form sent with Enter from one of its fields, the form's own button.
+  const focus = document.activeElement;
+  const button = last && Date.now() - last.at < 1000 ? last.button : focus?.closest('button') ?? focus?.closest('form')?.querySelector('button[type="submit"], button:not([type])') ?? null;
   const box = button?.getBoundingClientRect();
   if (!box?.width || !tell) return () => {};
   const mine = tell;
   mine(corner(box));
   return () => mine(null);
+}
+
+/**
+ * The same for a button whose wait is a flag (a transition, a form that is being sent): while the flag is on, the small
+ * one is held on the corner of the button that was pressed, as on a link of the top bar. Every waiting button in the
+ * app shows its wait this way, so the button keeps its words and its width.
+ */
+export function usePressWait(on: boolean) {
+  useEffect(() => { if (on) return holdPress(); }, [on]);
 }
 
 /**

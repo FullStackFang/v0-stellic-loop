@@ -6,6 +6,7 @@ import { addDays, dayNum, dow, mon, windowDays } from '@/lib/days';
 import { DURATIONS, hourText, isWeekend, lengthText, stepOf } from '@/lib/when/slots';
 import { createPollAction, updatePollAction } from '../actions';
 import { Panel } from '../parts';
+import { usePressWait } from '@/components/loading/press-wait';
 
 const KEPT = 'wn-new', WEEKS = 5, STEP = 21;
 type Plan = { title: string; startDate: string; endDate: string; hourStart: string; hourEnd: string; expectedSize: string; /** The last day to answer. */ by: string; threshold: string; /** '1' when Saturdays and Sundays are in the poll. */ weekends: string; /** Where it is; empty when the poll does not say. */ place?: string; /** How many minutes the meeting runs. */ duration: string };
@@ -28,6 +29,7 @@ const Arrow = ({ d }: { d: string }) => <svg viewBox="0 0 16 16" fill="none" str
  */
 export function CreateForm({ signIn, first, today, head, edit, group, places = [] }: { /** Names to offer as the place is typed: the person's own, then their campus's (lib/when/places.ts). */ places?: string[]; /** The group the poll is for, when it was started from one. */ group?: { ref: string; name: string; size: number; href: string }; /** Where a signed-out person signs in; null when signed in. */ signIn: string | null; first: Plan; today: string; /** What leads the first column. */ head: ReactNode; /** The poll being changed. */ edit?: string }) {
   const [plan, setPlan] = useState(first), [state, submit, pending] = useActionState(edit ? updatePollAction : createPollAction, null);
+  usePressWait(pending);
   const [mode, setMode] = useState<'days' | 'by'>('days'), [half, setHalf] = useState(false), [from, setFrom] = useState(() => monday(today));
   // After the first paint, so the page the server drew and the one the browser draws start the same.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the tab's own storage
@@ -91,7 +93,7 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
       </div>
     </div></Panel>
     <div className="wn-foot">{state?.error && <p className="wn-note bad" role="alert">{state.error}</p>}
-    {signIn ? <a className="cs-btn go wn-big" href={signIn}>Sign in to create the link</a> : <button className="cs-btn go wn-big" type="submit" disabled={pending}>{edit ? pending ? 'Saving' : 'Save the changes' : pending ? 'Creating' : 'Create the link'}</button>}
+    {signIn ? <a className="cs-btn go wn-big" href={signIn}>Sign in to create the link</a> : <button className="cs-btn go wn-big" type="submit" disabled={pending}>{edit ? 'Save the changes' : 'Create the link'}</button>}
     <p className="wn-note">{edit ? stepOf(Number(plan.duration)) > stepOf(Number(first.duration)) ? 'Longer means bigger squares: a time someone painted is kept only where they painted all of it.' : 'The link stays the same. Times people painted outside the new days or hours are dropped.' : 'Anyone with the link can see it. Answering takes a quick sign-in.'}</p>
     {!signIn && <div className="wn-acts wn-mid">{edit && <a className="cs-btn sm" href={`/when/${edit}`}>Back to the poll</a>}{group && <Link className="cs-btn sm" href={group.href}>Back to {group.name}</Link>}<Link className="cs-btn sm" href="/when">Your polls</Link></div>}</div>
   </form>;

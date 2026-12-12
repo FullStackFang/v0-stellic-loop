@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, type ReactNode } from 'react';
 import { animalAction } from './actions';
+import { usePressWait } from '@/components/loading/press-wait';
 
 /**
  * The Animals tab's form. A press saves without leaving the page: the page is drawn again in place, so the grid does not
@@ -10,7 +11,8 @@ import { animalAction } from './actions';
  */
 export function AnimalForm({ className, children }: { className: string; children: ReactNode }) {
   // `n` counts the presses, so the same line said twice still shows afresh.
-  const [done, act] = useActionState(async (last: { said: string; n: number } | null, data: FormData) => ({ said: await animalAction(data), n: (last?.n ?? 0) + 1 }), null);
+  const [done, act, busy] = useActionState(async (last: { said: string; n: number } | null, data: FormData) => ({ said: await animalAction(data), n: (last?.n ?? 0) + 1 }), null);
+  usePressWait(busy);
   const form = useRef<HTMLFormElement>(null), open = useRef<string[]>([]);
   useEffect(() => {
     const boxes = form.current?.querySelectorAll<HTMLInputElement>('.cs-adm-grid input[type=checkbox]') ?? [];

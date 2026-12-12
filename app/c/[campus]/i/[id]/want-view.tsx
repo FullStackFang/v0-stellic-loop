@@ -6,12 +6,14 @@ import { WantPlan, dollars } from '@/components/campus/wants';
 import type { IntentPage } from '@/lib/campus/intents';
 import type { MyAct } from '@/lib/campus/agent-acts';
 import { addWantPlanAction, joinWantAction, leaveWantAction, setTermsAction, type WantResult } from '../../../want-actions';
+import { usePressWait } from '@/components/loading/press-wait';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The want page's body. `signIn` is set for a visitor who is signed out; they see the title and the count only. */
 export function WantView({ page, campus, log, signIn, otherSchool }: { page: IntentPage; campus: string; log: MyAct[]; signIn: string | null; otherSchool: boolean }) {
   const [busy, start] = useTransition(), [message, setMessage] = useState(''), [copied, setCopied] = useState(false);
+  usePressWait(busy);
   const run = (action: () => Promise<WantResult>, after?: () => void) => start(async () => { setMessage(''); const result = await action(); if (result.ok) after?.(); else if (result.signIn && signIn) location.assign(signIn); else setMessage(result.message); });
   const [terms, setTerms] = useState(page.terms), [fixing, setFixing] = useState<'min' | 'max' | null>(null);
   const [adding, setAdding] = useState(false), [plan, setPlan] = useState({ starts: '', place: '', cost: '' });

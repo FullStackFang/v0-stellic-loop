@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from 'react';
 import type { DeckCard, Mine } from '@/lib/campus/pact';
 import { cantAction, forgetAction, goAction, inAction, picksAction, promptAction, type Said } from './actions';
+import { usePressWait } from '@/components/loading/press-wait';
 
 // I'm in, Maybe and Can't on a deal (openspec im-in-if; public/demo/mockups-im-in-if.html look A and
 // public/demo/mockups-im-in-invite.html). The card holds three pills; a press opens one sheet over the page that shows
@@ -54,6 +55,7 @@ export function PactAnswer(p: PactProps) {
   const [step, setStep] = useState<Step>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  usePressWait(busy);
   const close = () => { setStep(null); setError(null); };
   const act = (work: () => Promise<Said>, next: Step) => start(async () => {
     setError(null);
@@ -157,13 +159,13 @@ function Sheet(p: SheetProps) {
     inner = <form className="dl-pane-form" onSubmit={e => { e.preventDefault(); p.act(() => inAction(p.slug, { name, email, from: p.from?.token, via: p.via }), 'bring'); }}>
       <p className="dl-big">You’re in. Where should we write to you?</p>
       {fields('name+email')}
-      <button className="dl-send" disabled={p.busy}>{p.busy ? 'Saving' : 'I’m in'}</button>
+      <button className="dl-send" disabled={p.busy}>I’m in</button>
       {said}
     </form>;
   } else if (p.step === 'bring') {
     const before = p.picks.map(k => k.id).sort().join(), now = [...picked].sort().join();
     tab = p.place ? `You’re in · ${nth(p.place)}` : 'You’re in';
-    right = <button type="button" className="dl-x go" disabled={p.busy} onClick={() => before === now ? p.close() : p.act(() => picksAction(p.slug, { answer: 'in', ids: picked }), null)}>{p.busy ? 'Saving' : 'Done'}</button>;
+    right = <button type="button" className="dl-x go" disabled={p.busy} onClick={() => before === now ? p.close() : p.act(() => picksAction(p.slug, { answer: 'in', ids: picked }), null)}>Done</button>;
     const maybes = p.deck.filter(d => !d.in);
     const ask = (id: string) => { const next = picked.includes(id) ? picked : [...picked, id].slice(0, MOST); setPicked(next); p.act(() => picksAction(p.slug, { answer: 'in', ids: next }), 'bring'); };
     inner = prompt && picked.length < MOST ? <YourPeople key={prompt.id} slug={p.slug} card={prompt} busy={p.busy} ask={() => { void promptAction(p.slug, prompt.id, 'ask'); ask(prompt.id); setLetGo(l => [...l, prompt.id]); }}
@@ -190,7 +192,7 @@ function Sheet(p: SheetProps) {
     inner = <form className="dl-pane-form" onSubmit={e => { e.preventDefault(); p.act(() => picksAction(p.slug, { answer: 'maybe', ids: picked, words, name, email }), null); }}>
       <p className="dl-big">{names.length ? `You’d go with ${list(names, 'or')}.` : `“${words.trim()}”`}</p>
       {!p.classmate && fields('name+email')}
-      <button className="dl-send" disabled={p.busy}>{p.busy ? 'Saving' : names.length === 3 ? 'Send to all three' : names.length === 2 ? 'Send to both' : 'Send'}</button>
+      <button className="dl-send" disabled={p.busy}>{names.length === 3 ? 'Send to all three' : names.length === 2 ? 'Send to both' : 'Send'}</button>
       <p className="dl-note">{!names.length ? 'Only you and the organizer see this.' : p.classmate ? 'They hear in a couple of hours. Nobody sees this unless they say yes.' : 'We email you once to check it’s you. Nobody sees this unless they say yes.'}</p>
       {said}
     </form>;
@@ -200,7 +202,7 @@ function Sheet(p: SheetProps) {
     inner = <form className="dl-pane-form" onSubmit={e => { e.preventDefault(); p.act(() => cantAction(p.slug, knownMe ? {} : { email }), null); }}>
       <p className="dl-big">{p.state === 'in' ? 'Can’t make it after all? You’ll leave the count.' : 'Can’t make it? Thanks for saying.'}</p>
       {!knownMe && fields('email')}
-      <button className="dl-send" disabled={p.busy}>{p.busy ? 'Saving' : 'Can’t make it'}</button>
+      <button className="dl-send" disabled={p.busy}>Can’t make it</button>
       {said}
     </form>;
   }

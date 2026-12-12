@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState, useSyncExternalStore } from 'react
 import { DURATIONS, START_MINUTES, lengthText, spanText } from '@/lib/when/slots';
 import { openedAction, sendPollAction } from '../actions';
 import { Panel, Stack, Tile, type Shown } from '../parts';
+import { usePressWait } from '@/components/loading/press-wait';
 
 export type Choice = { at: string; dow: string; date: string; time: string; /** The hour it starts in, on the poll's clock, and how far into it the square starts. */ hour: number; minute?: number; line: string; people: Shown[] };
 
@@ -13,6 +14,7 @@ export type Choice = { at: string; dow: string; date: string; time: string; /** 
  */
 export function Pick({ pollId, choices, goesTo, as, minutes = 60, step = 60 }: { pollId: string; choices: Choice[]; /** The minutes in one square: under an hour, the square already says when it starts. */ step?: number; /** How long the poll said it runs. */ minutes?: number; /** How many people the invite goes to. */ goesTo: number; /** The name it is sent under. */ as: string }) {
   const [state, submit, pending] = useActionState(sendPollAction, null);
+  usePressWait(pending);
   const [slot, setSlot] = useState(choices[0]?.at), [minute, setMinute] = useState(0), [duration, setDuration] = useState(minutes), chosen = choices.find(choice => choice.at === slot) ?? choices[0];
   return <form action={submit}>
     <input type="hidden" name="pollId" value={pollId} />
@@ -32,7 +34,7 @@ export function Pick({ pollId, choices, goesTo, as, minutes = 60, step = 60 }: {
       <label className="wn-f wide"><span>Add a line, if you like</span><input name="note" maxLength={200} placeholder="Olin Library, room 301." /></label>
     </div></Panel>
     {state?.error && <p className="wn-note bad" role="alert">{state.error}</p>}
-    <button className="cs-btn go wn-big" type="submit" disabled={pending}>{pending ? 'Sending' : 'Send it to everyone'}</button>
+    <button className="cs-btn go wn-big" type="submit" disabled={pending}>Send it to everyone</button>
     <p className="wn-note">Goes to the {goesTo} who answered, as &quot;{as} via Loopd&quot;, with a calendar invite.</p>
   </form>;
 }

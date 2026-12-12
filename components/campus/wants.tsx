@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import type { Ask, IntentRow, PlanView } from '@/lib/campus/intents';
 import type { Fields } from '@/lib/campus/intent-reader';
 import { againAction, answerPlanAction, joinWantAction, postWantAction, readWantAction, stayAction, type WantRead, type WantResult } from '@/app/c/want-actions';
+import { usePressWait } from '@/components/loading/press-wait';
 
 // Wants on screen (openspec conditional-intents; public/demo/mockups-conditional-intents.html): the asks above the list,
 // the wants with "I'm in", and the "+" panel that reads one line back as pills before anything is posted.
@@ -27,6 +28,7 @@ export function matchesWant(row: Pick<IntentRow, 'title' | 'tags'>, typed: strin
 /** Runs a press, holding the buttons while it goes, and says what went wrong. A signed-out press goes to sign in. */
 function usePress(signIn?: string) {
   const [busy, start] = useTransition(), [message, setMessage] = useState('');
+  usePressWait(busy);
   const run = (action: () => Promise<WantResult>, after?: (result: WantResult & { ok: true }) => void) => start(async () => {
     setMessage('');
     const result = await action();
@@ -91,6 +93,7 @@ export function WantPanel({ slug, group = null, initial = '', onClose }: { slug:
   const [line, setLine] = useState(initial), [read, setRead] = useState<(WantRead & { ok: true }) | null>(null), [fields, setFields] = useState<Fields | null>(null);
   const [fixing, setFixing] = useState<FixKey | null>(null), [posted, setPosted] = useState<{ id: string; joined: boolean } | null>(null);
   const [reading, startRead] = useTransition(), { busy, message, run } = usePress(), [readSaid, setReadSaid] = useState('');
+  usePressWait(reading);
   const lastRead = useRef('');
   const readNow = (text: string) => {
     const said = text.trim();

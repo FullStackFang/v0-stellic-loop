@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { consentAction } from './consent-actions';
+import { usePressWait } from '@/components/loading/press-wait';
 
 /**
  * The words of the consent and one pill (openspec browser-agent-cross-service, design D12). Connecting does not need it:
@@ -9,6 +10,7 @@ import { consentAction } from './consent-actions';
  */
 export function ConsentButton({ words, agreed: was }: { words: string; agreed: boolean }) {
   const [agreed, setAgreed] = useState(was), [said, setSaid] = useState(''), [busy, start] = useTransition();
+  usePressWait(busy);
   const press = (agree: boolean) => start(async () => {
     const got = await consentAction(agree).catch(() => ({ ok: false }));
     if (!got.ok) { setSaid('That did not go through. Try again.'); return; }

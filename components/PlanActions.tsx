@@ -8,6 +8,7 @@ import type { Answer } from "@/lib/types";
 import { Check } from "./atoms";
 import { IdentityFields, type Ident } from "./IdentityFields";
 import { useToast } from "./Toast";
+import { usePressWait } from '@/components/loading/press-wait';
 
 /**
  * In / out, including dropping after formation. Without a session the first
@@ -31,6 +32,7 @@ export function PlanActions({
   const router = useRouter();
   const toast = useToast();
   const [busy, start] = useTransition();
+  usePressWait(busy);
   const [stage, setStage] = useState<"identity" | "code" | null>(null);
   const [pending, setPending] = useState<Answer | null>(null);
   const [ident, setIdent] = useState<Ident>({ name: "", phone: "", code: "" });

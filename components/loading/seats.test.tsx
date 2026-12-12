@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { animal } from '@/lib/campus/animals';
@@ -7,6 +7,7 @@ import { inkBlot } from '@/lib/campus/ink-blot';
 import { ARRIVE_MS, HOLD_MS, SEEN_MS } from './ending';
 import { LINE, SeatsMe, SeatsOver, SeatsSmall, SeatsTicket, SeatsWord } from './seats';
 import { SeatsEnding } from './seats-ending';
+import { PressWait } from './press-wait';
 
 // "Saving seats" (openspec loop-loading-seats): the ticket, the small one, and the splat that ends a page-sized wait.
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -73,35 +74,43 @@ describe('the small one', () => {
 });
 
 describe('a loader never blips', () => {
-  const button = (on: boolean) => <button><SeatsWord on={on} word="Saving">Save</SeatsWord></button>;
-  const waiting = () => document.querySelector('.seats-sm') !== null;
-  it('a fast answer shows no loader and never changes the button\'s words', () => {
+  // A waiting button keeps its own words. The small one is held on its corner, as on a pressed link of the top bar (press-wait.tsx).
+  const button = (on: boolean) => <><button><SeatsWord on={on}>Save</SeatsWord></button><PressWait /></>;
+  const waiting = () => document.querySelector('.seats-press .seats-sm') !== null;
+  /** The button is pressed, and its answer is on the way. */
+  function pressed() {
     vi.useFakeTimers();
-    const view = render(button(false));
+    const view = render(button(false)), pressedOne = screen.getByRole('button');
+    pressedOne.getBoundingClientRect = () => ({ left: 10, top: 10, right: 90, bottom: 40, width: 80, height: 30, x: 10, y: 10, toJSON: () => ({}) });
+    fireEvent.click(pressedOne);
     view.rerender(button(true));
+    return view;
+  }
+  it('a fast answer shows no loader', () => {
+    const view = pressed();
     act(() => { vi.advanceTimersByTime(ARRIVE_MS - 50); });
-    expect(screen.getByRole('button')).toHaveTextContent(/^Save$/); expect(waiting()).toBe(false);
+    expect(waiting()).toBe(false);
     view.rerender(button(false));
     act(() => { vi.advanceTimersByTime(1000); });
-    expect(screen.getByRole('button')).toHaveTextContent(/^Save$/); expect(waiting()).toBe(false);
+    expect(waiting()).toBe(false);
   });
-  it('a slow answer shows it after 300 ms, and it then stays at least 400 ms', () => {
-    vi.useFakeTimers();
-    const view = render(button(true));
+  it('a slow answer shows it on the button\'s corner after 300 ms, the button keeps its words, and it then stays at least 400 ms', () => {
+    const view = pressed();
     act(() => { vi.advanceTimersByTime(ARRIVE_MS); });
-    expect(screen.getByRole('button')).toHaveTextContent(/^Saving$/); expect(waiting()).toBe(true);
+    expect(screen.getByRole('button')).toHaveTextContent(/^Save$/); expect(waiting()).toBe(true);
+    expect(screen.getByRole('button').querySelector('.seats-sm')).toBeNull();
     // The answer comes 50 ms after the loader showed: it stays for the rest of its least time.
     act(() => { vi.advanceTimersByTime(50); });
     view.rerender(button(false));
     act(() => { vi.advanceTimersByTime(HOLD_MS - 100); });
     expect(waiting()).toBe(true);
     act(() => { vi.advanceTimersByTime(100); });
-    expect(screen.getByRole('button')).toHaveTextContent(/^Save$/); expect(waiting()).toBe(false);
+    expect(waiting()).toBe(false);
   });
   it('a long wait ends the moment the answer comes', () => {
-    vi.useFakeTimers();
-    const view = render(button(true));
+    const view = pressed();
     act(() => { vi.advanceTimersByTime(ARRIVE_MS + HOLD_MS + 500); });
+    expect(waiting()).toBe(true);
     view.rerender(button(false));
     act(() => { vi.advanceTimersByTime(0); });
     expect(waiting()).toBe(false);

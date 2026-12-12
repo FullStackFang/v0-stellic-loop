@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest, type NextFetchEvent } from "next/server";
 import { clerkClient, clerkMiddleware } from '@clerk/nextjs/server';
 import { isAdmin } from "@/lib/campus/admin";
-import { frontIsCampus } from "@/lib/campus/schools";
+import { AT_COOKIE, frontIsCampus } from "@/lib/campus/schools";
 import { ENTRY_COOKIE, entryFromUrl } from "@/lib/events";
 
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
@@ -57,6 +57,10 @@ export function proxy(req: NextRequest,event:NextFetchEvent) {
     const gated=front&&leadsIntoGroups(path), toFront=()=>NextResponse.redirect(new URL('/',req.url));
     if(!(process.env.LOOP_AUTH_PROVIDER==='clerk'&&process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY&&process.env.CLERK_SECRET_KEY)) return gated?toFront():NextResponse.next();
     return clerkMiddleware(async auth=>{
+      // The front door sends a signed-in person on to the campus they were last looking at. Decided here, before any of the
+      // page is sent, it is one load. Left to the page (app/door.tsx), the door was drawn first and the campus loaded after
+      // it: two loads, and the ticket twice. With no word of a campus the page still decides; the campus page checks it is theirs.
+      if(path==='/') { const at=req.cookies.get(AT_COOKIE)?.value; if(at&&/^[a-z0-9-]{1,64}$/.test(at)&&(await auth()).userId) return NextResponse.redirect(new URL(`/c/${at}`,req.url)); return; }
       if(!gated) return;
       const {userId}=await auth();
       if(!userId||(under(path,'/emba')&&!await adminAccount(userId))) return toFront();

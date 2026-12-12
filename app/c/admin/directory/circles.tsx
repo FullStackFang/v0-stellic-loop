@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { closeToAction } from './actions';
+import { usePressWait } from '@/components/loading/press-wait';
 
 // Who's close (people-graph D19): the organizer's opinion of who one classmate is close to, by dragging faces into two
 // boxes. Close is the organizer's guess at 3, Hang out at 2, back in the class takes the guess away. Each drop saves.
@@ -24,7 +25,8 @@ export function Circles({ me, people, start }: { me: Person; people: Person[]; s
   const [over, setOver] = useState<Level | null>(null);
   const [find, setFind] = useState('');
   const [said, setSaid] = useState('');
-  const [, saving] = useTransition();
+  const [busy, saving] = useTransition();
+  usePressWait(busy);
 
   const put = (id: string, to: Level) => {
     const was = level[id] ?? 0; setHeld(null); setOver(null);

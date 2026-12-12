@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePressWait } from '@/components/loading/press-wait';
 
 // The code a person shows at the bar, once they are in (public/demo/mockups-bar-code.html, "A, with B's card"): the
 // bright card sits in the page, nothing to open. A running clock shows it is the live page. Download keeps it as a
@@ -96,6 +97,7 @@ async function savePicture(p: BarPassProps) {
 
 export function BarPass(p: BarPassProps) {
   const [saving, setSaving] = useState(false);
+  usePressWait(saving);
   return <div className="dl-pass" data-pass={p.slug}>
     <div className="dl-pass-card">
       <span className="dl-pass-tab">Show the bartender</span>
@@ -114,6 +116,6 @@ export function BarPass(p: BarPassProps) {
         <Clock />
       </div>
     </div>
-    <button type="button" className="dl-b dl-pass-save" disabled={saving} onClick={() => { setSaving(true); savePicture(p).finally(() => setSaving(false)); }}>{saving ? 'Saving' : 'Download'}</button>
+    <button type="button" className="dl-b dl-pass-save" disabled={saving} onClick={() => { setSaving(true); savePicture(p).finally(() => setSaving(false)); }}>Download</button>
   </div>;
 }

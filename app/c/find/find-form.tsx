@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { clearKept, findMyGroups, interestedFromFind, joinFromFind, keepFromFind, type Found } from './actions';
+import { usePressWait } from '@/components/loading/press-wait';
 
 /** What the person copies into any assistant: it asks for the list only, in the shape find_groups takes. */
 export const FIND_PROMPT = 'From my calendar and email this term if you can see them, or else by asking me one question: list what I am into as up to 15 short phrases of activities and kinds of club, such as climbing, consulting club, Thursday trivia. Each at most 40 letters. No names, addresses, numbers or message text. Reply with the phrases only, separated by commas.';
@@ -11,6 +12,7 @@ const list = (names: string[]) => names.join(', ').replace(/, ([^,]*)$/, ' and $
 /** Step 1, the prompt to copy; step 2, the box and Find my groups; then the list, with Join and Keep. Signed out, the press asks for a school email. */
 export function FindForm({ signIn, kept: keptAtFirst }: { signIn: string | null; kept: string[] }) {
   const [text, setText] = useState(''), [found, setFound] = useState<Found | null>(null), [copied, setCopied] = useState(false), [busy, start] = useTransition();
+  usePressWait(busy);
   const [said, setSaid] = useState<Record<string, { ok: boolean; message: string; href?: string }>>({}), [kept, setKept] = useState(keptAtFirst), [keepSaid, setKeepSaid] = useState<'ask' | 'kept' | 'no'>('ask');
   const [interested, setInterested] = useState(false), [asked, setAsked] = useState(false);
   const copy = async () => { try { await navigator.clipboard.writeText(FIND_PROMPT); setCopied(true); } catch { setCopied(false); } };
