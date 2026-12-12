@@ -25,7 +25,8 @@ export function PrintStillMap({ at, venue, title, className = 'dl-map' }: { at: 
       stamp.innerHTML = '<span><b></b></span>';
       stamp.querySelector('b')!.textContent = venue;
       new gl.Marker({ element: stamp, anchor: 'bottom' }).setLngLat([lon, lat]).addTo(map);
-    });
+    // A browser that cannot draw the map (no WebGL) keeps the empty sheet; the page around it is unharmed.
+    }).catch(() => {});
     // Drawn again whenever its box changes size: in a panel sliding in, the box is measured before it has settled.
     const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => made?.resize()) : null;
     if (box.current) sized?.observe(box.current);

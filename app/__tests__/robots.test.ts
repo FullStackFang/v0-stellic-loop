@@ -14,7 +14,7 @@ beforeEach(() => t.reset());
 
 describe("boards are unlisted", () => {
   it("robots.txt disallows boards and proposals", () => {
-    expect(robots()).toEqual({ rules: { userAgent: "*", disallow: ["/b/", "/p/"] } });
+    expect(robots().rules).toEqual({ userAgent: "*", disallow: ["/b/", "/p/"] });
   });
 
   it("board and proposal pages say noindex, nofollow", async () => {

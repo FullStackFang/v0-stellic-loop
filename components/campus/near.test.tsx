@@ -67,7 +67,7 @@ const pins = () => screen.queryAllByRole('button', { name: /, Today / }).map(pin
 
 describe('Near you', () => {
   it('is a view only for a campus whose sections are drawn', () => {
-    render(<CampusScreen screen={model('columbia', week)} signInHref="/sign-in" />);
+    render(<CampusScreen screen={model('a-campus-with-no-map', week)} signInHref="/sign-in" />);
     expect(screen.queryByRole('button', { name: 'Near you' })).toBeNull();
     cleanup();
     render(<CampusScreen screen={model('cornell', week)} signInHref="/sign-in" />);

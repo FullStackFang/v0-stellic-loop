@@ -76,8 +76,8 @@ it('says plainly when nothing fits, and refuses a list outside the shape', async
   session.who = ana;
   render(<FindForm signIn={null} kept={[]} />);
   search('falconry');
-  expect(await screen.findByText('Nothing at Cornell fits those yet.', {}, { timeout: 8000 })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'See what is on' })).toHaveAttribute('href', '/c/cornell');
+  expect(await screen.findByText('Nothing at Cornell Tech fits those yet.', {}, { timeout: 8000 })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'See what is on' })).toHaveAttribute('href', '/c/cornell-tech');
   search('ana@cornell.edu');
   expect(await screen.findByText(/Paste 1 to 15 short phrases/, {}, { timeout: 8000 })).toBeInTheDocument();
 });
