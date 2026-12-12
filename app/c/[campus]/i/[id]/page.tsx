@@ -24,13 +24,13 @@ export default async function WantPage({ params }: { params: Promise<{ campus: s
   if (!campus || !UUID.test(id)) notFound();
   const back = `/c/${campus.slug}/i/${id}`, viewer = await campusViewer();
   const seeing = viewer && mayUse(viewer, campus) ? viewer : null;
-  const now = new Date(), read = await intentPage(db(), id, seeing?.personId ?? null, now);
+  // The bar waits on nothing the want reads, so the two are read side by side.
+  const now = new Date(), [read, { bar, foot }] = await Promise.all([intentPage(db(), id, seeing?.personId ?? null, now), siteBar({ campus, viewer, back })]);
   if (!read) notFound();
   // Plans not started yet, and for a day one that started without enough people ("Not enough this time").
   const page = { ...read, plans: read.plans.filter(plan => Date.parse(plan.startsAt) > now.getTime() || (plan.lapsed && Date.parse(plan.startsAt) > now.getTime() - 86400000)) };
   const log = seeing && page.mine ? (await myActs(db(), id, seeing.personId)).map(act => ({ ...act,
     at: new Intl.DateTimeFormat('en-US', { timeZone: campus.tz, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(act.at)).replace(',', '') })) : [];
-  const { bar, foot } = await siteBar({ campus, viewer, back });
   return <>
     <div className="cs">{bar}
       <main className="cs-w cs-w-page">
