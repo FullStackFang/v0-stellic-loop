@@ -1,6 +1,8 @@
+import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { findCampus } from '@/lib/campus/listings';
+import { AT_COOKIE, FRONT_DOOR } from '@/lib/campus/schools';
 import { campusViewer, signInHref } from '@/lib/campus/session';
 import { Week } from '../week';
 
@@ -12,6 +14,8 @@ export const dynamic = 'force-dynamic';
  */
 export default async function CampusPage({ params, searchParams }: { params: Promise<{ campus: string }>; searchParams?: Promise<{ post?: string | string[] }> }) {
   const [{ campus: slug }, { post }] = await Promise.all([params, searchParams ?? Promise.resolve({ post: undefined })]), campus = await findCampus(db(), slug);
+  // The front door sends people to the campus they last looked at. If that one is gone, back to the door, which then decides without it.
+  if (!campus && (await cookies()).get(AT_COOKIE)?.value === slug) redirect(FRONT_DOOR);
   if (!campus) notFound();
   // ?post= is an event page's link to start a plan from (the browser extension's "Finish in Loopd").
   const link = typeof post === 'string' && /^https:\/\/\S{1,2000}$/.test(post) ? post : undefined, back = `/c/${campus.slug}${link ? `?post=${encodeURIComponent(link)}` : ''}`;

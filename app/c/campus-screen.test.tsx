@@ -929,8 +929,8 @@ describe('the pages', () => {
   it('a person at no school is sent to the games, thanked, shown why the campus is shut, and the admin opens any campus', async () => {
     const { blitz, ana } = await world();
     const outsider = await person('Omar Reyes', 'omar@gmail.com');
-    // public/demo/mockups-any-email.html, B: no campus, the games instead.
-    for (const slug of ['cornell', 'cornell-tech', 'columbia']) await expect(withPortalTestSession(outsider, () => page(slug))).rejects.toEqual(sentTo('/c/doodles'));
+    // public/demo/mockups-any-email.html, B: no campus, the games instead. The campus page hands them to the door, which sends them to their club's games or to Doodles.
+    for (const slug of ['cornell', 'cornell-tech', 'columbia']) await expect(withPortalTestSession(outsider, () => page(slug))).rejects.toEqual(sentTo('/?door'));
     expect(await withPortalTestSession(outsider, () => imInAction(blitz))).toMatchObject({ ok: false });
     jar.cookies.delete(THANKED);
     render(await withPortalTestSession(outsider, () => doodles()));

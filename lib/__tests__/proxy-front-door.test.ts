@@ -10,9 +10,9 @@ vi.mock('@clerk/nextjs/server', () => ({
   clerkMiddleware: (handler: (auth: () => Promise<{ userId: string | null }>) => Promise<Response | void>) => async () => await handler(async () => who) ?? new Response(null, { status: 200 }),
 }));
 
-const open = async (cookie?: string) => {
+const open = async (cookie?: string, address = '/') => {
   const { proxy } = await import('@/proxy');
-  return await proxy(new NextRequest('http://localhost:3000/', { headers: cookie ? { cookie } : {} }), {} as NextFetchEvent) as Response;
+  return await proxy(new NextRequest(`http://localhost:3000${address}`, { headers: cookie ? { cookie } : {} }), {} as NextFetchEvent) as Response;
 };
 
 describe('the front door, for someone signed in', () => {
@@ -29,6 +29,10 @@ describe('the front door, for someone signed in', () => {
     who.userId = 'user_1';
     expect((await open()).status).toBe(200);
     expect((await open('loop-at=..%2Fgroups')).status).toBe(200);
+  });
+  it('is left to the page when a campus page sent them back to the door', async () => {
+    who.userId = 'user_1';
+    expect((await open('loop-at=cornell-tech', '/?door')).status).toBe(200);
   });
   it('shows the door to someone signed out, whatever campus they looked at', async () => {
     expect((await open('loop-at=cornell-tech')).status).toBe(200);

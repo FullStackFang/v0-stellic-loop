@@ -33,6 +33,8 @@ export const SWAP_TICKET: Record<string, { title: string; line: string; mark: 't
  * It lasts until the browser is closed.
  */
 export const AT_COOKIE = 'loop-at';
+/** The front door, asked to decide for itself: the proxy does not send this one on to the campus last looked at (proxy.ts). A campus page that cannot be shown sends its visitor here. */
+export const FRONT_DOOR = '/?door';
 
 /** The campus shown to a signed-in person whose email is at none of the schools (the admin's start): New York, where the pilot runs (founder, 2026-12-10). */
 export const DEFAULT_CAMPUS = 'cornell-tech';

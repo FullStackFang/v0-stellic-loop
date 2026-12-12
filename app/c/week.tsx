@@ -4,11 +4,10 @@ import { CampusScreen } from '@/components/campus/screen';
 import { SiteFoot } from '@/components/campus/foot';
 import { LookingAt } from '@/components/campus/looking-at';
 import { SignOut } from '@/components/campus/sign-out';
-import { DOODLES_PAGE } from '@/lib/campus/doodles';
 import { db } from '@/lib/db';
 import { clerkPortalConfigured } from '@/lib/emba/clerk-identity';
 import { listCampuses, weekListings, type Campus } from '@/lib/campus/listings';
-import { schoolOf, SWAP_TICKET } from '@/lib/campus/schools';
+import { FRONT_DOOR, schoolOf, SWAP_TICKET } from '@/lib/campus/schools';
 import { campusScreen, type ShareLink } from '@/lib/campus/screen';
 import { campusViewer, mayUse, signInHref } from '@/lib/campus/session';
 import { barGroups } from '@/lib/campus/bar-groups';
@@ -30,7 +29,8 @@ export async function Week({ campus, back, link, post }: { campus: Campus; back:
   const viewer = await campusViewer();
   if (viewer && !mayUse(viewer, campus)) {
     if (viewer.campus) redirect(`/c/${viewer.campus.slug}`);
-    redirect(DOODLES_PAGE);
+    // At no school: the door knows where they go (their club's games, else Doodles), and is not sent back here.
+    redirect(FRONT_DOOR);
   }
   if (viewer) startOnYou();
   // The list of campuses, the sign-in card and the wants wait on nothing the screen reads: all are read beside it. Read one
