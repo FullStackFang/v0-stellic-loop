@@ -15,10 +15,15 @@ import { SiteAnalytics } from "@/components/analytics";
 
 const archivo = localFont({ src: "../public/fonts/Archivo.woff2", variable: "--font-archivo", weight: "100 900", declarations: [{ prop: "font-stretch", value: "62% 125%" }] });
 
+import { cardImage } from "@/lib/share-preview";
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
   title: "Loopd",
   description: "Loopd connects the AI you already use to the groups you are already in. Tell the plan once; everyone can ask their own AI what it is.",
+  // Every link shows a picture when pasted in a chat, under the page's own title; a page with its own preview replaces this (lib/share-preview.ts).
+  openGraph: { siteName: "Loopd", type: "website", images: [cardImage("Loopd", "Plans with the people you already know.")] },
+  twitter: { card: "summary_large_image", images: [cardImage("Loopd", "Plans with the people you already know.")] },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#fffdf7" };

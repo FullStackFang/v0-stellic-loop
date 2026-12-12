@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { sharePreview } from '@/lib/share-preview';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${view.title} · ${whenText(view.startsAt, view.tz)}`;
   const description = view.bookedAt ? `Booked for ${view.count}. Tap in for your ticket.` : view.on ? `Going ahead: ${view.count} in, ${money(view.priceCents)} each.` : `${view.count} of ${view.need} in. ${view.need - view.count} more and it's ${money(view.priceCents)} each.`;
   // The address is the key to the outing, so it is kept out of search; a chat app shows these words under the link.
-  return { title: `${title} · Loopd`, description, robots: { index: false }, openGraph: { title, description, siteName: 'Loopd', type: 'website' } };
+  return { title: `${title} · Loopd`, description, robots: { index: false }, ...sharePreview(title, description) };
 }
 
 /** The holder's own ticket: the outing, its state, their spot and name on the stub. */

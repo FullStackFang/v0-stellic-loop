@@ -97,6 +97,14 @@ export async function outingByToken(q: Q, token: string): Promise<{ id: string; 
   return (await q.query<{ id: string; listingId: string; campusId: string }>('select o.id,o.listing_id as "listingId",l.campus_id as "campusId" from campus_outing o join campus_listing l on l.id=o.listing_id where o.token=$1', [token])).rows[0] ?? null;
 }
 
+/** What a share link's preview shows (WhatsApp, Messages): the event, when, where, its link and picture. */
+export async function outingPreview(q: Q, token: string): Promise<{ title: string; startsAt: string | null; tz: string; place: string | null; link: string | null; photo: string | null } | null> {
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
+  return (await q.query<{ title: string; startsAt: string | null; tz: string; place: string | null; link: string | null; photo: string | null }>(
+    `select l.title,l.starts_at as "startsAt",c.tz,l.place_text as place,l.link,l.photo_url as photo from campus_outing o join campus_listing l on l.id=o.listing_id join campus c on c.id=l.campus_id
+      where o.token=$1 and l.cancelled_at is null and l.hidden_at is null`, [token])).rows[0] ?? null;
+}
+
 /** "Join" from a share link. A person in another outing of the same event is moved to this one. */
 export async function joinByToken(db: Db, personId: string, token: string, now: Date = new Date()): Promise<{ listingId: string; joined: boolean }> {
   return db.tx(async q => {

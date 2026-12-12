@@ -5,13 +5,24 @@ import { db } from '@/lib/db';
 import { pactReady } from '@/lib/campus/pact';
 import { inviteView, openInvite, pactToken } from '@/lib/campus/pact-send';
 import { answerAction } from './actions';
+import { DEALS } from '@/lib/deal/pledge';
+import { sharePreview } from '@/lib/share-preview';
 
 // What an invitation's buttons open (openspec im-in-if, design D11; public/demo/mockups-im-in-if.html "What Sam opens"):
 // the nudge, the event, I'm in and Not this time. Everything on it comes from inviteView, which names a sender only for
 // a close tie. Opening it records "opened" and nothing else; only a press answers.
 
-export const metadata: Metadata = { title: 'Loopd', robots: { index: false } };
+
 type Props = { params: Promise<{ token: string }> };
+
+/** What the invitation shows in a chat: the event, when and where, and its deal's picture. Reading it records nothing. */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const view = await pactReady(db()).catch(() => false) ? await inviteView(db(), (await params).token).catch(() => null) : null;
+  if (!view) return { title: 'Loopd', robots: { index: false } };
+  const { about } = view, description = `${about.date.full}, ${about.time} · ${about.where}`;
+  const deal = view.slug ? DEALS[view.slug] : null;
+  return { title: `${about.title} · Loopd`, description, robots: { index: false }, ...sharePreview(about.title, description, deal?.share) };
+}
 
 export default async function IfPage({ params }: Props) {
   const { token } = await params;

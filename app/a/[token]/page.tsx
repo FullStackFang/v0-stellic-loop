@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
+import { sharePreview } from '@/lib/share-preview';
 import { ZodError } from 'zod';
 import { db } from '@/lib/db';
 import { EmbaError } from '@/lib/emba/errors';
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   const share = await closedToCaller() ? null : await load(null, (await params).token);
   if (!share) return { robots };
   const { outside } = share, title = `${outside.question} · ${outside.group}`, description = closing(outside);
-  return { title, description, robots, openGraph: { title, description }, twitter: { card: 'summary', title, description } };
+  return { title, description, robots, ...sharePreview(title, description) };
 }
 
 /** The answer form for the ask's kind, filled with what the caller answered. */
