@@ -15,9 +15,9 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 const missing = new Error('NEXT_NOT_FOUND');
 vi.mock('next/navigation', () => ({ notFound: () => { throw missing; } }));
 // Who is looking: nobody by default; the admin where a test says so.
-const looking = vi.hoisted(() => ({ admin: false }));
-vi.mock('@/lib/campus/session', () => ({ campusViewer: async () => looking.admin ? { admin: true } : null }));
-const { default: DealPage } = await import('./[slug]/page');
+const looking = vi.hoisted(() => ({ admin: false, email: null as string | null }));
+vi.mock('@/lib/campus/session', () => ({ campusViewer: async () => looking.admin || looking.email ? { admin: looking.admin, principal: { verifiedEmail: looking.email } } : null }));
+const { default: DealPage, generateMetadata } = await import('./[slug]/page');
 const { pledgeAction, forgetAction, inAction, picksAction, cantAction, goAction } = await import('./[slug]/actions');
 
 let t: TestDb;
@@ -25,7 +25,7 @@ beforeAll(async () => { t = await openTestDb(); setDb(t.db); });
 afterAll(async () => { setDb(null); await t?.close(); });
 beforeEach(async () => {
   vi.stubEnv('SESSION_SECRET', 'a-test-secret-of-length');
-  jar.clear(); looking.admin = false;
+  jar.clear(); looking.admin = false; looking.email = null;
   await t.db.query('truncate campus_pact_log, campus_pact_optout, campus_pact_mail, campus_pact_attendance, campus_pact_match, campus_pact_commit, campus_pact, campus_pact_invite, campus_pact_party, deal_pledge cascade');
 });
 afterEach(cleanup);
@@ -56,9 +56,11 @@ it('shows the perk for everyone, the count toward 40 and three answers to a stra
   expect(screen.queryByLabelText('Your email')).toBeNull(); // the field comes after the press
 });
 
-it('a deal not open to anyone refuses a non-Cornell email and saves nothing', async () => {
-  expect(await pledgeAction('humai-demo-day', null, form('me@gmail.com'))).toEqual({ error: 'Use your Cornell email (ending in cornell.edu).' });
+it('HumAi is open to anyone too: any email is in, a non-address is refused and saves nothing', async () => {
+  expect(await pledgeAction('humai-demo-day', null, form('not an address'))).toEqual({ error: 'That doesn’t look like an email address.' });
   expect((await t.db.query('select * from deal_pledge')).rows).toHaveLength(0);
+  expect(await pledgeAction('humai-demo-day', null, form(' Me@Gmail.com '))).toBeNull();
+  expect((await t.db.query('select email from deal_pledge')).rows).toEqual([{ email: 'me@gmail.com' }]);
 });
 
 it('Granny Annie’s is open to anyone: any email is in, a non-address is refused', async () => {
@@ -124,13 +126,16 @@ it('a plain RSVP (no steps) shows the count, the room, no deal, and keeps its on
   expect(screen.getByText('3 in', { selector: 'h3 span' })).toBeTruthy();
   expect(screen.queryByText(/pay him back/)).toBeNull();
   expect(screen.getByRole('img', { name: 'HumAi Demo Day' }).getAttribute('src')).toBe('/deal/humai-demo-day.webp');
-  expect(screen.getByLabelText('Your Cornell email')).toBeTruthy();
+  expect(screen.getByLabelText('Your email').getAttribute('placeholder')).toBe('Your email · Cornell if you have one');
   expect(screen.queryByRole('button', { name: 'Maybe' })).toBeNull();
   expect(await pledgeAction('humai-demo-day', null, form('ab1@cornell.edu'))).toBeNull();
   cleanup();
   await page('humai-demo-day');
   expect(screen.getByText("You're in · #4")).toBeTruthy();
   expect(screen.getByText(/write to ab1@cornell.edu before it starts/)).toBeTruthy();
+  // Once in there is something left to do: keep the date, and bring the group.
+  expect(screen.getByRole('link', { name: 'Add to calendar' }).getAttribute('href')).toContain('calendar.google.com');
+  expect(screen.getByRole('button', { name: 'Send to your group' })).toBeTruthy();
 });
 
 it('shows the admin who is in, by name where Loopd knows one, and nobody else', async () => {
@@ -324,4 +329,29 @@ describe('a classmate on their own link', () => {
     await forgetAction(S);
     expect(jar.size).toBe(0);
   });
+});
+
+it('a scan of the printed code is counted, and so is the I’m in that follows it; a plain visit is not', async () => {
+  const counted = async () => (await t.db.query(`select kind, detail->>'via' as via from campus_pact_log where kind like 'via_%' order by id`)).rows;
+  await page('humai-demo-day');
+  await page('humai-demo-day', { via: 'not a tag!' });
+  expect(await counted()).toEqual([]);
+  await page('humai-demo-day', { via: 'qr' });
+  const data = form('jo@gmail.com'); data.set('via', 'qr');
+  expect(await pledgeAction('humai-demo-day', null, data)).toBeNull();
+  expect(await inAction(S, { name: 'Jo', email: 'jo@gmail.com', via: 'qr' })).toBeNull();
+  expect(await counted()).toEqual([{ kind: 'via_arrived', via: 'qr' }, { kind: 'via_in', via: 'qr' }, { kind: 'via_in', via: 'qr' }]);
+});
+
+it('someone signed in starts with their own email in the field, and is not in until they say so', async () => {
+  looking.email = 'ana@cornell.edu';
+  await page('humai-demo-day');
+  expect((screen.getByLabelText('Your email') as HTMLInputElement).value).toBe('ana@cornell.edu');
+  expect(screen.queryByText(/You're in/)).toBeNull();
+});
+
+it('a sent link shows the event, when and where, and its picture', async () => {
+  const meta = await generateMetadata({ params: Promise.resolve({ slug: S }), searchParams: Promise.resolve({}) });
+  expect(meta.description).toBe('Saturday, December 12, 1:00 PM · Granny Annie\'s, Roosevelt Island · $6 house drafts for everyone in');
+  expect(meta.openGraph).toMatchObject({ title: 'Innovation Wrap Up', images: ['https://www.getloopdin.social/deal/granny-annies.webp'] });
 });

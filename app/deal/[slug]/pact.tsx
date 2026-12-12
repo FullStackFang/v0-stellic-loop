@@ -30,6 +30,10 @@ export type PactProps = {
   /** The page's plain link, for someone not here yet. */
   invite: { text: string; url: string };
   photo: string | null;
+  /** The signed-in account's email, to start the email field with; it says nothing about who is in. */
+  hint: string | null;
+  /** How the visit came (the QR code's ?via=qr), kept with the I'm in. */
+  via: string | null;
   /** The deal takes any email, not only a Cornell one. */
   anyone: boolean;
   /** In, on a deal with a bar code: the code card above says who they are, so the "You're in" line is left out. */
@@ -128,7 +132,7 @@ type SheetProps = PactProps & { step: Exclude<Step, null>; setStep: (s: Step) =>
 
 function Sheet(p: SheetProps) {
   const [name, setName] = useState(p.me.name ?? '');
-  const [email, setEmail] = useState(p.me.email ?? '');
+  const [email, setEmail] = useState(p.me.email ?? p.hint ?? '');
   const [picked, setPicked] = useState<string[]>(() => p.picks.map(k => k.id));
   const [words, setWords] = useState(p.words ?? '');
   // Your people first: one at a time, until each is asked or let go (deal-people-from-the-class D5).
@@ -142,7 +146,7 @@ function Sheet(p: SheetProps) {
     {ask === 'name+email' && <label className="dl-f"><span>Your first name</span>
       <input className="dl-input" value={name} onChange={e => setName(e.target.value)} placeholder="Your first name" autoComplete="given-name" maxLength={40} required /></label>}
     <label className="dl-f"><span>{p.anyone ? 'Your email' : 'Your Cornell email'}</span>
-      <input className="dl-input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={p.anyone ? 'you@email.com' : 'netid@cornell.edu'} autoComplete="email" inputMode="email" maxLength={120} required /></label>
+      <input className="dl-input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={p.anyone ? 'Your email · Cornell if you have one' : 'netid@cornell.edu'} autoComplete="email" inputMode="email" maxLength={120} required /></label>
   </>;
   const said = p.error && <p className="wn-note bad bk-said" role="alert">{p.error}</p>;
   const closeBtn = <button type="button" className="dl-x" onClick={p.close}>Close</button>;
@@ -150,8 +154,8 @@ function Sheet(p: SheetProps) {
   let tab: string, right = closeBtn, inner;
   if (p.step === 'in') {
     tab = 'I’m in';
-    inner = <form className="dl-pane-form" onSubmit={e => { e.preventDefault(); p.act(() => inAction(p.slug, { name, email, from: p.from?.token }), 'bring'); }}>
-      <p className="dl-big">You’re in. Where should we tell you when it’s on?</p>
+    inner = <form className="dl-pane-form" onSubmit={e => { e.preventDefault(); p.act(() => inAction(p.slug, { name, email, from: p.from?.token, via: p.via }), 'bring'); }}>
+      <p className="dl-big">You’re in. Where should we write to you?</p>
       {fields('name+email')}
       <button className="dl-send" disabled={p.busy}>{p.busy ? 'Saving' : 'I’m in'}</button>
       {said}

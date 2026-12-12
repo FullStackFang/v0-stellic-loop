@@ -65,6 +65,9 @@
 .dl-fine { font-size: 13px; line-height: 1.4; color: var(--cs-mute); text-align: center; }
 .dl-in { display: grid; gap: 8px; justify-items: start; font-size: 14px; line-height: 1.45; }
 .dl-in b { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: color-mix(in oklch, oklch(50% 0.13 150) 80%, var(--cs-ink)); }
+/* Once in on a plain RSVP: Add to calendar and Send to your group, across the card. */
+.dl-next { justify-self: stretch; margin-top: 4px; }
+.dl-next .dl-b { height: 48px; font-size: 14px; }
 .dl-pill { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-size: 13px; font-weight: 650; color: var(--cs-ink); background: var(--cs-paper); box-shadow: var(--cs-soft); cursor: pointer; }
 
 .dl-about { overflow: hidden; border-radius: 18px; background: var(--cs-paper); box-shadow: var(--cs-soft-hi); align-self: start; }

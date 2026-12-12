@@ -66,7 +66,8 @@ export const DEALS: Record<string, Deal> = {
     // hum.ai's logo (from the pitch deck): its wordmark on its yellow as the cover, the tile beside Hosted by.
     photo: '/deal/humai-demo-day.webp',
     hostLogo: '/deal/humai-logo.webp',
-    about: 'hum.ai is bringing what it builds to Cornell Tech for an afternoon. Come with your group and try it yourselves. Say you\'re in with your Cornell email so we know how many to expect.',
+    about: 'hum.ai is bringing what it builds to Cornell Tech for an afternoon. Come with your group and try it yourselves. Anyone can come: say you\'re in so we know how many to expect, with your Cornell email if you have one.',
+    anyone: true,
     steps: [],
   },
 };
@@ -88,6 +89,13 @@ export function anyEmail(typed: string): string | null {
 }
 /** The address a deal takes: any email on a deal open to anyone, else a Cornell one. */
 export const dealEmail = (slug: string, typed: string) => DEALS[slug]?.anyone ? anyEmail(typed) : schoolEmail(typed);
+
+/** How a visit came, from the address (?via=qr on the printed code); null when it does not say. */
+export const viaOf = (said: unknown): string | null => typeof said === 'string' && /^[a-z0-9-]{1,24}$/.test(said) ? said : null;
+/** Counts a marked visit ('via_arrived') or the I'm in that followed it ('via_in') in the pact log. Never in the way. */
+export async function cameBy(q: Q, slug: string, kind: 'via_arrived' | 'via_in', via: string | null): Promise<void> {
+  if (via) await q.query('insert into campus_pact_log(event_key,kind,detail) values($1,$2,$3)', [`deal:${slug}`, kind, JSON.stringify({ via })]).catch(() => undefined);
+}
 
 /** Says I'm in; saying it twice is the same as once. Returns the count after. */
 export async function pledge(q: Q, slug: string, email: string): Promise<number> {

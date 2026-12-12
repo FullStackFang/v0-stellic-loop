@@ -17,6 +17,6 @@ it('serves a deal\'s code as an SVG and refuses an unknown deal', async () => {
   const res = await get('humai-demo-day');
   expect(res.status).toBe(200);
   expect(res.headers.get('content-type')).toBe('image/svg+xml');
-  expect(await res.text()).toBe(await qrSvg('https://www.getloopdin.social/deal/humai-demo-day'));
+  expect(await res.text()).toBe(await qrSvg('https://www.getloopdin.social/deal/humai-demo-day?via=qr'));
   expect((await get('nope')).status).toBe(404);
 });

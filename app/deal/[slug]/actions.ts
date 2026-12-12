@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
-import { DEALS, cookieName, dealEmail, pledge } from '@/lib/deal/pledge';
+import { DEALS, cameBy, cookieName, dealEmail, pledge, viaOf } from '@/lib/deal/pledge';
 import { CampusError } from '@/lib/campus/errors';
 import { cantFor, emailsOf, inFor, mineOn, nameThem, release } from '@/lib/campus/pact';
 import { fromOf } from '@/lib/campus/pact-send';
@@ -23,6 +23,7 @@ export async function pledgeAction(slug: string, _: Said, data: FormData): Promi
     return { error: 'That did not save. Try again.' };
   }
   await remember(slug, email);
+  await cameBy(db(), slug, 'via_in', viaOf(data.get('via')));
   revalidatePath(`/deal/${slug}`);
   return null;
 }
@@ -59,7 +60,7 @@ async function run(slug: string, work: () => Promise<void>): Promise<Said> {
 }
 
 /** I'm in from the sheet: a first name and a Cornell email. `from`: the shared link that brought them, if any. */
-export async function inAction(slug: string, o: { name: string; email: string; from?: string | null }): Promise<Said> {
+export async function inAction(slug: string, o: { name: string; email: string; from?: string | null; via?: string | null }): Promise<Said> {
   const me = await classmate(slug);
   if (me) return run(slug, async () => {
     await classmateParty(db(), slug, me);
@@ -73,6 +74,7 @@ export async function inAction(slug: string, o: { name: string; email: string; f
     const from = o.from ? await fromOf(db(), o.from, slug) : null;
     await inFor(db(), { slug, email, name, from: from?.id ?? null });
     await remember(slug, email);
+    await cameBy(db(), slug, 'via_in', viaOf(o.via));
   });
 }
 

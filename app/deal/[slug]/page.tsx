@@ -3,9 +3,9 @@ import type { CSSProperties } from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
-import { DEALS, cookieName, type Deal, type Step, dealEmail, dealReady, placeOf, pledgeCount, pledgers } from '@/lib/deal/pledge';
+import { DEALS, cookieName, type Deal, type Step, cameBy, dealEmail, dealReady, placeOf, pledgeCount, pledgers, viaOf } from '@/lib/deal/pledge';
 import { passUrl } from '@/lib/deal/pass';
-import { qrGrid } from '@/lib/qr';
+import { LIVE, qrGrid } from '@/lib/qr';
 import { BarPass, type BarPassProps } from './bar-pass';
 import { campusViewer } from '@/lib/campus/session';
 import { deckCards, mineOn, pactReady } from '@/lib/campus/pact';
@@ -13,7 +13,7 @@ import { classDeck, classmateOf, youCookie, type Classmate } from '@/lib/deal/cl
 import { fromOf, fromToken } from '@/lib/campus/pact-send';
 import { appUrl } from '@/lib/url';
 import { forgetAction } from './actions';
-import { PledgeForm } from './form';
+import { PledgeForm, SendLink } from './form';
 import { PrintStillMap } from '@/components/campus/print-still-map';
 import { PactAnswer, type PactProps } from './pact';
 
@@ -28,7 +28,7 @@ const say = (deal: Deal, o: Intl.DateTimeFormatOptions) => fmt(deal.startsAt, de
  * What the people sheet needs (openspec im-in-if): this phone's person and their side, the deck by first name, and the
  * links to share. `from`: a shared link's token; its sender is named only when they are in.
  */
-async function pactProps(slug: string, email: string | null, place: number | null, count: number, inLine: string, fine: string, from: string | string[] | undefined, me: Classmate | null): Promise<PactProps> {
+async function pactProps(slug: string, email: string | null, place: number | null, count: number, inLine: string, fine: string, from: string | string[] | undefined, me: Classmate | null, hint: string | null, via: string | null): Promise<PactProps> {
   const deal = DEALS[slug], q = db(), [first] = deal.steps, venue = deal.where.split(',')[0];
   const mine = email ? await mineOn(q, slug, email) : null;
   // A classmate on their own link sees the class, in their order, their people first (deal-people-from-the-class D3-D5).
@@ -39,7 +39,7 @@ async function pactProps(slug: string, email: string | null, place: number | nul
   const deal20 = deal.perk ? `Everyone in gets ${deal.perk}.` : first ? count >= first.at ? `It’s on: ${first.offer}.` : `At ${first.at} it’s ${first.offer}.` : '';
   const sender = state === 'new' || state === 'cant' ? await fromOf(q, typeof from === 'string' ? from : undefined, slug) : null;
   return {
-    slug, state, place, count, fine, inLine, title: deal.title, photo: deal.photo ?? null, anyone: !!deal.anyone,
+    slug, state, place, count, fine, inLine, title: deal.title, photo: deal.photo ?? null, anyone: !!deal.anyone, hint, via,
     // Once in on a deal with a bar code, the code card says who they are: the pills and the line under it are enough.
     compact: state === 'in' && !!deal.pass,
     me: { email, name: me?.name ?? mine?.name ?? null, face: mine?.face ?? null },
@@ -58,7 +58,11 @@ async function pactProps(slug: string, email: string | null, place: number | nul
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const deal = DEALS[(await params).slug];
-  return { title: deal ? `${deal.title} · Loopd` : 'Loopd', robots: { index: false } };
+  if (!deal) return { title: 'Loopd' };
+  // What a sent link shows in Messages or WhatsApp: the event, when and where, and its picture.
+  const title = `${deal.title} · Loopd`, description = `${say(deal, { weekday: 'long', month: 'long', day: 'numeric' })}, ${say(deal, { hour: 'numeric', minute: '2-digit' })} · ${deal.where.split(',')[0]}, ${deal.area}${deal.perk ? ` · ${deal.perk} for everyone in` : ''}`;
+  const images = deal.photo ? [`${LIVE}${deal.photo}`] : undefined;
+  return { title, description, robots: { index: false }, openGraph: { title: deal.title, description, images, url: `${LIVE}/deal/${deal.slug}`, siteName: 'Loopd', type: 'website' }, twitter: { card: deal.photo ? 'summary_large_image' : 'summary', title: deal.title, description, images } };
 }
 
 const pin = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M8 14.5s4.8-4.3 4.8-8a4.8 4.8 0 1 0-9.6 0c0 3.7 4.8 8 4.8 8Z" /><circle cx="8" cy="6.5" r="1.7" /></svg>;
@@ -77,7 +81,10 @@ export default async function DealPage({ params, searchParams }: Props) {
   const email = me?.email ?? dealEmail(slug, jar.get(cookieName(slug))?.value ?? '');
   const place = ready && email ? await placeOf(db(), slug, email) : null;
   // The admin sees who they are: a name on each face and the list under the room. Everyone else sees animals only.
-  const admin = !!(await campusViewer().catch(() => null))?.admin, who = admin && ready ? await pledgers(db(), slug) : null;
+  const viewer = await campusViewer().catch(() => null), admin = !!viewer?.admin, who = admin && ready ? await pledgers(db(), slug) : null;
+  // Someone signed in starts with their own email in the field; a marked visit (the QR code's ?via=qr) is counted.
+  const search = await searchParams, via = viaOf(search.via), hint = dealEmail(slug, viewer?.principal?.verifiedEmail ?? '');
+  if (ready) await cameBy(db(), slug, 'via_arrived', via);
   const named = (at: number) => who?.[at] ? who[at].name ?? who[at].email : undefined;
   // No steps: a plain RSVP. The card says how many are coming and the room has a seat for each, with room to spare.
   const [first, second] = deal.steps, rsvp = !first, on = rsvp || count >= first.at;
@@ -96,16 +103,19 @@ export default async function DealPage({ params, searchParams }: Props) {
   // A perk is everyone's from the first yes: nothing to reach, nobody to pay back. Its steps are only the count's goals.
   const inLine = deal.perk ? `${deal.perk} are yours, ${hours}. ${deal.organizer} will write to ${email} before it starts.` : rsvp ? `${deal.organizer} will write to ${email} before it starts.` : on ? `It's on. ${deal.organizer} will write to ${email} with how to pay him back.` : `${first.at - count} more and it's on. ${deal.organizer} will write to ${email}.`;
   const fine = deal.perk ? `Free to say yes. Everyone in gets ${deal.perk}.` : rsvp ? 'Free. Bring your group.' : on ? `Two drinks held for you. Pay ${deal.organizer} back after.` : `Free to say yes. You pay only if ${first.at} come.`;
-  const pact = deal.pact && ready && await pactReady(db()).catch(() => false) ? await pactProps(slug, email, place, count, inLine, fine, (await searchParams).from, me) : null;
+  const pact = deal.pact && ready && await pactReady(db()).catch(() => false) ? await pactProps(slug, email, place, count, inLine, fine, search.from, me, hint, via) : null;
 
+  const calendar = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(deal.title)}&dates=${stamp(deal.startsAt)}/${stamp(end)}&location=${encodeURIComponent(`${deal.where}, ${deal.area}`)}&details=${encodeURIComponent(deal.about)}`;
   const join = !ready ? <p className="dl-fine">This opens soon.</p>
     : pact ? <PactAnswer {...pact} />
     : place ? <div className="dl-in">
         <b>You&apos;re in · #{place}</b>
         <p>{inLine}</p>
         <form action={forgetAction.bind(null, slug)}><button type="submit" className="dl-pill">Not you?</button></form>
+        {/* What is left to do once in: keep the date, and bring the group. */}
+        <div className="dl-seg two dl-next"><a className="dl-b go" href={calendar} target="_blank" rel="noopener noreferrer">Add to calendar</a><SendLink text={`${deal.title}, ${say(deal, { weekday: 'short' })} ${say(deal, { hour: 'numeric', minute: '2-digit' })} at ${venue}. ${count} in so far. Coming?`} url={appUrl(`/deal/${slug}`)} /></div>
       </div>
-    : <><PledgeForm slug={slug} label={"I'm in"} />
+    : <><PledgeForm slug={slug} label={"I'm in"} anyone={deal.anyone} hint={hint} via={via} />
         <p className="dl-fine">{fine}</p></>;
 
   // Once in, the code to show at the bar takes the deal card's place (public/demo/mockups-bar-code.html, "A, with B's card").
@@ -119,7 +129,6 @@ export default async function DealPage({ params, searchParams }: Props) {
     grid: qrGrid(passUrl(party, slug)),
   } : null;
 
-  const calendar = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(deal.title)}&dates=${stamp(deal.startsAt)}/${stamp(end)}&location=${encodeURIComponent(`${deal.where}, ${deal.area}`)}&details=${encodeURIComponent(deal.about)}`;
   const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${deal.where}, ${deal.area}, New York`)}`;
   const seats = Math.max(20, Math.ceil((count + 1) / 10) * 10);
   return <main className={`dl${deal.photo ? '' : ' dl-nophoto'}`}>
