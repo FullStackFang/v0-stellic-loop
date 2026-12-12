@@ -68,7 +68,7 @@ async function give(f: Live, gift: Partial<typeof GIFT> = {}) {
 
 it('is switched on only by an owner or organizer, and only with a Stripe account that can take payments', async () => {
   const f = await crew(), s = stripe();
-  await expect(setChipIn(t.db, f.maya, { ...f.scope, ...ON }, null)).rejects.toThrow('Chip in is coming soon.');
+  await expect(setChipIn(t.db, f.maya, { ...f.scope, ...ON }, null)).rejects.toThrow('Loopd Pay is coming soon.');
   await expect(setChipIn(t.db, f.maya, { ...f.scope, ...ON }, s.api)).rejects.toThrow('Finish setting up Loopd Pay with Stripe first.');
   expect(await chipPage(t.db, f.scope)).toBeNull();
   await connectPay(t.db, f.maya, f.scope, s.api, { back: URLS.back });

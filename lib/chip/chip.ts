@@ -38,7 +38,7 @@ export async function setChipIn(db: Db, principal: Principal, input: unknown, ap
   const parsed = setSchema.safeParse(input);
   if (!parsed.success) throw new CampusError('Check the amounts ($1 to $500), the goal (2 or more) and the lines (120 characters at most).');
   const { on, line: words, presets, goalCount, goalLine, ...scope } = parsed.data;
-  if (!api || !await chipReady(db)) throw new CampusError('Chip in is coming soon.');
+  if (!api || !await chipReady(db)) throw new CampusError('Loopd Pay is coming soon.');
   if (on && await payState(db, principal, scope, api) !== 'ready') throw new CampusError('Finish setting up Loopd Pay with Stripe first.');
   await db.tx(async q => {
     await manager(q, principal, scope);
@@ -73,7 +73,7 @@ export async function startChip(db: Db, person: string | null, input: unknown, a
   const parsed = startSchema.safeParse(input);
   if (!parsed.success) throw new CampusError(parsed.error.issues.some(issue => issue.path[0] === 'amount') ? range : 'That name or message is too long.');
   const { amount, kind, cover, name, message, private: hide, ...scope } = parsed.data;
-  if (!api || !await chipReady(db)) throw new CampusError('Chip in is coming soon.');
+  if (!api || !await chipReady(db)) throw new CampusError('Loopd Pay is coming soon.');
   const total = chipTotal(amount, kind, cover);
   const found = await db.tx(async q => {
     const account = await accountOf(q, scope);
@@ -123,7 +123,7 @@ const hideSchema = scopeSchema.extend({ chipId: z.uuid(), hidden: flag });
 /** An owner or organizer takes a gift off the wall, or puts it back. */
 export async function hideChip(db: Db, principal: Principal, input: unknown): Promise<void> {
   const { chipId, hidden, ...scope } = hideSchema.parse(input);
-  if (!await chipReady(db)) throw new CampusError('Chip in is coming soon.');
+  if (!await chipReady(db)) throw new CampusError('Loopd Pay is coming soon.');
   await db.tx(async q => {
     await manager(q, principal, scope);
     await q.query('update group_chip set hidden=$4 where id=$1 and org_id=$2 and loop_id=$3', [chipId, scope.orgId, scope.loopId, hidden]);
@@ -134,7 +134,7 @@ const refundSchema = scopeSchema.extend({ chipId: z.uuid() });
 /** An owner or organizer gives one gift's payment back, whole. It does not stop a monthly support: Stop does. */
 export async function refundChip(db: Db, principal: Principal, input: unknown, api: PayApi | null): Promise<void> {
   const { chipId, ...scope } = refundSchema.parse(input);
-  if (!api || !await chipReady(db)) throw new CampusError('Chip in is coming soon.');
+  if (!api || !await chipReady(db)) throw new CampusError('Loopd Pay is coming soon.');
   const found = await db.tx(async q => {
     await manager(q, principal, scope);
     const account = await accountOf(q, scope);
@@ -175,7 +175,7 @@ const stopSchema = scopeSchema.extend({ subId: z.uuid() });
 /** An owner or organizer stops a monthly gift from the list. */
 export async function stopChip(db: Db, principal: Principal, input: unknown, api: PayApi | null): Promise<void> {
   const { subId, ...scope } = stopSchema.parse(input);
-  if (!api || !await chipReady(db)) throw new CampusError('Chip in is coming soon.');
+  if (!api || !await chipReady(db)) throw new CampusError('Loopd Pay is coming soon.');
   const found = await db.tx(async q => {
     await manager(q, principal, scope);
     return (await q.query<Stop>(`select s.id,a.stripe_account as account,s.stripe_sub as "stripeSub",s.state from group_chip_sub s join group_pay_account a on a.org_id=s.org_id and a.loop_id=s.loop_id

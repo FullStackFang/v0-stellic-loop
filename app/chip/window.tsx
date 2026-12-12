@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
 import { CheckoutElementsProvider, ExpressCheckoutElement, PaymentElement, useCheckoutElements } from '@stripe/react-stripe-js/checkout';
 import { SeatsSmall, SeatsWord } from '@/components/loading/seats';
+import { PayMark } from '@/components/campus/pay-mark';
 import { giftPaid, startGift, type Gift } from './actions';
 
 // The window a gift is given in (openspec chip-in, design D15; public/demo/mockups-chip-in.html). Three steps in one
 // place: what to give, paying, and the thank-you. The card form is Stripe's own, drawn here on the group's Stripe
-// account, so nobody leaves the page. It opens out of the Chip in button and closes back into it.
+// account, so nobody leaves the page. It opens out of the Loopd Pay button and closes back into it.
 
 type Scope = { orgId: string; loopId: string };
 type Started = { session: string; secret: string; account: string };
@@ -102,9 +103,9 @@ export function ChipWindow({ scope, path, group, presets, stripeKey, back }: { s
   const stopLink = gift?.stopToken ? `${typeof window === 'undefined' ? '' : window.location.origin}/chip/stop/${gift.stopToken}` : null;
 
   return <>
-    <button type="button" className="ch-open" ref={opener} onClick={() => { if (step === 'done') again(); open(); }}>Chip in</button>
+    <button type="button" className="ch-open" ref={opener} onClick={() => { if (step === 'done') again(); open(); }}><PayMark />Loopd Pay</button>
     <dialog className="ch-win" ref={win} aria-labelledby="ch-title" onCancel={event => { event.preventDefault(); shut(); }} onClick={event => { if (event.target === win.current) shut(); }}>
-      <div className="ch-head"><b className="ch-tile" aria-hidden="true">{group.trim().charAt(0).toUpperCase()}</b><h2 id="ch-title">Chip in to {group}</h2>
+      <div className="ch-head"><b className="ch-tile" aria-hidden="true">{group.trim().charAt(0).toUpperCase()}</b><h2 id="ch-title">Give to {group}</h2>
         <button type="button" className="ch-x" aria-label="Close" onClick={shut}><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12" /></svg></button></div>
 
       {step === 'give' && <form className="ch-step" noValidate onSubmit={event => { event.preventDefault(); give(monthly ? 'monthly' : 'once'); }}>

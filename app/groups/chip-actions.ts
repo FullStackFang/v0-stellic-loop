@@ -27,7 +27,7 @@ async function mutate(run: (principal: Signed) => Promise<void>, said: string): 
 export async function saveChipIn(_previous: PortalResult, data: FormData): Promise<PortalResult> {
   const on = value(data, 'on') === 'true';
   return mutate(principal => setChipIn(db(), principal, { ...scope(data), on, line: value(data, 'line'), presets: value(data, 'presets').split(',').map(cents),
-    goalCount: value(data, 'goalCount'), goalLine: value(data, 'goalLine') }, payApi()), on ? 'Chip in is on.' : 'Chip in is off.');
+    goalCount: value(data, 'goalCount'), goalLine: value(data, 'goalLine') }, payApi()), on ? 'The giving page is on.' : 'The giving page is off.');
 }
 export async function hideChipGift(_previous: PortalResult, data: FormData): Promise<PortalResult> {
   const hidden = value(data, 'hidden') === 'true';

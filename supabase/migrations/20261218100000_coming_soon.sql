@@ -25,14 +25,14 @@ revoke all on soon_feature, soon_want from public, anon, authenticated;
 -- The list as it stood on 2026-12-11 (docs/coming-soon.md). Everything starts private except what is plainly safe to
 -- show; the admin moves the rest. Running this twice adds nothing.
 insert into soon_feature(name, line, state, link) values
-  ('Chip in', 'Anyone can give to a group, once or every month.', 'shipped', null),
-  ('Apple Pay and Google Pay', 'Chip in to a group with one tap, no card number.', 'soon', null),
+  ('Loopd Pay', 'Anyone can give to a group, once or every month.', 'shipped', null),
+  ('Apple Pay and Google Pay', 'Give to a group with one tap, no card number.', 'soon', null),
   ('Wants', 'Say what you want to do. A day and a place can come later.', 'soon', null),
   ('Asks on WhatsApp', 'Answer your group from the chat you already use.', 'soon', null),
   ('Group pictures', 'A drawn picture for your group, on its page and in the bar.', 'soon', null),
   ('Move a group by dragging', 'Put a class inside a team, or take it out.', 'soon', null),
   ('Monthly gifts: later months', 'Add the four event kinds to the Stripe webhook after the push.', 'private', null),
-  ('Chip in: the Money card''s buttons', 'Press Hide, Refund and Stop on the Money page, signed in.', 'private', null),
+  ('Giving page: the Money card''s buttons', 'Press Hide, Refund and Stop on the Money page, signed in.', 'private', null),
   ('Real money on Loopd Pay', 'A live Stripe account and its keys. Sandbox until then.', 'private', null),
   ('Dues: Venmo on a phone', 'Check the Venmo link opens the app with the amount and note filled in.', 'private', null),
   ('Dues: official clubs', 'Ask Campus Activities how official clubs may take money.', 'private', null),

@@ -21,7 +21,7 @@ const pageOf = cache(async (namespace: string, slug: string) => { const scope = 
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const route = await params, page = await pageOf(route.namespace, route.slug ?? ROOT_SLUG);
-  return { title: page ? `Chip in to ${page.group} · Loopd` : 'Chip in · Loopd', robots: { index: false } };
+  return { title: page ? `Loopd Pay · ${page.group} · Loopd` : 'Loopd Pay · Loopd', robots: { index: false } };
 }
 
 export default async function ChipPage({ params, searchParams }: Props) {
@@ -35,7 +35,7 @@ export default async function ChipPage({ params, searchParams }: Props) {
   if (!page || !key) notFound();
   const path = slug === ROOT_SLUG ? `/chip/${route.namespace}` : `/chip/${route.namespace}/in/${slug}`;
   return <main className="ch">
-    <header className="ch-who"><b className="ch-tile" aria-hidden="true">{page.group.trim().charAt(0).toUpperCase()}</b><h1>{page.group}</h1><p>{page.line || 'Chip in once, or every month.'}</p>
+    <header className="ch-who"><b className="ch-tile" aria-hidden="true">{page.group.trim().charAt(0).toUpperCase()}</b><h1>{page.group}</h1><p>{page.line || 'Give once, or every month.'}</p>
       <ChipWindow scope={scope} path={path} group={page.group} presets={page.presets} stripeKey={key} back={checkout ? thanks ?? 'finishing' : null} /></header>
     {page.wall.length > 0 && <section className="ch-notes" aria-label="Supporters">{page.wall.map(gift => <div className="ch-note" key={gift.id}>
       {/* eslint-disable-next-line @next/next/no-img-element -- an icon from public/animals */}

@@ -22,12 +22,12 @@ export function ChipCard({ scope, pay, link, chip, gifts, once, monthly, actions
   const twice = (key: string, word: string, sure: string, go: () => void) => armed === key
     ? <button type="button" className="lp-mb-quiet" data-armed disabled={pending} onBlur={() => setArmed(null)} onClick={() => { setArmed(null); go(); }}>{sure}</button>
     : <button type="button" className="lp-mb-quiet" disabled={pending} onClick={() => setArmed(key)}>{word}</button>;
-  return <section className="lp-mb-card" aria-labelledby="chip-title"><h2 id="chip-title">Chip in {once + monthly > 0 && <span>{once} once · {monthly} monthly</span>}</h2>
+  return <section className="lp-mb-card" aria-labelledby="chip-title"><h2 id="chip-title">Giving page {once + monthly > 0 && <span>{once} once · {monthly} monthly</span>}</h2>
     <form onSubmit={event => { event.preventDefault(); save(chip.on); }}>
       <div className="gs-way" data-on={(pay === 'ready' && chip.on) || undefined}><div><b>A page anyone can give on</b><small>Once or monthly, by card. Giving once is free. Loopd takes 3% of monthly.</small></div>
         {pay === 'soon' ? <b className="gs-pill" data-is="soon">Coming soon</b>
           : pay !== 'ready' ? <b className="gs-pill" data-is="wait">Set up Loopd Pay first</b>
-          : <Switch on={chip.on} set={save} label="Chip in" disabled={pending} />}</div>
+          : <Switch on={chip.on} set={save} label="Giving page" disabled={pending} />}</div>
       {pay === 'ready' && <>
         <div className="gs-row"><span>What it is for</span><input className="lp-mb-field" maxLength={120} value={line} onChange={event => setLine(event.target.value)} placeholder="A second shell for the spring" aria-label="What it is for" disabled={pending} /></div>
         <div className="gs-row"><span>Amounts, in dollars</span>{presets.map((amount, at) => <input key={at} className="gs-amount" inputMode="decimal" required value={amount} aria-label={`Amount ${at + 1} in dollars`} disabled={pending}

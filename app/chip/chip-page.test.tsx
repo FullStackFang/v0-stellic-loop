@@ -66,7 +66,7 @@ const page = async (paid?: string) => render(await ChipPage({ params: Promise.re
 const windowOf = () => within(screen.getByRole('dialog', { hidden: true }));
 /** Opens the window, fills the first step and presses Continue. */
 async function toPay(fill: () => void = () => {}) {
-  fireEvent.click(screen.getByRole('button', { name: 'Chip in' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Loopd Pay' }));
   fill();
   fireEvent.click(windowOf().getByRole('button', { name: /^Continue/ }));
   await waitFor(() => expect(screen.getByTestId('card-form')).toBeTruthy());
@@ -76,14 +76,14 @@ async function payBy(email = 'ana@example.test') {
   fireEvent.click(windowOf().getByRole('button', { name: /^Pay/ }));
 }
 
-it('shows anyone the group, one Chip in button, and a window with the three amounts', async () => {
+it('shows anyone the group, one Loopd Pay button, and a window with the three amounts', async () => {
   await live();
   await page();
   expect(screen.getByRole('heading', { name: '6am Crew' })).toBeTruthy();
   expect(screen.getByText('Keeps the boats on the water.')).toBeTruthy();
   expect(screen.getByRole('dialog', { hidden: true }).hasAttribute('open')).toBe(false);
   preview('chip-page');
-  fireEvent.click(screen.getByRole('button', { name: 'Chip in' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Loopd Pay' }));
   expect(screen.getByRole('dialog').hasAttribute('open')).toBe(true);
   for (const amount of ['$5', '$10', '$25']) expect(windowOf().getByRole('button', { name: amount })).toBeTruthy();
   expect(windowOf().getByRole('button', { name: '$10' }).getAttribute('aria-pressed')).toBe('true');
@@ -135,7 +135,7 @@ it('says what Stripe said when the card is refused, and the gift stays unpaid', 
 it('refuses an amount out of range before anything is started', async () => {
   const f = await live();
   await page();
-  fireEvent.click(screen.getByRole('button', { name: 'Chip in' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Loopd Pay' }));
   fireEvent.change(windowOf().getByLabelText('Another amount, $1 to $500'), { target: { value: '900' } });
   expect(windowOf().getByText('Choose an amount from $1 to $500.')).toBeTruthy();
   fireEvent.click(windowOf().getByRole('button', { name: 'Continue' }));

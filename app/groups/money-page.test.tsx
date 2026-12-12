@@ -235,10 +235,10 @@ it('an organizer switches Chip in on, gets the link to send, and a member is sho
   const { maya, dev, scope } = await crew(), s = fakeStripe();
   await connectPay(t.db, maya, scope, s.api, { back: URLS.back }); s.state.ready = true;
   const first = await money(maya);
-  const card = () => within(screen.getByRole('region', { name: /^Chip in/ }));
+  const card = () => within(screen.getByRole('region', { name: /^Giving page/ }));
   expect(card().queryByRole('button', { name: 'Copy the link' })).toBeNull();
-  fireEvent.click(within(card().getByRole('group', { name: 'Chip in' })).getByRole('button', { name: 'On' }));
-  await waitFor(() => expect(card().getByText('Chip in is on.')).toBeTruthy());
+  fireEvent.click(within(card().getByRole('group', { name: 'Giving page' })).getByRole('button', { name: 'On' }));
+  await waitFor(() => expect(card().getByText('The giving page is on.')).toBeTruthy());
   first.unmount();
   const second = await money(maya);
   expect(card().getByText('board.test/chip/sixam')).toBeTruthy();
@@ -246,5 +246,5 @@ it('an organizer switches Chip in on, gets the link to send, and a member is sho
   preview('money-chip-in');
   second.unmount();
   await money(dev);
-  expect(screen.queryByRole('region', { name: /^Chip in/ })).toBeNull();
+  expect(screen.queryByRole('region', { name: /^Giving page/ })).toBeNull();
 });
