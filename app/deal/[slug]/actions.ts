@@ -3,7 +3,8 @@
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
-import { DEALS, cameBy, cookieName, dealEmail, pledge, viaOf } from '@/lib/deal/pledge';
+import { DEALS, cameBy, cookieName, dealEmail, knownEmail, pledge, viaOf } from '@/lib/deal/pledge';
+import { campusViewer } from '@/lib/campus/session';
 import { CampusError } from '@/lib/campus/errors';
 import { cantFor, emailsOf, inFor, mineOn, nameThem, release } from '@/lib/campus/pact';
 import { fromOf } from '@/lib/campus/pact-send';
@@ -32,6 +33,8 @@ export async function forgetAction(slug: string): Promise<void> {
   const jar = await cookies();
   jar.delete(cookieName(slug));
   jar.delete(youCookie(slug));
+  // Signed in, the account would be known again: an empty cookie says this browser is not them either.
+  if (await signedInEmail()) await remember(slug, '');
   revalidatePath(`/deal/${slug}`);
 }
 
@@ -39,7 +42,8 @@ export async function forgetAction(slug: string): Promise<void> {
 
 const remember = async (slug: string, email: string) =>
   (await cookies()).set(cookieName(slug), email, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 86400 });
-const known = async (slug: string) => dealEmail(slug, (await cookies()).get(cookieName(slug))?.value ?? '');
+const signedInEmail = async () => (await campusViewer().catch(() => null))?.principal?.verifiedEmail ?? null;
+const known = async (slug: string) => knownEmail(slug, (await cookies()).get(cookieName(slug))?.value, await signedInEmail());
 const firstName = (typed: unknown) => String(typed ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || null;
 /** A deal open to anyone takes any email; the others, a Cornell one. */
 const badEmail = (slug: string) => ({ error: DEALS[slug]?.anyone ? 'That doesn’t look like an email address.' : 'Use your Cornell email (ending in cornell.edu).' });

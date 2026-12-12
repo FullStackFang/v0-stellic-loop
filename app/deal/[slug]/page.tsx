@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
-import { DEALS, cookieName, type Deal, type Step, cameBy, dealEmail, dealReady, placeOf, pledgeCount, pledgers, viaOf } from '@/lib/deal/pledge';
+import { DEALS, cookieName, type Deal, type Step, cameBy, dealEmail, dealReady, knownEmail, placeOf, pledgeCount, pledgers, viaOf } from '@/lib/deal/pledge';
 import { passUrl } from '@/lib/deal/pass';
 import { LIVE, qrGrid } from '@/lib/qr';
 import { BarPass, type BarPassProps } from './bar-pass';
@@ -82,11 +82,13 @@ export default async function DealPage({ params, searchParams }: Props) {
   const count = ready ? await pledgeCount(db(), slug) : 0;
   const jar = await cookies();
   // A personal link is the only way a phone is a classmate; otherwise the address typed on this phone, if any.
+  // Signed in, the account's address counts too, so an answer given on another phone is known here.
   const me = deal.cohort && ready ? await classmateOf(db(), slug, jar.get(youCookie(slug))?.value).catch(() => null) : null;
-  const email = me?.email ?? dealEmail(slug, jar.get(cookieName(slug))?.value ?? '');
+  const viewer = await campusViewer().catch(() => null);
+  const email = me?.email ?? knownEmail(slug, jar.get(cookieName(slug))?.value, viewer?.principal?.verifiedEmail);
   const place = ready && email ? await placeOf(db(), slug, email) : null;
   // The admin sees who they are: a name on each face and the list under the room. Everyone else sees animals only.
-  const viewer = await campusViewer().catch(() => null), admin = !!viewer?.admin, who = admin && ready ? await pledgers(db(), slug) : null;
+  const admin = !!viewer?.admin, who = admin && ready ? await pledgers(db(), slug) : null;
   // Someone signed in starts with their own email in the field; a marked visit (the QR code's ?via=qr) is counted.
   const search = await searchParams, via = viaOf(search.via), hint = dealEmail(slug, viewer?.principal?.verifiedEmail ?? '');
   if (ready) await cameBy(db(), slug, 'via_arrived', via);

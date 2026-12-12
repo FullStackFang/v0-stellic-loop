@@ -94,6 +94,12 @@ export function anyEmail(typed: string): string | null {
 }
 /** The address a deal takes: any email on a deal open to anyone, else a Cornell one. */
 export const dealEmail = (slug: string, typed: string) => DEALS[slug]?.anyone ? anyEmail(typed) : schoolEmail(typed);
+/**
+ * Who this browser is on a deal: the address its cookie remembers, else the signed-in account's. A cookie kept empty
+ * ("Not you?" while signed in) means neither.
+ */
+export const knownEmail = (slug: string, kept: string | undefined, signedIn: string | null | undefined) =>
+  kept !== undefined ? dealEmail(slug, kept) : signedIn ? dealEmail(slug, signedIn) : null;
 
 /** How a visit came, from the address (?via=qr on the printed code); null when it does not say. */
 export const viaOf = (said: unknown): string | null => typeof said === 'string' && /^[a-z0-9-]{1,24}$/.test(said) ? said : null;

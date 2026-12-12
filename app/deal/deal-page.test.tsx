@@ -350,6 +350,21 @@ it('someone signed in starts with their own email in the field, and is not in un
   expect(screen.queryByText(/You're in/)).toBeNull();
 });
 
+it('someone signed in who said I’m in on another phone is known here, and Not you? still forgets them', async () => {
+  expect(await inAction(S, { name: 'Jo', email: 'jo@gmail.com' })).toBeNull();
+  jar.clear(); // another phone: no cookie
+  looking.email = 'jo@gmail.com';
+  await page();
+  expect(screen.getByText('Show the bartender')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'I’m in' })).toBeNull();
+  cleanup();
+  expect(await cantAction(S)).toBeNull(); // the presses know them too
+  expect((await t.db.query(`select c.type from campus_pact_commit c join campus_pact_party p on p.id=c.party where p.email='jo@gmail.com' order by c.at desc, c.id desc limit 1`)).rows).toEqual([{ type: 'cant' }]);
+  await forgetAction(S);
+  await page();
+  expect(screen.getByRole('button', { name: 'I’m in' })).toBeTruthy();
+});
+
 it('a sent link shows the event, when and where, and its picture', async () => {
   const meta = await generateMetadata({ params: Promise.resolve({ slug: S }), searchParams: Promise.resolve({}) });
   expect(meta.description).toBe('Saturday, December 12, 1:00 PM · Granny Annie\'s, Roosevelt Island · $6 house drafts for everyone in');
