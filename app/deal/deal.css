@@ -21,6 +21,10 @@
 
 /* When and where: a small tile and two lines each; both are links (calendar, directions). */
 .dl-facts { display: grid; gap: 14px; }
+/* The Loopd Pay button adds no height: on a phone it ends the host's line (the last of the facts), which gives it room;
+   on a laptop it ends the title's line. */
+.dl-pay { grid-area: facts; justify-self: end; align-self: end; z-index: 1; margin-bottom: 3px; } .dl-pay .ch-open { height: 38px; padding: 0 12px 0 6px; gap: 5px; font-size: 13.5px; } .dl-pay .pay-mark { width: 24px; height: 24px; }
+.dl-paid .dl-fact:last-child { padding-right: 112px; } .dl-paid .dl-fact:last-child > span:last-child { min-width: 0; } .dl-paid .dl-fact:last-child b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dl-fact { display: flex; align-items: center; gap: 14px; color: inherit; text-decoration: none; border-radius: 12px; }
 .dl-fact > span:last-child { display: grid; gap: 1px; font-size: 14px; color: var(--cs-mute); }
 .dl-fact b { display: inline-flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 650; color: var(--cs-ink); }
@@ -113,6 +117,8 @@
   .dl-fact { padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
   .dl-fact .dl-tile { box-shadow: none; background: var(--cs-page); }
   .dl-fact .dl-tile.dl-ini { background: var(--cs-third); }
+  .dl-pay { grid-area: title; align-self: center; margin: 0; } .dl-pay .ch-open { height: 46px; padding: 0 20px 0 12px; gap: 9px; font-size: 16px; } .dl-pay .pay-mark { width: 32px; height: 32px; }
+  .dl-paid .dl-fact:last-child { padding-right: 14px; }
   .dl-cover { aspect-ratio: auto; height: 100%; min-height: 220px; }
   .dl-map { height: 100%; min-height: 160px; }
   .dl-deal { display: flex; flex-direction: column; }

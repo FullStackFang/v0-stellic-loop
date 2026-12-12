@@ -14,6 +14,8 @@ export type Deal = { slug: string; title: string; startsAt: string;
   perk?: string;
   /** Anyone may say I'm in, with any email, not only a Cornell one. */
   anyone?: boolean;
+  /** The group whose Loopd Pay button the page carries: its address (/chip/<this>). Shown only while that group takes gifts. */
+  pay?: string;
   /** Once in, the page shows the person's code to show at the bar (public/demo/mockups-bar-code.html, "A, with B's card"). */
   pass?: boolean;
   /** The code's dress ("Wrapped"): the night's fabric around it and its bow on top. Without it the code is plain. */
@@ -53,6 +55,7 @@ export const DEALS: Record<string, Deal> = {
     steps: [{ at: 40, label: '40+ of you', offer: 'Loopd’s first dollar' }],
     pact: true,
     cohort: 'emba-nyc-2027',
+    pay: 'extreme-cheapskates',
   },
   // hum.ai's first pilot with Loopd: groups come and try what it makes. A plain RSVP, no threshold.
   'humai-demo-day': {

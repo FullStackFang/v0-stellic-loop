@@ -13,6 +13,11 @@ import { classDeck, classmateOf, youCookie, type Classmate } from '@/lib/deal/cl
 import { fromOf, fromToken } from '@/lib/campus/pact-send';
 import { appUrl } from '@/lib/url';
 import { forgetAction } from './actions';
+import { addressedScope } from '@/lib/emba/groups';
+import { ROOT_SLUG } from '@/lib/emba/group-path';
+import { chipPage } from '@/lib/chip/chip';
+import { ChipWindow } from '@/app/chip/window';
+import '@/app/chip/chip.css';
 import { PledgeForm, SendLink } from './form';
 import { PrintStillMap } from '@/components/campus/print-still-map';
 import { PactAnswer, type PactProps } from './pact';
@@ -129,13 +134,18 @@ export default async function DealPage({ params, searchParams }: Props) {
     grid: qrGrid(passUrl(party, slug)),
   } : null;
 
+  // The Loopd Pay button (lib/deal/pledge.ts, `pay`): there only while that group takes gifts and this server can take cards.
+  const payKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '';
+  const payScope = deal.pay && payKey ? await addressedScope(db(), deal.pay, ROOT_SLUG).catch(() => null) : null;
+  const payPage = payScope ? await chipPage(db(), payScope).catch(() => null) : null;
+
   const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${deal.where}, ${deal.area}, New York`)}`;
   const seats = Math.max(20, Math.ceil((count + 1) / 10) * 10);
   return <main className={`dl${deal.photo ? '' : ' dl-nophoto'}`}>
     <h1 className="dl-title">{deal.title}</h1>
 
     {/* When, where and who hosts: one row of three across the page. */}
-    <div className="dl-facts">
+    <div className={`dl-facts${payScope && payPage ? ' dl-paid' : ''}`}>
       <a className="dl-fact" href={calendar} target="_blank" rel="noopener noreferrer">
         <span className="dl-tile"><small>{fmt(deal.startsAt, deal.tz, { month: 'short' })}</small>{fmt(deal.startsAt, deal.tz, { day: 'numeric' })}</span>
         <span><b>{fmt(deal.startsAt, deal.tz, { weekday: 'long', month: 'long', day: 'numeric' })}</b>{fmt(deal.startsAt, deal.tz, { hour: 'numeric', minute: '2-digit' })} – {fmt(end, deal.tz, { hour: 'numeric', minute: '2-digit' })} · Add to calendar</span>
@@ -150,6 +160,8 @@ export default async function DealPage({ params, searchParams }: Props) {
         <span><b>Hosted by {deal.host}</b>Cornell Tech</span>
       </p>
     </div>
+    {/* Giving opens in a window over this page; the button sits at the end of the host's line, so nothing moves. */}
+    {payScope && payPage && <div className="ch-here dl-pay"><ChipWindow scope={payScope} path={`/chip/${deal.pay}`} group={payPage.group} presets={payPage.presets} stripeKey={payKey} back={null} /></div>}
 
     {deal.photo && <figure className="dl-cover">
       {/* eslint-disable-next-line @next/next/no-img-element -- one fixed picture, already sized for the page */}
