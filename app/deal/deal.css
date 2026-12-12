@@ -247,6 +247,13 @@ a.dl-send, a.dl-b { display: inline-flex; align-items: center; justify-content: 
 .dl-pass-goal { padding: 12px 14px 10px; border-radius: 16px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
 .dl-pass-goal p { margin: 0; display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 700; color: var(--cs-ink); }
 .dl-pass-goal small { font-weight: 640; color: var(--cs-mute); white-space: nowrap; }
+/* Once in, a classmate's way to the club's games: Who's close's mark, one line, and a Play pill (the whole row leads there). */
+.dl-know { --i-close: rgb(255 162 134); display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 16px; text-decoration: none; color: var(--cs-ink); background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.dl-know:hover { background: color-mix(in oklch, var(--cs-stub) 40%, var(--cs-paper)); }
+.dl-know-ic { flex: none; width: 44px; height: 44px; }
+.dl-know > span:not(.dl-know-go) { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--cs-mute); }
+.dl-know b { display: block; font-size: 16px; color: var(--cs-ink); }
+.dl-know-go { flex: none; display: inline-flex; align-items: center; height: 34px; padding: 0 16px; border-radius: 99px; font-size: 14px; font-weight: 760; color: var(--cs-paper); background: var(--cs-ink); }
 @media (min-width: 900px) {
   .dl-pass-card { gap: 10px; padding: 26px 18px 14px; }
   .dl-pass-card h2 { font-size: 32px; }

@@ -1,9 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { openTestDb, type TestDb } from '@/test/db';
+import { makePerson, openTestDb, type TestDb } from '@/test/db';
 import { setDb } from '@/lib/db';
 import { pledge, pledgeCount } from '@/lib/deal/pledge';
-import { answerInvite, deckCards, partyOf, prove } from '@/lib/campus/pact';
+import { answerInvite, deckCards, inFor as sayIn, partyOf, prove } from '@/lib/campus/pact';
+import { inboxOf, passesOf } from '@/lib/deal/account';
 import { fromToken } from '@/lib/campus/pact-send';
 import { youToken } from '@/lib/deal/classmates';
 
@@ -15,8 +16,8 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 const missing = new Error('NEXT_NOT_FOUND');
 vi.mock('next/navigation', () => ({ notFound: () => { throw missing; } }));
 // Who is looking: nobody by default; the admin where a test says so.
-const looking = vi.hoisted(() => ({ admin: false, email: null as string | null }));
-vi.mock('@/lib/campus/session', () => ({ campusViewer: async () => looking.admin || looking.email ? { admin: looking.admin, principal: { verifiedEmail: looking.email } } : null }));
+const looking = vi.hoisted(() => ({ admin: false, email: null as string | null, personId: null as string | null }));
+vi.mock('@/lib/campus/session', () => ({ campusViewer: async () => looking.admin || looking.email ? { admin: looking.admin, personId: looking.personId, principal: { verifiedEmail: looking.email } } : null }));
 const { default: DealPage, generateMetadata } = await import('./[slug]/page');
 const { pledgeAction, forgetAction, inAction, picksAction, cantAction, goAction } = await import('./[slug]/actions');
 
@@ -25,7 +26,7 @@ beforeAll(async () => { t = await openTestDb(); setDb(t.db); });
 afterAll(async () => { setDb(null); await t?.close(); });
 beforeEach(async () => {
   vi.stubEnv('SESSION_SECRET', 'a-test-secret-of-length');
-  jar.clear(); looking.admin = false; looking.email = null;
+  jar.clear(); looking.admin = false; looking.email = null; looking.personId = null;
   await t.db.query('truncate campus_pact_log, campus_pact_optout, campus_pact_mail, campus_pact_attendance, campus_pact_match, campus_pact_commit, campus_pact, campus_pact_invite, campus_pact_party, deal_pledge cascade');
 });
 afterEach(cleanup);
@@ -369,4 +370,71 @@ it('a sent link shows the event, when and where, and its picture', async () => {
   const meta = await generateMetadata({ params: Promise.resolve({ slug: S }), searchParams: Promise.resolve({}) });
   expect(meta.description).toBe('Saturday, December 12, 12:00 PM · Granny Annie\'s, Roosevelt Island · $6 house drafts for everyone in');
   expect(meta.openGraph).toMatchObject({ title: 'Innovation Wrap Up', images: [{ url: 'https://www.getloopdin.social/deal/granny-annies-share.jpg', width: 1200, height: 630 }] });
+});
+
+describe('one person, one I’m in', () => {
+  /** An account signed in with Gmail whose class-list contact (a Cornell address) is tied to it. */
+  async function account(gmail: string, cornell: string) {
+    const p = await makePerson(t.db, 'Kim');
+    await t.db.query('delete from contact where email = $1', [cornell]);
+    await t.db.query("insert into contact (email, name, source, person_id) values ($1, 'Kim Lee', 'directory', $2)", [cornell, p.id]);
+    looking.email = gmail; looking.personId = p.id;
+    return p.id;
+  }
+
+  it('reads Gmail’s dots and any +tag as the same inbox', () => {
+    expect(inboxOf(' J.Doe+bar@GMail.com')).toBe('jdoe@gmail.com');
+    expect(inboxOf('j.doe@googlemail.com')).toBe('jdoe@gmail.com');
+    expect(inboxOf('j.doe+x@cornell.edu')).toBe('j.doe@cornell.edu');
+  });
+
+  it('keeps one I’m in when the same inbox says it again another way', async () => {
+    expect(await inAction(S, { name: 'Jo', email: 'jdoe@gmail.com' })).toBeNull();
+    jar.clear();
+    expect(await inAction(S, { name: 'Jo', email: 'J.Doe+bar@gmail.com' })).toBeNull();
+    expect(await pledgeAction(S, null, form('j.d.o.e@gmail.com'))).toBeNull();
+    expect((await t.db.query('select email from deal_pledge')).rows).toEqual([{ email: 'jdoe@gmail.com' }]);
+    expect(jar.get('loopd_deal_granny_annies')).toBe('jdoe@gmail.com');
+  });
+
+  it('signed in with another address, the account’s own I’m in shows its code and is never made twice', async () => {
+    await account('kim@gmail.com', 'kl123@cornell.edu');
+    await sayIn(t.db, { slug: S, email: 'kl123@cornell.edu', name: 'Kim' });
+    await page();
+    expect(screen.getByText('Show the bartender')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Maybe' })).toBeNull();
+    cleanup();
+    expect(await inAction(S, { name: 'Kim', email: 'kim@gmail.com' })).toBeNull();
+    expect((await t.db.query('select email from deal_pledge')).rows).toEqual([{ email: 'kl123@cornell.edu' }]);
+    expect(await pledgeCount(t.db, S)).toBe(1);
+  });
+
+  it('someone in from before the people sheet gets their code too', async () => {
+    await account('kim@gmail.com', 'kl123@cornell.edu');
+    await pledge(t.db, S, 'kl123@cornell.edu');
+    await page();
+    expect(screen.getByText('Show the bartender')).toBeTruthy();
+    expect(screen.getByText('Code #1')).toBeTruthy();
+  });
+
+  it('carries the code to the main page until the deal is over, and none for someone not in', async () => {
+    const personId = await account('kim@gmail.com', 'kl123@cornell.edu');
+    const during = new Date('2026-12-12T18:00:00Z'), after = new Date('2026-12-12T21:30:00Z');
+    expect(await passesOf(t.db, personId, 'kim@gmail.com', during)).toEqual([]);
+    await sayIn(t.db, { slug: S, email: 'kl123@cornell.edu', name: 'Kim' });
+    const [held, ...rest] = await passesOf(t.db, personId, 'kim@gmail.com', during);
+    expect(rest).toEqual([]);
+    expect(held).toMatchObject({ slug: S, title: 'Innovation Wrap Up', headline: '$6 house drafts', name: 'Kim', place: 1, line: "Granny Annie's · today until 4:00 PM" });
+    expect(held.grid.size).toBeGreaterThan(20);
+    expect(await passesOf(t.db, personId, 'kim@gmail.com', after)).toEqual([]);
+    const { BarCodePill } = await import('@/app/c/bar-code');
+    render(<BarCodePill passes={[held]} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Your code/ }));
+    const card = screen.getByRole('dialog', { name: 'Your code for Innovation Wrap Up' });
+    expect(within(card).getByText('Show the bartender')).toBeTruthy();
+    expect(within(card).getByRole('link', { name: 'Open Innovation Wrap Up' })).toHaveAttribute('href', '/deal/granny-annies');
+    fireEvent.click(within(card).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

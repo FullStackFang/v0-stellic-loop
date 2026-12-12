@@ -8,6 +8,7 @@ import { campusViewer } from '@/lib/campus/session';
 import { CampusError } from '@/lib/campus/errors';
 import { cantFor, emailsOf, inFor, mineOn, nameThem, release } from '@/lib/campus/pact';
 import { fromOf } from '@/lib/campus/pact-send';
+import { accountPledge, inAs } from '@/lib/deal/account';
 import { OWN_LINK, classEmails, classmateOf, classmateParty, classmatesOf, hasOwnLink, logPrompt, youCookie, type Classmate } from '@/lib/deal/classmates';
 
 // The presses of a deal page: I'm in with a typed Cornell email, and "Not you?" to forget it on this phone. On a deal
@@ -17,9 +18,14 @@ export type Said = { error: string } | null;
 
 export async function pledgeAction(slug: string, _: Said, data: FormData): Promise<Said> {
   if (!DEALS[slug]) return { error: 'This deal is gone.' };
-  const email = dealEmail(slug, String(data.get('email') ?? ''));
-  if (!email) return badEmail(slug);
-  try { await pledge(db(), slug, email); } catch (error) {
+  const typed = dealEmail(slug, String(data.get('email') ?? ''));
+  if (!typed) return badEmail(slug);
+  let email = typed;
+  try {
+    // One person, one I'm in: the account's own, or one already in for the same inbox, is kept instead of a second.
+    email = await inAs(db(), slug, typed, await account());
+    await pledge(db(), slug, email);
+  } catch (error) {
     console.error('deal', error);
     return { error: 'That did not save. Try again.' };
   }
@@ -43,7 +49,13 @@ export async function forgetAction(slug: string): Promise<void> {
 const remember = async (slug: string, email: string) =>
   (await cookies()).set(cookieName(slug), email, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 86400 });
 const signedInEmail = async () => (await campusViewer().catch(() => null))?.principal?.verifiedEmail ?? null;
-const known = async (slug: string) => knownEmail(slug, (await cookies()).get(cookieName(slug))?.value, await signedInEmail());
+/** The signed-in account, for finding the I'm in it already has. */
+const account = async () => { const viewer = await campusViewer().catch(() => null); return viewer ? { personId: viewer.personId, email: viewer.principal.verifiedEmail } : null; };
+/** Who this phone is: its cookie's address, else the signed-in account's own I'm in, else the account's address. */
+const known = async (slug: string) => {
+  const kept = (await cookies()).get(cookieName(slug))?.value, me = kept === undefined ? await account() : null;
+  return (me ? await accountPledge(db(), slug, me.personId, me.email).catch(() => null) : null) ?? knownEmail(slug, kept, await signedInEmail());
+};
 const firstName = (typed: unknown) => String(typed ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || null;
 /** A deal open to anyone takes any email; the others, a Cornell one. */
 const badEmail = (slug: string) => ({ error: DEALS[slug]?.anyone ? 'That doesn’t look like an email address.' : 'Use your Cornell email (ending in cornell.edu).' });
@@ -70,11 +82,13 @@ export async function inAction(slug: string, o: { name: string; email: string; f
     await classmateParty(db(), slug, me);
     await inFor(db(), { slug, email: me.email, name: me.name });
   });
-  const email = dealEmail(slug, o.email ?? ''), name = firstName(o.name);
-  if (!email) return badEmail(slug);
+  const typed = dealEmail(slug, o.email ?? ''), name = firstName(o.name);
+  if (!typed) return badEmail(slug);
   if (!name) return { error: 'Add your first name, so your friends can find you.' };
-  if (await ownLink(slug, email)) return { error: OWN_LINK };
+  if (await ownLink(slug, typed)) return { error: OWN_LINK };
   return run(slug, async () => {
+    // One person, one I'm in: the account's own, or one already in for the same inbox, is kept instead of a second.
+    const email = await inAs(db(), slug, typed, await account());
     const from = o.from ? await fromOf(db(), o.from, slug) : null;
     await inFor(db(), { slug, email, name, from: from?.id ?? null });
     await remember(slug, email);

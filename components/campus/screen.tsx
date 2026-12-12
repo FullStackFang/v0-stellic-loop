@@ -108,10 +108,10 @@ function Seats({ seats }: { seats: Seat[] }) {
 }
 
 type Pane = 'more' | 'invite';
-export type ScreenProps = { screen: Screen; /** The person's groups, for the top bar. */ groups?: BarGroup[]; /** The person's official clubs, for the top bar's pill. */ club?: BarClub | null; signInHref: string; /** What the bar's "Sign in" opens over the page. */ door?: Door; openId?: string | null; signOut?: ReactNode; /** The "On you" counter (openspec loop-on-you), read on the server beside the week. */ onYou?: ReactNode; /** The campuses of this school, when it has more than one. */ swap?: SwapCampus[]; /** An event page link to start a plan from: the posting panel opens with it (the browser extension's "Finish in Loopd"). */ postLink?: string | null;
+export type ScreenProps = { screen: Screen; /** The person's groups, for the top bar. */ groups?: BarGroup[]; /** The person's official clubs, for the top bar's pill. */ club?: BarClub | null; signInHref: string; /** What the bar's "Sign in" opens over the page. */ door?: Door; openId?: string | null; signOut?: ReactNode; /** The "On you" counter (openspec loop-on-you), read on the server beside the week. */ onYou?: ReactNode; /** The bar codes of deals the person is in (app/c/bar-code.tsx): a pill at the end of the search line. */ code?: ReactNode; /** The campuses of this school, when it has more than one. */ swap?: SwapCampus[]; /** An event page link to start a plan from: the posting panel opens with it (the browser extension's "Finish in Loopd"). */ postLink?: string | null;
   /** Wants and the asks on them (openspec conditional-intents), when that migration has run. */ wants?: WantsData | null };
 
-export function CampusScreen({ screen, groups, club = null, signInHref, door, openId = null, signOut = null, onYou = null, swap, postLink = null, wants = null }: ScreenProps) {
+export function CampusScreen({ screen, groups, club = null, signInHref, door, openId = null, signOut = null, onYou = null, code = null, swap, postLink = null, wants = null }: ScreenProps) {
   const { campus, viewer, tickets, earning, live } = screen;
   const [typed, setTyped] = useState(''), [view, setView] = useState<'best' | 'people' | 'all' | 'near'>('best');
   const [open, setOpen] = useState<{ id: string; pane: Pane; fresh: boolean } | null>(openId ? { id: openId, pane: 'more', fresh: false } : null);
@@ -369,6 +369,7 @@ export function CampusScreen({ screen, groups, club = null, signInHref, door, op
         <div className="cs-find">{ask}
           <div className="cs-try" role="group" aria-label="Words to try" onMouseDown={event => event.preventDefault()}><small>Try</small>{SAY.map(word => <button key={word} className="cs-opt" aria-pressed={typed === word}
             onClick={event => { glide(() => search(typed === word ? '' : word)); event.currentTarget.blur(); (document.activeElement as HTMLElement | null)?.blur?.(); }}>{word}</button>)}</div></div>
+        {code}
         <div className="cs-srcs" ref={srcs} role="group" aria-label="Where plans are listed from">
           {([['best', 'Best for you'], ['people', 'People'], ['all', campus.listSource]] as const).map(([key, label]) => <button key={key} aria-pressed={(view === 'near' ? 'best' : view) === key} onClick={() => glide(() => { setView(key); setOpen(null); rail.current?.scrollTo?.({ top: 0 }); })}>{label}</button>)}
           {SOON.filter(name => name !== campus.listSource).map(name => <span key={name}>{name}<i>soon</i></span>)}</div>
@@ -398,7 +399,7 @@ export function CampusScreen({ screen, groups, club = null, signInHref, door, op
 
   return <div className="cs">{bar}
     <main className="cs-main"><section className="cs-fill">
-      <div className="cs-ask"><input type="search" placeholder="What do you feel like doing?" aria-label="Say what you feel like doing" value={typed} onChange={event => search(event.target.value)} /></div>
+      <div className="cs-ask"><input type="search" placeholder="What do you feel like doing?" aria-label="Say what you feel like doing" value={typed} onChange={event => search(event.target.value)} />{code}</div>
       {/* The count sits in a pill, and posting starts from the "+" at its left end: above the row, so it is there wherever the row is scrolled to (design D13). The filters sit on the same line, each a pill (loop-on-you, design D4). */}
       <div className="cs-count"><div className="cs-tally">
         {post}

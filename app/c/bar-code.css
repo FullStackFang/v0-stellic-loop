@@ -1,0 +1,13 @@
+/* The bar code a signed-in person holds (app/c/bar-code.tsx): a pill on the search line, the card over the page. */
+.cs-code-pill { display: inline-flex; align-items: center; flex: none; gap: 8px; height: 36px; padding: 0 14px; border-radius: 99px; color: var(--cs-paper); background: var(--cs-action); box-shadow: var(--cs-soft); white-space: nowrap; }
+.cs-code-pill b { font-size: 15px; font-weight: 720; }
+.cs-code-sheet { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 34px 16px 16px; background: rgb(20 16 14 / .55); animation: cs-code-in .2s ease-out both; }
+.cs-code-sheet > div { width: min(380px, 100%); padding-top: 18px; max-height: calc(100dvh - 50px); overflow: auto; scrollbar-width: none; display: grid; gap: 10px; }
+.cs-code-sheet > div::-webkit-scrollbar { display: none; }
+.cs-code-foot { display: grid; grid-template-columns: 1fr auto; gap: 8px; } .cs-code-foot button { padding: 0 20px; }
+.cs-code-foot .dl-b { height: 44px; background: var(--cs-paper); box-shadow: var(--cs-soft); color: var(--cs-ink); }
+@keyframes cs-code-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cs-code-sheet { animation: none; } }
+/* It sits at the end of the search line, the same height, so the line keeps its place. */
+.cs-ask .cs-code-pill { height: 52px; padding: 0 18px; } .cs-strip > .cs-code-pill { height: var(--h); padding: 0 20px; }
+@media (max-width: 860px) { .cs-ask:has(.cs-code-pill) input { flex: 1 1 0; } .cs-ask .cs-code-pill { height: 46px; } }

@@ -4,9 +4,9 @@ import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
 import { DEALS, cookieName, type Deal, type Step, cameBy, dealEmail, dealReady, knownEmail, placeOf, pledgeCount, pledgers, viaOf } from '@/lib/deal/pledge';
-import { passUrl } from '@/lib/deal/pass';
-import { LIVE, qrGrid } from '@/lib/qr';
+import { LIVE } from '@/lib/qr';
 import { BarPass, type BarPassProps } from './bar-pass';
+import { accountPledge, passFor } from '@/lib/deal/account';
 import { campusViewer } from '@/lib/campus/session';
 import { deckCards, mineOn, pactReady } from '@/lib/campus/pact';
 import { classDeck, classmateOf, youCookie, type Classmate } from '@/lib/deal/classmates';
@@ -21,6 +21,9 @@ import '@/app/chip/chip.css';
 import { PledgeForm, SendLink } from './form';
 import { PrintStillMap } from '@/components/campus/print-still-map';
 import { PactAnswer, type PactProps } from './pact';
+import { clubOfEmail } from '@/lib/clubs/official';
+import { gamesHref } from '@/lib/clubs/bar';
+import { GameIcon } from '@/components/campus/game-icons';
 
 // A group deal opened from a QR code. On a laptop the whole page fits one screen: the title, a row of when / where /
 // host across the page, then three columns: the photo over the map, the deal card with I'm in, who's in (the room,
@@ -84,8 +87,10 @@ export default async function DealPage({ params, searchParams }: Props) {
   // A personal link is the only way a phone is a classmate; otherwise the address typed on this phone, if any.
   // Signed in, the account's address counts too, so an answer given on another phone is known here.
   const me = deal.cohort && ready ? await classmateOf(db(), slug, jar.get(youCookie(slug))?.value).catch(() => null) : null;
-  const viewer = await campusViewer().catch(() => null);
-  const email = me?.email ?? knownEmail(slug, jar.get(cookieName(slug))?.value, viewer?.principal?.verifiedEmail);
+  const viewer = await campusViewer().catch(() => null), kept = jar.get(cookieName(slug))?.value;
+  // Signed in with no answer on this phone: the account's own I'm in, under whichever of its addresses it was given.
+  const theirs = !me && kept === undefined && viewer && ready ? await accountPledge(db(), slug, viewer.personId, viewer.principal.verifiedEmail).catch(() => null) : null;
+  const email = me?.email ?? theirs ?? knownEmail(slug, kept, viewer?.principal?.verifiedEmail);
   const place = ready && email ? await placeOf(db(), slug, email) : null;
   // The admin sees who they are: a name on each face and the list under the room. Everyone else sees animals only.
   const admin = !!viewer?.admin, who = admin && ready ? await pledgers(db(), slug) : null;
@@ -126,20 +131,20 @@ export default async function DealPage({ params, searchParams }: Props) {
         <p className="dl-fine">{fine}</p></>;
 
   // Once in, the code to show at the bar takes the deal card's place (public/demo/mockups-bar-code.html, "A, with B's card").
-  const party = deal.pass && pact && place && email ? (await mineOn(db(), slug, email))?.party ?? null : null;
-  const day = (iso: string) => fmt(iso, deal.tz, { year: 'numeric', month: 'numeric', day: 'numeric' });
-  const until = fmt(end, deal.tz, { hour: 'numeric', minute: '2-digit' }), shortDay = fmt(deal.startsAt, deal.tz, { weekday: 'short', month: 'short', day: 'numeric' });
-  const pass: BarPassProps | null = party && place && pact ? {
-    slug, headline: deal.perk ?? deal.title, name: pact.me.name, face: pact.me.face, place, art: deal.passArt ?? null,
-    line: `${venue} · ${day(new Date().toISOString()) === day(deal.startsAt) ? `today until ${until}` : `${shortDay}, ${hours}`}`,
-    dated: `${venue} · ${shortDay} · ${hours}`,
-    grid: qrGrid(passUrl(party, slug)),
-  } : null;
+  const pass: BarPassProps | null = deal.pass && pact && place && email ? await passFor(db(), slug, email, { place, name: pact.me.name }) : null;
 
   // The Loopd Pay button (lib/deal/pledge.ts, `pay`): there only while that group takes gifts and this server can take cards.
   const payKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '';
   const payScope = deal.pay && payKey ? await addressedScope(db(), deal.pay, ROOT_SLUG).catch(() => null) : null;
   const payPage = payScope ? await chipPage(db(), payScope).catch(() => null) : null;
+
+  // Once in, a classmate on a club's class list is offered the club's games (public/demo/mockups-classmate-games-only.html, 1).
+  const classClub = place && email ? await clubOfEmail(db(), email).catch(() => null) : null;
+  const know = classClub && <a className="dl-know" href={gamesHref(classClub.namespace)}>
+    <GameIcon game="close" className="dl-know-ic" />
+    <span><b>Know your class</b>Quick games with {classClub.name}, while you wait.</span>
+    <span className="dl-know-go">Play</span>
+  </a>;
 
   const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${deal.where}, ${deal.area}, New York`)}`;
   const seats = Math.max(20, Math.ceil((count + 1) / 10) * 10);
@@ -178,6 +183,7 @@ export default async function DealPage({ params, searchParams }: Props) {
         <i className="dl-meter" style={{ '--fill': `${Math.min(100, count / first.at * 100)}%` } as CSSProperties} />
       </div>}
       <div className="dl-join">{join}</div>
+      {know}
     </section> : <section className="dl-deal" aria-label="The deal">
       <p className="dl-deal-top"><span>{rsvp ? 'RSVP' : deal.perk ? 'Everyone in' : 'Group deal'}</span><span>{count} in</span></p>
       <div className="dl-deal-body">
@@ -194,6 +200,7 @@ export default async function DealPage({ params, searchParams }: Props) {
           <li>Come {fmt(deal.startsAt, deal.tz, { weekday: 'long' })} {deal.endsAt ? <>any time, {hours}</> : <>from {fmt(deal.startsAt, deal.tz, { hour: 'numeric', minute: '2-digit' })}</>}.</li>
         </ol>
         <div className="dl-join">{join}</div>
+        {know}
       </div>
     </section>}
 
