@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import { sharePreview } from '@/lib/share-preview';
 import { cache } from 'react';
 import { byline, dayOf, PublicFrame, Structured } from '@/components/campus/public-frame';
 import { db } from '@/lib/db';
@@ -30,7 +31,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!found) return {};
   const on = found.events.length;
   return { title: `${found.place.name} · ${found.place.campus.name} · Loopd`, alternates: { canonical: placePath(found.place.campus.slug, found.place.tag) },
-    description: `${found.place.name}, near ${found.place.campus.name}: ${on ? `${on} ${on === 1 ? 'event' : 'events'} this week, with how many students are going` : 'how many student groups have come'}.` };
+    description: `${found.place.name}, near ${found.place.campus.name}: ${on ? `${on} ${on === 1 ? 'event' : 'events'} this week, with how many students are going` : 'how many student groups have come'}.`,
+    ...sharePreview(found.place.name, `Near ${found.place.campus.name}${on ? ` · ${on} ${on === 1 ? 'event' : 'events'} this week` : ''}`) };
 }
 
 

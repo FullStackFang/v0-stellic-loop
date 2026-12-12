@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import type { Metadata } from 'next';
+import { sharePreview } from '@/lib/share-preview';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
 import { ROOT_SLUG, type GroupRoute } from '@/lib/emba/group-path';
@@ -21,7 +22,7 @@ const pageOf = cache(async (namespace: string, slug: string) => { const scope = 
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const route = await params, page = await pageOf(route.namespace, route.slug ?? ROOT_SLUG);
-  return { title: page ? `Loopd Pay · ${page.group} · Loopd` : 'Loopd Pay · Loopd', robots: { index: false } };
+  return { title: page ? `Loopd Pay · ${page.group} · Loopd` : 'Loopd Pay · Loopd', robots: { index: false }, ...sharePreview(page?.group ?? 'Loopd Pay', 'Chip in with Loopd Pay') };
 }
 
 export default async function ChipPage({ params, searchParams }: Props) {

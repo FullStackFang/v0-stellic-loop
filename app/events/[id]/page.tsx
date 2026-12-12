@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import { sharePreview } from '@/lib/share-preview';
 import { cache } from 'react';
 import { byline, dayOf, PublicFrame, Structured } from '@/components/campus/public-frame';
 import { db } from '@/lib/db';
@@ -18,8 +19,9 @@ const load = cache(async (id: string) => { const now = new Date(); return { even
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { event } = await load((await params).id);
   if (!event) return {};
-  return { title: `${event.title} · ${event.campus.name} · Loopd`, alternates: { canonical: eventPath(event.id) },
-    description: `${event.title}${event.place ? ` at ${event.place.name}` : ''}, near ${event.campus.name}. ${event.going} going.` };
+  const description = `${event.title}${event.place ? ` at ${event.place.name}` : ''}, near ${event.campus.name}. ${event.going} going.`;
+  return { title: `${event.title} · ${event.campus.name} · Loopd`, alternates: { canonical: eventPath(event.id) }, description,
+    ...sharePreview(event.title, `${event.place ? `${event.place.name}, near ` : 'Near '}${event.campus.name} · ${event.going} going`) };
 }
 
 /**
