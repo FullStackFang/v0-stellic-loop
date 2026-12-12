@@ -383,6 +383,15 @@ it('someone signed in who said I’m in on another phone is known here, and Not 
   expect(screen.getByRole('button', { name: 'I’m in' })).toBeTruthy();
 });
 
+it('someone signed in is known even when this browser once kept another address that is not in', async () => {
+  expect(await inAction(S, { name: 'Jo', email: 'jo@gmail.com' })).toBeNull();
+  jar.clear(); jar.set('loopd_deal_granny_annies', 'test@gmail.com'); // typed here once, never in
+  looking.email = 'jo@gmail.com';
+  await page();
+  expect(screen.getByText('Show the bartender')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'I’m in' })).toBeNull();
+});
+
 it('a sent link shows the event, when and where, and its picture', async () => {
   const meta = await generateMetadata({ params: Promise.resolve({ slug: S }), searchParams: Promise.resolve({}) });
   expect(meta.description).toBe('Saturday, December 12, 12:00 PM · Granny Annie\'s, Roosevelt Island · $6 house drafts for everyone in');

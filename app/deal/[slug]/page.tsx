@@ -88,8 +88,11 @@ export default async function DealPage({ params, searchParams }: Props) {
   // Signed in, the account's address counts too, so an answer given on another phone is known here.
   const me = deal.cohort && ready ? await classmateOf(db(), slug, jar.get(youCookie(slug))?.value).catch(() => null) : null;
   const viewer = await campusViewer().catch(() => null), kept = jar.get(cookieName(slug))?.value;
-  // Signed in with no answer on this phone: the account's own I'm in, under whichever of its addresses it was given.
-  const theirs = !me && kept === undefined && viewer && ready ? await accountPledge(db(), slug, viewer.personId, viewer.principal.verifiedEmail).catch(() => null) : null;
+  // Signed in, and this phone holds no address that is in: the account's own I'm in, under whichever of its addresses
+  // it was given. (An address typed here once, and not in, used to hide the account's own yes.) An empty cookie is
+  // "Not you?": the account stays forgotten on this browser.
+  const typed = kept ? dealEmail(slug, kept) : null, typedIn = typed && ready ? await placeOf(db(), slug, typed) : null;
+  const theirs = !me && kept !== '' && !typedIn && viewer && ready ? await accountPledge(db(), slug, viewer.personId, viewer.principal.verifiedEmail).catch(() => null) : null;
   const email = me?.email ?? theirs ?? knownEmail(slug, kept, viewer?.principal?.verifiedEmail);
   const place = ready && email ? await placeOf(db(), slug, email) : null;
   // The admin sees who they are: a name on each face and the list under the room. Everyone else sees animals only.
