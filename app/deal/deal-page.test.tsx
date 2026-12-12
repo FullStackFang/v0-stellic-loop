@@ -148,7 +148,8 @@ it('shows the admin who is in, by name where Loopd knows one, and nobody else', 
   cleanup(); looking.admin = true;
   await page('humai-demo-day');
   expect(screen.getByText('only you see this')).toBeTruthy();
-  expect(screen.getAllByRole('listitem').filter(li => li.closest('.dl-names')).map(li => li.textContent)).toEqual(['Ana Lopezana@cornell.edu', 'zedzed@cornell.edu']);
+  expect(screen.getAllByRole('listitem').filter(li => li.closest('.dl-names')).map(li => li.textContent)).toEqual(['Ana Lopezana@cornell.eduRemove', 'zedzed@cornell.eduRemove']);
+  expect(screen.getByRole('button', { name: 'Remove Ana Lopez' })).toBeTruthy();
   expect(screen.getByRole('img', { name: 'Ana Lopez' })).toBeTruthy();
   await t.db.query("delete from contact where email='ana@cornell.edu'");
 });

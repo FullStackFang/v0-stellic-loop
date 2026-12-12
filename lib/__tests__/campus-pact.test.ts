@@ -4,7 +4,7 @@ import { openTestDb, type TestDb } from '@/test/db';
 import { pledge, pledgeCount } from '@/lib/deal/pledge';
 import { CampusError } from '@/lib/campus/errors';
 import { pactCounts, pactCsv, tick, ticksOf } from '@/lib/campus/pact-ticks';
-import { answerInvite, cantFor, deckCards, deckOf, emailKey, emailsOf, expirePacts, gatherInvites, goAnyway, inFor, mineOn, nameThem, optOut, pactReady, partyOf, prove, release } from '@/lib/campus/pact';
+import { answerInvite, cantFor, removeFor, deckCards, deckOf, emailKey, emailsOf, expirePacts, gatherInvites, goAnyway, inFor, mineOn, nameThem, optOut, pactReady, partyOf, prove, release } from '@/lib/campus/pact';
 
 // Spec: openspec/changes/im-in-if/specs/im-in-if; design D0b, D0c, D5, D9 (phase 1, the deal page).
 let t: TestDb;
@@ -105,6 +105,15 @@ describe('I’m in and Bring someone (design D0d)', () => {
     await inFor(t.db, { slug: S, email: at('Maya'), name: 'Maya', now: NOW });
     await cantFor(t.db, S, at('Maya'), later(1));
     expect(await pledgeCount(t.db, S)).toBe(0);
+  });
+
+  it('the admin removing someone takes them off the list and logs who, when they joined and by whom', async () => {
+    await inFor(t.db, { slug: S, email: at('Maya'), name: 'Maya', now: NOW });
+    expect(await removeFor(t.db, S, at('Maya'), 'admin@cornell.edu', later(1))).toBe(true);
+    expect(await pledgeCount(t.db, S)).toBe(0);
+    const { rows } = await t.db.query<{ detail: { email: string; joined: string; by: string } }>("select detail from campus_pact_log where event_key=$1 and kind='removed'", [KEY]);
+    expect(rows.map(r => r.detail)).toEqual([{ email: at('Maya'), joined: expect.any(String), by: 'admin@cornell.edu' }]);
+    expect(await removeFor(t.db, S, at('Maya'), 'admin@cornell.edu', later(2))).toBe(false);
   });
 
   it('the sheet’s deck: first names and handles, never an address, without yourself and the nameless', async () => {

@@ -394,6 +394,19 @@ export async function cantFor(db: Db, slug: string, email: string, now: Date = n
     await releaseAll(q, party.id, now);
   });
 }
+/**
+ * The admin takes someone off a deal's list: they leave the count, and the log keeps who they were, when they had
+ * joined and who took them off (kind 'removed'). Nothing else of theirs is touched. False when they were not on it.
+ */
+export async function removeFor(db: Db, slug: string, email: string, by: string, now: Date = new Date()): Promise<boolean> {
+  const eventKey = dealKey(slug);
+  return db.tx(async q => {
+    await lock(q, eventKey);
+    const { rows: [gone] } = await q.query<{ joined: string }>('delete from deal_pledge where slug=$1 and email=$2 returning created_at as joined', [slug, email]);
+    if (gone) await log(q, eventKey, 'removed', { detail: { email, joined: new Date(gone.joined).toISOString(), by } }, now);
+    return !!gone;
+  });
+}
 export async function releaseAll(q: Q, sender: string, now: Date) {
   const { rows } = await q.query<{ id: string; eventKey: string }>(`update campus_pact set status='released', closed_at=$2 where sender=$1 and status='pending' returning id, event_key as "eventKey"`, [sender, now.toISOString()]);
   for (const r of rows) await log(q, r.eventKey, 'released', { pact: r.id, party: sender }, now);

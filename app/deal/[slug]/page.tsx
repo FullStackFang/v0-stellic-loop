@@ -12,7 +12,7 @@ import { deckCards, mineOn, pactReady } from '@/lib/campus/pact';
 import { classDeck, classmateOf, youCookie, type Classmate } from '@/lib/deal/classmates';
 import { fromOf, fromToken } from '@/lib/campus/pact-send';
 import { appUrl } from '@/lib/url';
-import { forgetAction } from './actions';
+import { forgetAction, removeAction } from './actions';
 import { addressedScope } from '@/lib/emba/groups';
 import { ROOT_SLUG } from '@/lib/emba/group-path';
 import { chipPage } from '@/lib/chip/chip';
@@ -228,7 +228,7 @@ export default async function DealPage({ params, searchParams }: Props) {
         </div>}
         {who && who.length > 0 && <div className="dl-room">
           <h3>Names <span>only you see this</span></h3>
-          <ol className="dl-names">{who.map(each => <li key={each.email}><b>{each.name ?? each.email.split('@')[0]}</b><small>{each.email}</small></li>)}</ol>
+          <ol className="dl-names">{who.map(each => <li key={each.email}><b>{each.name ?? each.email.split('@')[0]}</b><small>{each.email}</small><form action={removeAction.bind(null, slug, each.email)}><button className="dl-chip dl-remove" aria-label={`Remove ${each.name ?? each.email}`}>Remove</button></form></li>)}</ol>
         </div>}
       </div>
     </section>

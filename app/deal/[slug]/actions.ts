@@ -6,7 +6,7 @@ import { db } from '@/lib/db';
 import { DEALS, cameBy, cookieName, dealEmail, knownEmail, pledge, viaOf } from '@/lib/deal/pledge';
 import { campusViewer } from '@/lib/campus/session';
 import { CampusError } from '@/lib/campus/errors';
-import { cantFor, emailsOf, inFor, mineOn, nameThem, release } from '@/lib/campus/pact';
+import { cantFor, emailsOf, inFor, mineOn, nameThem, release, removeFor } from '@/lib/campus/pact';
 import { fromOf } from '@/lib/campus/pact-send';
 import { accountPledge, inAs } from '@/lib/deal/account';
 import { OWN_LINK, classEmails, classmateOf, classmateParty, classmatesOf, hasOwnLink, logPrompt, youCookie, type Classmate } from '@/lib/deal/classmates';
@@ -154,4 +154,12 @@ export async function promptAction(slug: string, handle: string, what: 'shown' |
   if (!me || !['shown', 'ask', 'not_now'].includes(what) || handle.length > 60) return;
   const mine = await mineOn(db(), slug, me.email);
   if (mine) await logPrompt(db(), slug, mine.party, what, handle).catch(error => console.error('deal prompt', error));
+}
+
+/** The admin takes someone off the list (Names, on the deal page). They leave the count; the log keeps the record. */
+export async function removeAction(slug: string, email: string): Promise<void> {
+  const viewer = await campusViewer().catch(() => null);
+  if (!viewer?.admin || !DEALS[slug]) return;
+  await removeFor(db(), slug, email, viewer.principal.verifiedEmail ?? viewer.personId);
+  revalidatePath(`/deal/${slug}`);
 }
