@@ -35,8 +35,8 @@ export const DEALS: Record<string, Deal> = {
   'granny-annies': {
     slug: 'granny-annies',
     title: 'Innovation Wrap Up',
-    startsAt: '2026-12-12T18:00:00Z', // Saturday 1pm in New York
-    endsAt: '2026-12-12T22:00:00Z', // until 5pm
+    startsAt: '2026-12-12T17:00:00Z', // Saturday noon in New York
+    endsAt: '2026-12-12T21:00:00Z', // until 4pm
     tz: 'America/New_York',
     where: "Granny Annie's, 425 Main St",
     at: [40.7586086, -73.9528404],
@@ -45,7 +45,7 @@ export const DEALS: Record<string, Deal> = {
     photo: '/deal/granny-annies.webp', share: '/deal/granny-annies-share.jpg',
     organizer: 'Stephen',
     host: 'Stephen Fang',
-    about: "End the semester with Cornell Tech at Granny Annie's, any time from 1 to 5pm on Saturday. Anyone can come: say you're in, show your code at the bar, and Granny Annie's house drafts are $6 for you all afternoon.",
+    about: "End the semester with Cornell Tech at Granny Annie's, any time from 12 to 4pm on Saturday. Anyone can come: say you're in, show your code at the bar, and Granny Annie's house drafts are $6 for you all afternoon.",
     anyone: true,
     pass: true,
     // Cut from the night's artwork: a corner of its green fabric and its bow.

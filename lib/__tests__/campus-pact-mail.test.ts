@@ -166,7 +166,7 @@ describe('the queue', () => {
   });
 
   it('the deal reads in its own time zone; a perk is the offer, for everyone in (at 0), whatever the count', () => {
-    expect(aboutDeal(DEALS[S], 12)).toMatchObject({ date: { month: 'Dec', day: '12', full: 'Saturday, December 12' }, time: '1:00 PM', where: "Granny Annie's", offer: { line: '$6 house drafts', at: 0 }, going: 12 });
+    expect(aboutDeal(DEALS[S], 12)).toMatchObject({ date: { month: 'Dec', day: '12', full: 'Saturday, December 12' }, time: '12:00 PM', where: "Granny Annie's", offer: { line: '$6 house drafts', at: 0 }, going: 12 });
     expect(aboutDeal(DEALS[S], 45).offer).toEqual({ line: '$6 house drafts', at: 0 });
   });
 });

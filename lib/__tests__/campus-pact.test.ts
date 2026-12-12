@@ -244,7 +244,7 @@ describe('invitations', () => {
 });
 
 describe('the deadline', () => {
-  const CUT = new Date('2026-12-12T15:00:00Z'); // 10am Saturday in New York, three hours before the 1pm start
+  const CUT = new Date('2026-12-12T14:00:00Z'); // 9am Saturday in New York, three hours before the noon start
   it('unanswered picks expire at the cut, and the sender hears once', async () => {
     for (const n of ['Priya', 'Sam']) await maybe(n);
     await mayaPicks(['Priya', 'Sam']);
@@ -260,7 +260,7 @@ describe('the deadline', () => {
     await mayaPicks(['Sam'], after);
     expect((await pacts())[0].after).toBe(after.toISOString());
     expect(await expirePacts(t.db, new Date(after.getTime() + 60000))).toBe(0);
-    expect(await expirePacts(t.db, new Date('2026-12-12T18:00:00Z'))).toBe(1);
+    expect(await expirePacts(t.db, new Date('2026-12-12T17:00:00Z'))).toBe(1);
   });
 });
 

@@ -48,7 +48,7 @@ it('shows the perk for everyone, the count toward 40 and three answers to a stra
   for (let i = 0; i < 14; i++) await pledge(t.db, S, `p${i}@cornell.edu`);
   await page();
   expect(screen.getByText('$6 house drafts')).toBeTruthy();
-  expect(screen.getByText('For everyone who says they\'re in · 1:00 PM – 5:00 PM')).toBeTruthy();
+  expect(screen.getByText('For everyone who says they\'re in · 12:00 PM – 4:00 PM')).toBeTruthy();
   expect(screen.getByText('14 of 40')).toBeTruthy();
   expect(screen.getByText('40+ of you · 26 to go')).toBeTruthy();
   expect(screen.queryByText(/pay him back|Pay Stephen/)).toBeNull();
@@ -367,6 +367,6 @@ it('someone signed in who said I’m in on another phone is known here, and Not 
 
 it('a sent link shows the event, when and where, and its picture', async () => {
   const meta = await generateMetadata({ params: Promise.resolve({ slug: S }), searchParams: Promise.resolve({}) });
-  expect(meta.description).toBe('Saturday, December 12, 1:00 PM · Granny Annie\'s, Roosevelt Island · $6 house drafts for everyone in');
+  expect(meta.description).toBe('Saturday, December 12, 12:00 PM · Granny Annie\'s, Roosevelt Island · $6 house drafts for everyone in');
   expect(meta.openGraph).toMatchObject({ title: 'Innovation Wrap Up', images: [{ url: 'https://www.getloopdin.social/deal/granny-annies-share.jpg', width: 1200, height: 630 }] });
 });
