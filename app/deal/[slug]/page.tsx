@@ -3,7 +3,10 @@ import type { CSSProperties } from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
-import { DEALS, cookieName, type Deal, type Step, dealReady, placeOf, pledgeCount, pledgers, schoolEmail } from '@/lib/deal/pledge';
+import { DEALS, cookieName, type Deal, type Step, dealEmail, dealReady, placeOf, pledgeCount, pledgers } from '@/lib/deal/pledge';
+import { passUrl } from '@/lib/deal/pass';
+import { qrGrid } from '@/lib/qr';
+import { BarPass, type BarPassProps } from './bar-pass';
 import { campusViewer } from '@/lib/campus/session';
 import { deckCards, mineOn, pactReady } from '@/lib/campus/pact';
 import { classDeck, classmateOf, youCookie, type Classmate } from '@/lib/deal/classmates';
@@ -36,7 +39,9 @@ async function pactProps(slug: string, email: string | null, place: number | nul
   const deal20 = deal.perk ? `Everyone in gets ${deal.perk}.` : first ? count >= first.at ? `It’s on: ${first.offer}.` : `At ${first.at} it’s ${first.offer}.` : '';
   const sender = state === 'new' || state === 'cant' ? await fromOf(q, typeof from === 'string' ? from : undefined, slug) : null;
   return {
-    slug, state, place, count, fine, inLine, title: deal.title, photo: deal.photo ?? null,
+    slug, state, place, count, fine, inLine, title: deal.title, photo: deal.photo ?? null, anyone: !!deal.anyone,
+    // Once in on a deal with a bar code, the code card says who they are: the pills and the line under it are enough.
+    compact: state === 'in' && !!deal.pass,
     me: { email, name: me?.name ?? mine?.name ?? null, face: mine?.face ?? null },
     classmate: !!me,
     deck: classView ? [...classView.first, ...classView.deck.filter(c => !firstIds.has(c.id))] : await deckCards(q, slug, email),
@@ -69,7 +74,7 @@ export default async function DealPage({ params, searchParams }: Props) {
   const jar = await cookies();
   // A personal link is the only way a phone is a classmate; otherwise the address typed on this phone, if any.
   const me = deal.cohort && ready ? await classmateOf(db(), slug, jar.get(youCookie(slug))?.value).catch(() => null) : null;
-  const email = me?.email ?? schoolEmail(jar.get(cookieName(slug))?.value ?? '');
+  const email = me?.email ?? dealEmail(slug, jar.get(cookieName(slug))?.value ?? '');
   const place = ready && email ? await placeOf(db(), slug, email) : null;
   // The admin sees who they are: a name on each face and the list under the room. Everyone else sees animals only.
   const admin = !!(await campusViewer().catch(() => null))?.admin, who = admin && ready ? await pledgers(db(), slug) : null;
@@ -103,6 +108,17 @@ export default async function DealPage({ params, searchParams }: Props) {
     : <><PledgeForm slug={slug} label={"I'm in"} />
         <p className="dl-fine">{fine}</p></>;
 
+  // Once in, the code to show at the bar takes the deal card's place (public/demo/mockups-bar-code.html, "A, with B's card").
+  const party = deal.pass && pact && place && email ? (await mineOn(db(), slug, email))?.party ?? null : null;
+  const day = (iso: string) => fmt(iso, deal.tz, { year: 'numeric', month: 'numeric', day: 'numeric' });
+  const until = fmt(end, deal.tz, { hour: 'numeric', minute: '2-digit' }), shortDay = fmt(deal.startsAt, deal.tz, { weekday: 'short', month: 'short', day: 'numeric' });
+  const pass: BarPassProps | null = party && place && pact ? {
+    slug, headline: deal.perk ?? deal.title, name: pact.me.name, face: pact.me.face, place, art: deal.passArt ?? null,
+    line: `${venue} · ${day(new Date().toISOString()) === day(deal.startsAt) ? `today until ${until}` : `${shortDay}, ${hours}`}`,
+    dated: `${venue} · ${shortDay} · ${hours}`,
+    grid: qrGrid(passUrl(party, slug)),
+  } : null;
+
   const calendar = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(deal.title)}&dates=${stamp(deal.startsAt)}/${stamp(end)}&location=${encodeURIComponent(`${deal.where}, ${deal.area}`)}&details=${encodeURIComponent(deal.about)}`;
   const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${deal.where}, ${deal.area}, New York`)}`;
   const seats = Math.max(20, Math.ceil((count + 1) / 10) * 10);
@@ -132,7 +148,14 @@ export default async function DealPage({ params, searchParams }: Props) {
     </figure>}
     <PrintStillMap at={deal.at} venue={venue} title={deal.where} />
 
-    <section className="dl-deal" aria-label="The deal">
+    {pass ? <section className="dl-deal dl-deal-pass" aria-label="Your code">
+      <BarPass {...pass} />
+      {first && <div className="dl-pass-goal">
+        <p>{count >= first.at ? <>{first.offer} · reached</> : <>You&apos;re #{place} toward {first.offer}</>}<small>{Math.min(count, first.at)} of {first.at}</small></p>
+        <i className="dl-meter" style={{ '--fill': `${Math.min(100, count / first.at * 100)}%` } as CSSProperties} />
+      </div>}
+      <div className="dl-join">{join}</div>
+    </section> : <section className="dl-deal" aria-label="The deal">
       <p className="dl-deal-top"><span>{rsvp ? 'RSVP' : deal.perk ? 'Everyone in' : 'Group deal'}</span><span>{count} in</span></p>
       <div className="dl-deal-body">
         {deal.perk && <div className="dl-step"><b>{deal.perk}</b><span>For everyone who says they&apos;re in · {hours}</span></div>}
@@ -143,13 +166,13 @@ export default async function DealPage({ params, searchParams }: Props) {
         </div>}
         {second && <div className="dl-step dl-step-2"><b>{second.offer}</b><span>{togo(second)}</span></div>}
         <ol className="dl-how">
-          <li>Say you&apos;re in with your Cornell email. Free to say yes.</li>
-          <li>{deal.perk ? <>Everyone in gets {deal.perk} at {venue}.</> : first ? <>At {first.at}, it&apos;s on: {deal.organizer} writes to you with how to pay him back.</> : <>{deal.organizer} writes to you before it starts.</>}</li>
+          <li>{deal.anyone ? <>Say you&apos;re in with your email. Anyone can.</> : <>Say you&apos;re in with your Cornell email. Free to say yes.</>}</li>
+          <li>{deal.pass && deal.perk ? <>You get a code. Show it at the bar for {deal.perk}.</> : deal.perk ? <>Everyone in gets {deal.perk} at {venue}.</> : first ? <>At {first.at}, it&apos;s on: {deal.organizer} writes to you with how to pay him back.</> : <>{deal.organizer} writes to you before it starts.</>}</li>
           <li>Come {fmt(deal.startsAt, deal.tz, { weekday: 'long' })} {deal.endsAt ? <>any time, {hours}</> : <>from {fmt(deal.startsAt, deal.tz, { hour: 'numeric', minute: '2-digit' })}</>}.</li>
         </ol>
         <div className="dl-join">{join}</div>
       </div>
-    </section>
+    </section>}
 
     {/* Who's in, drawn as a printed floor plan in the campus map's Print look (app/c/campus.css .cs-near): ink lines
         with the school colour printed a little off register, halftone for what is not open yet, a postage stamp. */}

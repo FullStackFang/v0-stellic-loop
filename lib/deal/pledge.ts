@@ -12,6 +12,12 @@ export type Deal = { slug: string; title: string; startsAt: string;
   steps: Step[];
   /** What everyone who says I'm in gets, with no count to reach (Granny Annie's $6 house drafts). */
   perk?: string;
+  /** Anyone may say I'm in, with any email, not only a Cornell one. */
+  anyone?: boolean;
+  /** Once in, the page shows the person's code to show at the bar (public/demo/mockups-bar-code.html, "A, with B's card"). */
+  pass?: boolean;
+  /** The code's dress ("Wrapped"): the night's fabric around it and its bow on top. Without it the code is plain. */
+  passArt?: { fabric: string; bow: string };
   /** The venue's picture; without one the map takes its place. */
   photo?: string; area: string;
   /** The host's own logo, square, in place of their initial. */
@@ -35,7 +41,11 @@ export const DEALS: Record<string, Deal> = {
     photo: '/deal/granny-annies.webp',
     organizer: 'Stephen',
     host: 'Stephen Fang',
-    about: "End the semester with Cornell Tech at Granny Annie's, any time from 1 to 5pm on Saturday. Say you're in with your Cornell email and Granny Annie's house drafts are $6 for you all afternoon.",
+    about: "End the semester with Cornell Tech at Granny Annie's, any time from 1 to 5pm on Saturday. Anyone can come: say you're in, show your code at the bar, and Granny Annie's house drafts are $6 for you all afternoon.",
+    anyone: true,
+    pass: true,
+    // Cut from the night's artwork: a corner of its green fabric and its bow.
+    passArt: { fabric: '/deal/granny-annies-fabric.webp', bow: '/deal/granny-annies-bow.webp' },
     perk: '$6 house drafts',
     // The founder's goal: at 40 in, Loopd earns its first dollar.
     steps: [{ at: 40, label: '40+ of you', offer: 'Loopd’s first dollar' }],
@@ -70,6 +80,14 @@ export function schoolEmail(typed: string): string | null {
   if (email.length > 120) return null;
   return /^[^\s@]+@([a-z0-9-]+\.)*cornell\.edu$/.test(email) ? email : null;
 }
+
+/** Any email address, lower-cased; null when it is not one. */
+export function anyEmail(typed: string): string | null {
+  const email = typed.trim().toLowerCase();
+  return email.length <= 120 && /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email) ? email : null;
+}
+/** The address a deal takes: any email on a deal open to anyone, else a Cornell one. */
+export const dealEmail = (slug: string, typed: string) => DEALS[slug]?.anyone ? anyEmail(typed) : schoolEmail(typed);
 
 /** Says I'm in; saying it twice is the same as once. Returns the count after. */
 export async function pledge(q: Q, slug: string, email: string): Promise<number> {

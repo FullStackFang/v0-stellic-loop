@@ -214,3 +214,43 @@ a.dl-send, a.dl-b { display: inline-flex; align-items: center; justify-content: 
   @keyframes dl-pop { from { opacity: 0; scale: .97; } }
 }
 @media (prefers-reduced-motion: reduce) { .dl-pane { animation: none; } .dl-deck { transition: none; } }
+
+/* The code to show at the bar, once in (app/deal/[slug]/bar-pass.tsx; public/demo/mockups-bar-code.html, "A, with B's card"):
+   the bright card sits where the deal card was, nothing to open. On a laptop it keeps to the one screen. */
+.dl-deal.dl-deal-pass { overflow: visible; display: grid; gap: 12px; padding-top: 16px; background: none; box-shadow: none; }
+.dl-pass { display: grid; gap: 10px; }
+.dl-pass-card { position: relative; display: grid; gap: 14px; padding: 30px 18px 16px; border-radius: 26px; color: var(--cs-ink); background: var(--cs-field); box-shadow: var(--cs-soft-hi); }
+.dl-pass-tab { position: absolute; top: -15px; left: 50%; translate: -50% 0; height: 30px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 99px; font-size: 14px; font-weight: 760; white-space: nowrap; color: #fff; background: #a34a3a; }
+.dl-pass-card h2 { margin: 0; text-align: center; font-size: 40px; line-height: .98; font-weight: 860; letter-spacing: -0.05em; }
+.dl-pass-card h2 small { display: block; margin-top: 7px; font-size: 15px; font-weight: 700; letter-spacing: 0; }
+.dl-pass-code { position: relative; width: min(230px, 72%); justify-self: center; padding: 10px; border-radius: 18px; background: #fff; box-shadow: var(--cs-soft); }
+.dl-pass-code svg { display: block; width: 100%; height: auto; }
+.dl-pass-code.wrapped { margin-top: 20px; padding: 14px; border-radius: 24px; background: #136b34 center / cover; }
+.dl-pass-code.wrapped svg { border-radius: 14px; }
+.dl-pass-bow { position: absolute; z-index: 1; left: 50%; top: -34px; width: 46%; translate: -50% 0; clip-path: ellipse(48% 46% at 50% 50%); filter: drop-shadow(0 4px 6px rgb(0 0 0 / .35)); pointer-events: none; }
+.dl-pass-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 8px; border-radius: 99px; background: var(--cs-paper); }
+.dl-pass-who { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; }
+.dl-pass-who img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #fbf7ec; box-shadow: 0 0 0 3px var(--cs-paper), var(--cs-soft); }
+.dl-pass-who small { display: block; font-size: 12.5px; font-weight: 600; color: var(--cs-mute); }
+.dl-pass-clock { display: inline-flex; align-items: center; gap: 7px; min-width: 116px; justify-content: center; padding: 5px 12px 5px 10px; border-radius: 99px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--cs-paper); background: var(--cs-ink); }
+.dl-pass-clock i { width: 8px; height: 8px; border-radius: 50%; background: #7dff8f; }
+.dl-pass-save { width: 100%; height: 48px; background: var(--cs-paper); }
+.dl-pass-goal { padding: 12px 14px 10px; border-radius: 16px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.dl-pass-goal p { margin: 0; display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 700; color: var(--cs-ink); }
+.dl-pass-goal small { font-weight: 640; color: var(--cs-mute); white-space: nowrap; }
+@media (min-width: 900px) {
+  .dl-pass-card { gap: 10px; padding: 26px 18px 14px; }
+  .dl-pass-card h2 { font-size: 32px; }
+  .dl-pass-code { width: 150px; }
+  .dl-pass-code.wrapped { margin-top: 26px; }
+  .dl-deal.dl-deal-pass { gap: 8px; }
+  .dl-deal-pass .dl-b { height: 44px; }
+}
+
+/* What a bartender's camera opens (app/deal/[slug]/pass/[token]/page.tsx). */
+.dl-ok { width: 108px; height: 108px; display: grid; place-items: center; border-radius: 50%; color: var(--cs-ink); background: var(--cs-field); box-shadow: 0 0 0 8px color-mix(in oklch, var(--cs-field) 40%, transparent), var(--cs-soft-hi); }
+.dl-ok svg { width: 54px; height: 54px; }
+.dl-full .dl-what { padding: 8px 18px; border-radius: 99px; font-size: 20px; font-weight: 760; color: #fff; background: #a34a3a; }
+.dl-full .dl-card { width: 100%; max-width: 380px; display: grid; gap: 10px; padding: 16px; border-radius: 20px; text-align: left; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.dl-full .dl-card p { display: flex; justify-content: space-between; gap: 10px; max-width: none; font-size: 15px; }
+.dl-full .dl-card p span { color: var(--cs-mute); font-weight: 600; }

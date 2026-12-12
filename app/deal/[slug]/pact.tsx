@@ -30,6 +30,10 @@ export type PactProps = {
   /** The page's plain link, for someone not here yet. */
   invite: { text: string; url: string };
   photo: string | null;
+  /** The deal takes any email, not only a Cornell one. */
+  anyone: boolean;
+  /** In, on a deal with a bar code: the code card above says who they are, so the "You're in" line is left out. */
+  compact: boolean;
   title: string;
   count: number;
   fine: string;
@@ -73,10 +77,14 @@ export function PactAnswer(p: PactProps) {
     const asked = p.picks.map(k => k.name).filter((n): n is string => !!n);
     const line = p.with.length ? `It’s on with ${list(p.with)}.` : asked.length ? `Asked ${list(asked)}.` : 'Bring someone: your link counts toward the deal.';
     card = <>
-      <div className="dl-may in">
+      {/* Under the bar code card, which already says who they are: only who they asked or are going with, if anyone. */}
+      {p.compact ? (p.with.length > 0 || asked.length > 0) && <div className="dl-may in">
+        {faces(p.picks.map(k => ({ face: k.face, wait: k.status === 'pending' })))}
+        <span>{line}</span>
+      </div> : <div className="dl-may in">
         {faces([...(p.me.face ? [{ face: p.me.face }] : []), ...p.picks.map(k => ({ face: k.face, wait: k.status === 'pending' }))])}
         <span><b>You&apos;re in · #{p.place}</b> {line}</span>
-      </div>
+      </div>}
       {pills(2, { label: 'Bring someone', kind: 'go', onClick: () => setStep('bring') }, { label: 'Can’t', onClick: () => setStep('cant') })}
       <p className="dl-fine">{p.inLine} <button type="button" className="dl-pill" onClick={() => start(() => forgetAction(p.slug))}>Not you?</button></p>
     </>;
@@ -133,8 +141,8 @@ function Sheet(p: SheetProps) {
   const fields = (ask: 'name+email' | 'email') => <>
     {ask === 'name+email' && <label className="dl-f"><span>Your first name</span>
       <input className="dl-input" value={name} onChange={e => setName(e.target.value)} placeholder="Your first name" autoComplete="given-name" maxLength={40} required /></label>}
-    <label className="dl-f"><span>Your Cornell email</span>
-      <input className="dl-input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="netid@cornell.edu" autoComplete="email" inputMode="email" maxLength={120} required /></label>
+    <label className="dl-f"><span>{p.anyone ? 'Your email' : 'Your Cornell email'}</span>
+      <input className="dl-input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={p.anyone ? 'you@email.com' : 'netid@cornell.edu'} autoComplete="email" inputMode="email" maxLength={120} required /></label>
   </>;
   const said = p.error && <p className="wn-note bad bk-said" role="alert">{p.error}</p>;
   const closeBtn = <button type="button" className="dl-x" onClick={p.close}>Close</button>;

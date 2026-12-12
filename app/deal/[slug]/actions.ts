@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
-import { DEALS, cookieName, pledge, schoolEmail } from '@/lib/deal/pledge';
+import { DEALS, cookieName, dealEmail, pledge } from '@/lib/deal/pledge';
 import { CampusError } from '@/lib/campus/errors';
 import { cantFor, emailsOf, inFor, mineOn, nameThem, release } from '@/lib/campus/pact';
 import { fromOf } from '@/lib/campus/pact-send';
@@ -16,8 +16,8 @@ export type Said = { error: string } | null;
 
 export async function pledgeAction(slug: string, _: Said, data: FormData): Promise<Said> {
   if (!DEALS[slug]) return { error: 'This deal is gone.' };
-  const email = schoolEmail(String(data.get('email') ?? ''));
-  if (!email) return { error: 'Use your Cornell email (ending in cornell.edu).' };
+  const email = dealEmail(slug, String(data.get('email') ?? ''));
+  if (!email) return badEmail(slug);
   try { await pledge(db(), slug, email); } catch (error) {
     console.error('deal', error);
     return { error: 'That did not save. Try again.' };
@@ -38,9 +38,10 @@ export async function forgetAction(slug: string): Promise<void> {
 
 const remember = async (slug: string, email: string) =>
   (await cookies()).set(cookieName(slug), email, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 86400 });
-const known = async (slug: string) => schoolEmail((await cookies()).get(cookieName(slug))?.value ?? '');
+const known = async (slug: string) => dealEmail(slug, (await cookies()).get(cookieName(slug))?.value ?? '');
 const firstName = (typed: unknown) => String(typed ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || null;
-const BAD_EMAIL = { error: 'Use your Cornell email (ending in cornell.edu).' };
+/** A deal open to anyone takes any email; the others, a Cornell one. */
+const badEmail = (slug: string) => ({ error: DEALS[slug]?.anyone ? 'That doesn’t look like an email address.' : 'Use your Cornell email (ending in cornell.edu).' });
 /** The classmate this phone is, from their personal link (openspec deal-people-from-the-class D2), or null. */
 const classmate = async (slug: string): Promise<Classmate | null> => classmateOf(db(), slug, (await cookies()).get(youCookie(slug))?.value).catch(() => null);
 /** A typed address is never a classmate: one that has its own link is refused. */
@@ -64,8 +65,8 @@ export async function inAction(slug: string, o: { name: string; email: string; f
     await classmateParty(db(), slug, me);
     await inFor(db(), { slug, email: me.email, name: me.name });
   });
-  const email = schoolEmail(o.email ?? ''), name = firstName(o.name);
-  if (!email) return BAD_EMAIL;
+  const email = dealEmail(slug, o.email ?? ''), name = firstName(o.name);
+  if (!email) return badEmail(slug);
   if (!name) return { error: 'Add your first name, so your friends can find you.' };
   if (await ownLink(slug, email)) return { error: OWN_LINK };
   return run(slug, async () => {
@@ -81,8 +82,8 @@ export async function inAction(slug: string, o: { name: string; email: string; f
  */
 export async function picksAction(slug: string, o: { answer: 'in' | 'maybe'; ids: string[]; words?: string | null; name?: string; email?: string }): Promise<Said> {
   const me = await classmate(slug);
-  const email = me?.email ?? (o.answer === 'in' ? await known(slug) : schoolEmail(o.email ?? '') ?? null), name = me?.name ?? firstName(o.name);
-  if (!email) return BAD_EMAIL;
+  const email = me?.email ?? (o.answer === 'in' ? await known(slug) : dealEmail(slug, o.email ?? '') ?? null), name = me?.name ?? firstName(o.name);
+  if (!email) return badEmail(slug);
   if (o.answer === 'maybe' && !name) return { error: 'Add your first name, so they know it’s you.' };
   if (!me && o.answer === 'maybe' && await ownLink(slug, email)) return { error: OWN_LINK };
   const ids = [...new Set(o.ids ?? [])].slice(0, 6);
@@ -108,8 +109,8 @@ export async function cantAction(slug: string, o: { email?: string } = {}): Prom
     await classmateParty(db(), slug, me);
     await cantFor(db(), slug, me.email);
   });
-  const typed = o.email ? schoolEmail(o.email) : null, email = typed ?? await known(slug);
-  if (!email) return BAD_EMAIL;
+  const typed = o.email ? dealEmail(slug, o.email) : null, email = typed ?? await known(slug);
+  if (!email) return badEmail(slug);
   if (typed && await ownLink(slug, typed)) return { error: OWN_LINK };
   return run(slug, async () => {
     await cantFor(db(), slug, email);
@@ -120,7 +121,7 @@ export async function cantAction(slug: string, o: { email?: string } = {}): Prom
 /** Go anyway, from the Maybe line: in now, as I'm in is. */
 export async function goAction(slug: string): Promise<Said> {
   const me = await classmate(slug), email = me?.email ?? await known(slug);
-  if (!email) return BAD_EMAIL;
+  if (!email) return badEmail(slug);
   return run(slug, async () => {
     if (me) await classmateParty(db(), slug, me);
     await inFor(db(), { slug, email });

@@ -53,24 +53,55 @@ it('shows the perk for everyone, the count toward 40 and three answers to a stra
   expect(screen.getByText('40+ of you · 26 to go')).toBeTruthy();
   expect(screen.queryByText(/pay him back|Pay Stephen/)).toBeNull();
   for (const name of ['I’m in', 'Maybe', 'Can’t']) expect(screen.getByRole('button', { name })).toBeTruthy();
-  expect(screen.queryByLabelText('Your Cornell email')).toBeNull(); // the field comes after the press
+  expect(screen.queryByLabelText('Your email')).toBeNull(); // the field comes after the press
 });
 
-it('refuses a non-Cornell email and saves nothing', async () => {
-  expect(await pledgeAction(S, null, form('me@gmail.com'))).toEqual({ error: 'Use your Cornell email (ending in cornell.edu).' });
-  expect(await inAction(S, { name: 'Me', email: 'me@gmail.com' })).toEqual({ error: 'Use your Cornell email (ending in cornell.edu).' });
+it('a deal not open to anyone refuses a non-Cornell email and saves nothing', async () => {
+  expect(await pledgeAction('humai-demo-day', null, form('me@gmail.com'))).toEqual({ error: 'Use your Cornell email (ending in cornell.edu).' });
   expect((await t.db.query('select * from deal_pledge')).rows).toHaveLength(0);
+});
+
+it('Granny Annie’s is open to anyone: any email is in, a non-address is refused', async () => {
+  expect(await inAction(S, { name: 'Me', email: 'not an address' })).toEqual({ error: 'That doesn’t look like an email address.' });
+  expect(await inAction(S, { name: 'Jo', email: ' Jo@Gmail.com ' })).toBeNull();
+  expect((await t.db.query('select email from deal_pledge')).rows).toEqual([{ email: 'jo@gmail.com' }]);
+});
+
+it('once in, the page shows the code to show the bartender, and the code opens a good pass', async () => {
+  for (let i = 0; i < 4; i++) await pledge(t.db, S, `p${i}@cornell.edu`);
+  expect(await inAction(S, { name: 'Jo', email: 'jo@gmail.com' })).toBeNull();
+  await page();
+  expect(screen.getByText('Show the bartender')).toBeTruthy();
+  expect(screen.getByText('Code #5')).toBeTruthy();
+  expect(screen.getByText('You\'re #5 toward Loopd’s first dollar')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Bring someone' })).toBeTruthy();
+  expect(screen.queryByText(/You're in · #5/)).toBeNull(); // the card says who they are
+  cleanup();
+  const { passOf, passToken } = await import('@/lib/deal/pass');
+  const party = (await t.db.query<{ id: string }>('select id from campus_pact_party where email=$1', ['jo@gmail.com'])).rows[0].id;
+  expect(await passOf(t.db, S, passToken(party, S))).toMatchObject({ name: 'Jo', place: 5 });
+  expect(await passOf(t.db, S, fromToken(party, S))).toBeNull(); // a shared link's token is not a pass
+  expect(await passOf(t.db, S, 'nonsense')).toBeNull();
+  const { default: PassPage } = await import('./[slug]/pass/[token]/page');
+  render(await PassPage({ params: Promise.resolve({ slug: S, token: passToken(party, S) }) }));
+  expect(screen.getByText('Good code')).toBeTruthy();
+  expect(screen.getByText('Code #5 · Innovation Wrap Up')).toBeTruthy();
+  cleanup();
+  render(await PassPage({ params: Promise.resolve({ slug: S, token: 'nonsense' }) }));
+  expect(screen.getByText('Not a good code')).toBeTruthy();
 });
 
 it('I’m in opens one field; then the person is in, the phone remembers it, and Not you? forgets it', async () => {
   await page();
   fireEvent.click(screen.getByRole('button', { name: 'I’m in' }));
-  expect(screen.getByLabelText('Your Cornell email')).toBeTruthy();
+  expect(screen.getByLabelText('Your email')).toBeTruthy();
   expect(screen.getByLabelText('Your first name')).toBeTruthy();
   cleanup();
   expect(await inAction(S, { name: ' Ab ', email: ' Ab123@Cornell.edu' })).toBeNull();
   await page();
-  expect(screen.getByText("You're in · #1")).toBeTruthy();
+  expect(screen.getByText('Show the bartender')).toBeTruthy();
+  expect(screen.getByText('Code #1')).toBeTruthy();
   expect(screen.getByText(/ab123@cornell.edu/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Bring someone' })).toBeTruthy();
   cleanup();
@@ -188,7 +219,7 @@ describe('I’m in → Bring someone', () => {
     await page();
     fireEvent.click(screen.getByRole('button', { name: 'I’m in' }));
     fireEvent.change(screen.getByLabelText('Your first name'), { target: { value: 'Maya' } });
-    fireEvent.change(screen.getByLabelText('Your Cornell email'), { target: { value: at('Maya') } });
+    fireEvent.change(screen.getByLabelText('Your email'), { target: { value: at('Maya') } });
     fireEvent.submit(within(screen.getByRole('dialog')).getByRole('button', { name: 'I’m in' }).closest('form')!);
     expect(await screen.findByText('Who should come with you?')).toBeTruthy();
     expect(screen.getByText('Said Maybe · tell them you’re in')).toBeTruthy();
@@ -252,7 +283,7 @@ describe('a classmate on their own link', () => {
     expect(screen.getByText(/On your own link as Nat/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'I’m in' }));
     expect(await screen.findByText('Lydia isn’t in yet')).toBeTruthy();
-    expect(screen.queryByLabelText('Your Cornell email')).toBeNull();
+    expect(screen.queryByLabelText('Your email')).toBeNull();
     expect(screen.getByText('Lydia will see it’s from you, within half an hour.')).toBeTruthy();
     expect(screen.queryByText(/close/i)).toBeNull();
     expect(await pledgeCount(t.db, S)).toBe(1);
@@ -273,7 +304,7 @@ describe('a classmate on their own link', () => {
     expect(screen.getByText('not in yet')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Lydia too' }));
     fireEvent.click(screen.getByRole('button', { name: 'Done · 1' }));
-    expect(screen.queryByLabelText('Your Cornell email')).toBeNull();
+    expect(screen.queryByLabelText('Your email')).toBeNull();
   });
 
   it('a typed address with its own link is refused, saves nothing, and shows nothing of theirs', async () => {
