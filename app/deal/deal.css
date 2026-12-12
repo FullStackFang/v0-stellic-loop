@@ -115,10 +115,9 @@
 /* On a phone the sign-up comes before how it works, so I'm in is on the first screen. */
 @media (max-width: 899px) { .dl-how { order: 2; } .dl-join { order: 1; } }
 @media (min-width: 900px) {
-  .dl { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr;
-    /* The cover keeps the picture's own shape, so all of it shows; the map under it takes the height the column has left. */
-    grid-template-areas: "title title title" "facts facts facts" "cover deal who" "map deal who" "map deal about"; gap: 16px 22px; padding: 18px 24px 24px; }
-  .dl.dl-nophoto { grid-template-areas: "title title title" "facts facts facts" "map deal who" "map deal who" "map deal about"; }
+  .dl { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "title title title" "facts facts facts" "cover deal who" "map deal about"; gap: 16px 22px; padding: 18px 24px 24px; }
+  .dl.dl-nophoto { grid-template-areas: "title title title" "facts facts facts" "map deal who" "map deal about"; }
   .dl-title { font-size: 54px; margin: 0; }
   .dl-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 4px; }
   .dl-fact { padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
@@ -126,7 +125,7 @@
   .dl-fact .dl-tile.dl-ini { background: var(--cs-third); }
   .dl-pay { grid-area: title; align-self: center; margin: 0; } .dl-pay .ch-open { height: 46px; padding: 0 20px 0 12px; gap: 9px; font-size: 16px; } .dl-pay .pay-mark { width: 32px; height: 32px; }
   .dl-paid .dl-fact:last-child { padding-right: 14px; }
-  .dl-cover { align-self: start; }
+  .dl-cover { aspect-ratio: auto; height: 100%; min-height: 220px; }
   .dl-map { height: 100%; min-height: 160px; }
   .dl-deal { display: flex; flex-direction: column; }
   .dl-deal-body { flex: 1; display: flex; flex-direction: column; gap: 14px; }
