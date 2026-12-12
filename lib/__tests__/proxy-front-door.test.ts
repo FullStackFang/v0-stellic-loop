@@ -32,7 +32,10 @@ describe('the front door, for someone signed in', () => {
   });
   it('is left to the page when a campus page sent them back to the door', async () => {
     who.userId = 'user_1';
-    expect((await open('loop-at=cornell-tech', '/?door')).status).toBe(200);
+    const answer = await open('loop-at=cornell-tech', '/?door');
+    expect(answer.status).toBe(200);
+    // The campus is forgotten, so the next visit to the door is not sent on to it either.
+    expect(answer.headers.get('set-cookie')).toMatch(/^loop-at=;/);
   });
   it('shows the door to someone signed out, whatever campus they looked at', async () => {
     expect((await open('loop-at=cornell-tech')).status).toBe(200);

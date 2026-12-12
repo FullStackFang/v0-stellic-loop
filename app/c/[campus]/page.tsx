@@ -1,6 +1,8 @@
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import { auth } from '@clerk/nextjs/server';
 import { db } from '@/lib/db';
+import { clerkPortalConfigured } from '@/lib/emba/clerk-identity';
 import { findCampus } from '@/lib/campus/listings';
 import { AT_COOKIE, FRONT_DOOR } from '@/lib/campus/schools';
 import { campusViewer, signInHref } from '@/lib/campus/session';
@@ -19,6 +21,8 @@ export default async function CampusPage({ params, searchParams }: { params: Pro
   if (!campus) notFound();
   // ?post= is an event page's link to start a plan from (the browser extension's "Finish in Loopd").
   const link = typeof post === 'string' && /^https:\/\/\S{1,2000}$/.test(post) ? post : undefined, back = `/c/${campus.slug}${link ? `?post=${encodeURIComponent(link)}` : ''}`;
-  if (!await campusViewer()) redirect(signInHref(back));
+  // Signed out: sign in, and back here. An account that is signed in but may not use Loopd (taken away, or its data deleted) has
+  // nothing to sign in to: the sign-in card would send it straight back here, round and round. It goes to the door.
+  if (!await campusViewer()) redirect(clerkPortalConfigured() && (await auth()).userId ? FRONT_DOOR : signInHref(back));
   return <Week campus={campus} back={back} post={link} />;
 }
