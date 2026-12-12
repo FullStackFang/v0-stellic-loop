@@ -170,7 +170,7 @@ export default async function DealPage({ params, searchParams }: Props) {
     {/* Giving opens in a window over this page; the button sits at the end of the host's line, so nothing moves. */}
     {payScope && payPage && <div className="ch-here dl-pay"><ChipWindow scope={payScope} path={`/chip/${deal.pay}`} group={payPage.group} presets={payPage.presets} stripeKey={payKey} back={null} /></div>}
 
-    {deal.photo && <figure className="dl-cover" style={{ '--cover': `url(${deal.photo})` } as CSSProperties}>
+    {deal.photo && <figure className="dl-cover">
       {/* eslint-disable-next-line @next/next/no-img-element -- one fixed picture, already sized for the page */}
       <img src={deal.photo} alt={deal.title} />
     </figure>}
