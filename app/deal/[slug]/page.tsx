@@ -228,7 +228,7 @@ export default async function DealPage({ params, searchParams }: Props) {
         </div>}
         {who && who.length > 0 && <div className="dl-room">
           <h3>Names <span>only you see this</span></h3>
-          <ol className="dl-names">{who.map(each => <li key={each.email}><span><b>{each.name ?? each.email.split('@')[0]}</b><small>{each.email}</small></span><form action={removeAction.bind(null, slug, each.email)}><button className="dl-chip dl-remove" aria-label={`Remove ${each.name ?? each.email}`}>Remove</button></form></li>)}</ol>
+          <ol className="dl-names">{who.map(each => <li key={each.email}><span><b>{each.name ?? each.email.split('@')[0]}</b><small>{each.email}{each.via && <> · via {each.via}</>}</small></span><form action={removeAction.bind(null, slug, each.email)}><button className="dl-chip dl-remove" aria-label={`Remove ${each.name ?? each.email}`}>Remove</button></form></li>)}</ol>
         </div>}
       </div>
     </section>

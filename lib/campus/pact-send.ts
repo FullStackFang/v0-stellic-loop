@@ -3,6 +3,8 @@ import type { Db, Q } from '../db';
 import type { Mail, Sender } from '../email/resend';
 import { pledgeCount, type Deal } from '../deal/pledge';
 import { appUrl } from '../url';
+import { createHmac } from 'node:crypto';
+import { sessionSecret } from '../session';
 import { readSigned, signed } from './intent-mail';
 import { closePairsOf, dealKey, dealOf, expirePacts, faceOf, gatherInvites, isGoing, listingOf, optKey, pactFromFor, partyById } from './pact';
 import { pactDeclinedMail, pactExpiredMail, pactInviteMail, pactOnMail, pactProveMail, pactSender, type PactAbout, type PactLinks, type PactMail } from './pact-mail';
@@ -75,11 +77,26 @@ export function aboutListing(l: { title: string; startsAt: string; tz: string; p
 
 // ---- The link a person shares after I'm in (design D0d). It carries them, so the page it opens can name them: they sent it. ----
 
-export const fromToken = (partyId: string, slug: string) => signed('pact-from:', [partyId, dealKey(slug)]);
+/**
+ * The code on a shared link, short so the link reads cleanly: 12 letters and digits signed from the sender's party on
+ * this deal. It carries nothing; the page finds the sender among the deal's own parties. Links sent before carry the
+ * long form (body.signature), and are still read.
+ */
+export const fromToken = (partyId: string, slug: string) => fromCode(partyId, dealKey(slug));
+const fromCode = (partyId: string, eventKey: string) => createHmac('sha256', sessionSecret()).update(`pact-from:${eventKey}:${partyId}`).digest('hex').slice(0, 12);
+const SHORT = /^[0-9a-f]{12}$/;
 /** The sender of a shared link, when they are in and gave a name; otherwise nothing is said. */
 export async function fromOf(q: Q, token: string | undefined, slug: string): Promise<{ id: string; name: string; face: number } | null> {
-  const [partyId, eventKey] = token ? readSigned('pact-from:', token) ?? [] : [];
-  if (typeof partyId !== 'string' || eventKey !== dealKey(slug)) return null;
+  const eventKey = dealKey(slug);
+  let partyId: unknown = null;
+  if (token && SHORT.test(token)) {
+    const { rows } = await q.query<{ id: string }>('select id from campus_pact_party where event_key=$1', [eventKey]);
+    partyId = rows.find(row => fromCode(row.id, eventKey) === token)?.id ?? null;
+  } else if (token) {
+    const [id, key] = readSigned('pact-from:', token) ?? [];
+    partyId = key === eventKey ? id : null;
+  }
+  if (typeof partyId !== 'string') return null;
   const party = await partyById(q, partyId);
   if (!party?.email || !party.name || party.eventKey !== eventKey) return null;
   const { rows } = await q.query('select 1 from deal_pledge where slug=$1 and email=$2', [slug, party.email]);

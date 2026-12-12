@@ -6,6 +6,7 @@ import { pledge, pledgeCount } from '@/lib/deal/pledge';
 import { answerInvite, deckCards, inFor as sayIn, partyOf, prove } from '@/lib/campus/pact';
 import { inboxOf, passesOf } from '@/lib/deal/account';
 import { fromToken } from '@/lib/campus/pact-send';
+import { signed } from '@/lib/campus/intent-mail';
 import { youToken } from '@/lib/deal/classmates';
 
 // /deal/[slug]: I'm in with a typed Cornell email, no sign-in (public/demo/mockups-granny-annies.html). Granny Annie's
@@ -264,6 +265,21 @@ describe('I’m in → Bring someone', () => {
     jar.clear();
     await page(S, { from: fromToken(maya, S) });
     expect(screen.queryByText(/Maya/)).toBeNull();
+  });
+
+  it('the shared link is short, a long one sent before still works, and the admin sees who brought whom', async () => {
+    await inFor('Maya');
+    const maya = (await t.db.query<{ id: string }>('select id from campus_pact_party where email=$1', [at('Maya')])).rows[0].id;
+    const code = fromToken(maya, S);
+    expect(code).toMatch(/^[0-9a-f]{12}$/);
+    jar.clear();
+    await page(S, { from: signed('pact-from:', [maya, `deal:${S}`]) });
+    expect(screen.getByText('Maya is in')).toBeTruthy();
+    cleanup();
+    expect(await inAction(S, { name: 'Sam', email: at('Sam'), from: code })).toBeNull();
+    jar.clear(); looking.admin = true;
+    await page(S);
+    expect(screen.getByText(/via Maya/)).toBeTruthy();
   });
 });
 
