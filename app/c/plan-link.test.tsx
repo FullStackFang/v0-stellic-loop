@@ -243,12 +243,12 @@ it('Invite opens a panel over the page, not beside the ticket, with the deal pic
   const panel = screen.getByRole('dialog', { name: 'Invite to Innovation Wrap Up' });
   expect(within(panel).getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
   expect(panel.querySelector('img.cs-side-cover')).toHaveAttribute('src', '/deal/granny-annies.webp');
-  // The share link as a QR code too, opening the live site.
+  // A deal is shared as the deal page itself: the link and its QR code, opening the live site.
+  expect(within(panel).getByText(/\/deal\/granny-annies$/)).toBeInTheDocument();
   const code = within(panel).getByRole('img', { name: 'QR code for Innovation Wrap Up' });
   await waitFor(() => expect(code.querySelector('svg')).toBeTruthy());
-  const token = (within(panel).getByText(/\/o\//).textContent ?? '').split('/o/')[1];
   const drawn = (svg: string) => /stroke="[^"]+" d="([^"]+)"/.exec(svg)?.[1];
-  expect(drawn(code.innerHTML)).toBe(drawn(await qrSvg(`https://www.getloopdin.social/o/${token}`)));
+  expect(drawn(code.innerHTML)).toBe(drawn(await qrSvg('https://www.getloopdin.social/deal/granny-annies')));
   expect(container.querySelector('.cs-rail .cs-sheet')).toBeNull();
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();

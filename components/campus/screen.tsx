@@ -319,14 +319,15 @@ export function CampusScreen({ screen, groups, club = null, signInHref, door, op
   };
 
   const invite = (ticket: Ticket) => {
-    const mine = ticket.mine!, link = typeof location === 'undefined' ? `/o/${mine.token}` : `${location.host}/o/${mine.token}`;
+    // A plan with its own page (a deal) is shared as that page; any other plan as its group's link.
+    const mine = ticket.mine!, path = ticket.home ?? `/o/${mine.token}`, link = typeof location === 'undefined' ? path : `${location.host}${path}`;
     return <><div className="cs-opts"><small>{mine.choices.length ? 'People you know' : 'Nobody you know is left to invite. Send the link.'}</small>
         {mine.choices.map(choice => { const key = `invite ${ticket.id} ${choice.personId}`, invited = flipped === key ? !choice.invited : choice.invited; return <button key={choice.personId} className="cs-who2" aria-pressed={invited} disabled={busy} onClick={() => run(key, () => inviteAction(ticket.id, choice.personId, !choice.invited), undefined, true)}>
           <FaceDot face={choice} /><span><b>{choice.first}</b>{choice.why}</span><em>{invited ? 'Invited' : 'Invite'}</em></button>; })}</div>
       <div className="cs-opts"><small>Or send a link. Anyone can also just show up with you and check in.</small><span className="cs-field">{link}</span>
-        <button className="cs-opt" onClick={() => { navigator.clipboard?.writeText(new URL(`/o/${mine.token}`, location.origin).href).then(() => setCopied(true), () => setMessage('Copy the link from the box.')); }}>{copied ? 'Copied' : 'Copy link'}</button></div>
+        <button className="cs-opt" onClick={() => { navigator.clipboard?.writeText(new URL(path, location.origin).href).then(() => setCopied(true), () => setMessage('Copy the link from the box.')); }}>{copied ? 'Copied' : 'Copy link'}</button></div>
       {/* The same link as a code to scan, opening the live site: held up at a table, or on a screen. */}
-      <div className="cs-opts cs-qr-row"><QrCode text={`${LIVE}/o/${mine.token}`} label={`QR code for ${ticket.title}`} /><small>Or let them scan this. It opens the same link.</small></div></>;
+      <div className="cs-opts cs-qr-row"><QrCode text={`${LIVE}${path}`} label={`QR code for ${ticket.title}`} /><small>Or let them scan this. It opens the same link.</small></div></>;
   };
 
   const side = opened && <>

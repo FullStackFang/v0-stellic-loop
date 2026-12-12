@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { listCampuses } from '@/lib/campus/listings';
 import { outingByToken, outingPreview } from '@/lib/campus/outings';
@@ -22,7 +22,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** A share link to one outing: the campus screen with that event's panel open and "Join". An unknown link is not found. */
 export default async function OutingLinkPage({ params }: Props) {
-  const { token } = await params, outing = await outingByToken(db(), token);
+  const { token } = await params;
+  // A plan that is one of the deals opens the deal page itself, as its card does.
+  const plan = await outingPreview(db(), token).catch(() => null), deal = DEALS[/\/deal\/([a-z0-9-]+)/.exec(plan?.link ?? '')?.[1] ?? ''];
+  if (deal) redirect(`/deal/${deal.slug}`);
+  const outing = await outingByToken(db(), token);
   const campus = outing && (await listCampuses(db())).find(each => each.id === outing.campusId);
   if (!outing || !campus) notFound();
   return <Week campus={campus} back={`/o/${token}`} link={{ token, outingId: outing.id, listingId: outing.listingId }} />;
