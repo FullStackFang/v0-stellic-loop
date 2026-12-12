@@ -98,9 +98,12 @@ export async function fromOf(q: Q, token: string | undefined, slug: string): Pro
   }
   if (typeof partyId !== 'string') return null;
   const party = await partyById(q, partyId);
-  if (!party?.email || !party.name || party.eventKey !== eventKey) return null;
-  const { rows } = await q.query('select 1 from deal_pledge where slug=$1 and email=$2', [slug, party.email]);
-  return rows.length ? { id: party.id, name: party.name, face: faceOf(party.id) } : null;
+  if (!party?.email || party.eventKey !== eventKey) return null;
+  // A classmate says I'm in without typing a name: they are called by the name the class directory has for them.
+  const { rows: [row] } = await q.query<{ name: string | null }>(
+    `select coalesce($3::text, c.preferred, split_part(c.name, ' ', 1)) as name from deal_pledge d left join contact c on c.email = d.email where d.slug=$1 and d.email=$2`,
+    [slug, party.email, party.name]);
+  return row?.name ? { id: party.id, name: row.name, face: faceOf(party.id) } : null;
 }
 
 // ---- The reader's side: everything /if/[token] shows comes from this one read (design D7 as changed). ----

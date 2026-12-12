@@ -129,7 +129,7 @@ export async function pledgers(q: Q, slug: string): Promise<{ email: string; nam
     `select d.email, coalesce(nullif(p.name, $2), c.preferred, c.name,
          (select pp.name from campus_pact_party pp where pp.event_key = 'deal:' || d.slug and lower(pp.email) = lower(d.email) and pp.name is not null order by pp.created_at limit 1)) as name,
          -- Who brought them: the sender of the shared link they said I'm in from (the log's from-link), by the name that sender gave.
-         (select coalesce(s.name, split_part(s.email, '@', 1)) from campus_pact_party me join campus_pact_log l on l.event_key = me.event_key and l.kind = 'from-link' and l.party = me.id
+         (select coalesce(s.name, (select coalesce(sc.preferred, split_part(sc.name, ' ', 1)) from contact sc where sc.email = s.email), split_part(s.email, '@', 1)) from campus_pact_party me join campus_pact_log l on l.event_key = me.event_key and l.kind = 'from-link' and l.party = me.id
             join campus_pact_party s on s.id::text = l.detail->>'from'
            where me.event_key = 'deal:' || d.slug and lower(me.email) = lower(d.email) order by l.at limit 1) as via
        from deal_pledge d left join contact c on c.email = d.email left join person p on p.id = c.person_id
