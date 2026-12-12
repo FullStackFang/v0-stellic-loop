@@ -114,8 +114,10 @@ export async function pledgeCount(q: Q, slug: string): Promise<number> {
  */
 export async function pledgers(q: Q, slug: string): Promise<{ email: string; name: string | null }[]> {
   const { rows } = await q.query<{ email: string; name: string | null }>(
-    `select d.email, coalesce(nullif(p.name, $2), c.preferred, c.name) as name from deal_pledge d
-       left join contact c on c.email = d.email left join person p on p.id = c.person_id
+    // A guest with no contact row still gave a name on the I'm in sheet (campus_pact_party).
+    `select d.email, coalesce(nullif(p.name, $2), c.preferred, c.name,
+         (select pp.name from campus_pact_party pp where pp.event_key = 'deal:' || d.slug and lower(pp.email) = lower(d.email) and pp.name is not null order by pp.created_at limit 1)) as name
+       from deal_pledge d left join contact c on c.email = d.email left join person p on p.id = c.person_id
       where d.slug = $1 order by d.created_at, d.email`, [slug, UNNAMED]);
   return rows;
 }

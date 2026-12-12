@@ -85,7 +85,7 @@ export default async function DealPage({ params, searchParams }: Props) {
   // Someone signed in starts with their own email in the field; a marked visit (the QR code's ?via=qr) is counted.
   const search = await searchParams, via = viaOf(search.via), hint = dealEmail(slug, viewer?.principal?.verifiedEmail ?? '');
   if (ready) await cameBy(db(), slug, 'via_arrived', via);
-  const named = (at: number) => who?.[at] ? who[at].name ?? who[at].email : undefined;
+  const named = (at: number) => who?.[at] ? who[at].name ?? who[at].email.split('@')[0] : undefined;
   // No steps: a plain RSVP. The card says how many are coming and the room has a seat for each, with room to spare.
   const [first, second] = deal.steps, rsvp = !first, on = rsvp || count >= first.at;
   const togo = (step: Step) => count >= step.at ? `${step.label} · on` : `${step.label} · ${step.at - count} to go`;
