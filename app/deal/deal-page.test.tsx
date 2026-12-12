@@ -353,5 +353,5 @@ it('someone signed in starts with their own email in the field, and is not in un
 it('a sent link shows the event, when and where, and its picture', async () => {
   const meta = await generateMetadata({ params: Promise.resolve({ slug: S }), searchParams: Promise.resolve({}) });
   expect(meta.description).toBe('Saturday, December 12, 1:00 PM · Granny Annie\'s, Roosevelt Island · $6 house drafts for everyone in');
-  expect(meta.openGraph).toMatchObject({ title: 'Innovation Wrap Up', images: ['https://www.getloopdin.social/deal/granny-annies.webp'] });
+  expect(meta.openGraph).toMatchObject({ title: 'Innovation Wrap Up', images: [{ url: 'https://www.getloopdin.social/deal/granny-annies-share.jpg', width: 1200, height: 630 }] });
 });

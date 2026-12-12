@@ -61,7 +61,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!deal) return { title: 'Loopd' };
   // What a sent link shows in Messages or WhatsApp: the event, when and where, and its picture.
   const title = `${deal.title} · Loopd`, description = `${say(deal, { weekday: 'long', month: 'long', day: 'numeric' })}, ${say(deal, { hour: 'numeric', minute: '2-digit' })} · ${deal.where.split(',')[0]}, ${deal.area}${deal.perk ? ` · ${deal.perk} for everyone in` : ''}`;
-  const images = deal.photo ? [`${LIVE}${deal.photo}`] : undefined;
+  const share = deal.share ?? deal.photo, images = share ? [deal.share ? { url: `${LIVE}${share}`, width: 1200, height: 630, alt: deal.title } : `${LIVE}${share}`] : undefined;
   return { title, description, robots: { index: false }, openGraph: { title: deal.title, description, images, url: `${LIVE}/deal/${deal.slug}`, siteName: 'Loopd', type: 'website' }, twitter: { card: deal.photo ? 'summary_large_image' : 'summary', title: deal.title, description, images } };
 }
 
