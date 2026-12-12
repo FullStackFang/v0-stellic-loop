@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import type { GroupRoute } from '@/lib/emba/group-path';
 import { classMap } from '@/lib/games/class-map';
@@ -11,14 +10,13 @@ export const dynamic = 'force-dynamic';
 
 /**
  * The class map of one club (openspec club-games-nyt D10): every placed classmate an unnamed ink dot, crowds by the
- * club's inner groups, and only the member's own said ties named, in red. For members; anyone else goes back to Games.
+ * club's inner groups, and only the member's own said ties named, in red. For anyone on the club's list.
  */
 export default async function ClassMapPage({ params }: { params: Promise<GroupRoute> }) {
   const route = await params;
   const loaded = await loadGames(route, '/map');
   if ('stop' in loaded) return loaded.stop;
   const { games, head, base, tz } = loaded;
-  if (!games.member) redirect(`${base}/games`);
   const data = await classMap(db(), games.club, games.mine, dayOf(tz, new Date()));
   return <div className="gt gt-people">
     {head}

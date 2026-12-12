@@ -45,6 +45,28 @@
   .gt-suite .gt-facts a.gs-games[aria-current] { color: var(--cs-on-ink); background: var(--cs-ink); box-shadow: none; }
 }
 
+/* A classmate on the list who has not joined (public/demo/mockups-classmate-games-only.html, B): the member's sections
+   with a lock, paler, and a press opens the ask card under the head (over the bottom bar on a phone). */
+@media (min-width: 641px) { .gt-suite .gt-facts.gs-locked { position: relative; } }
+.gt-suite .gt-facts a[data-locked] { color: color-mix(in oklch, var(--cs-ink) 55%, transparent); }
+.gt-suite .gt-facts a[data-locked] span { color: color-mix(in oklch, var(--cs-ink) 45%, transparent); }
+.gt-suite .gt-facts a[data-locked] b { display: inline-flex; align-items: center; }
+.gt-facts .gs-lock { flex: none; width: 13px; height: 13px; margin-right: 5px; }
+.gt-suite .gt-facts .gs-lock-ask { left: 8px; top: calc(100% + 18px); bottom: auto; border-radius: 6px 20px 20px 20px; transform-origin: 40px 0; }
+.gt-suite .gt-facts .gs-lock-ask::after { top: -9px; bottom: auto; }
+.gt-suite .gt-facts .gs-lock-ask .cs-ft-ask-tab { top: auto; bottom: -12px; }
+.gs-lock-ask h3 { color: var(--cs-on-ink); }
+.gs-lock-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gs-lock-not { height: 34px; padding: 0 16px; border: 0; border-radius: 99px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; color: var(--cs-on-ink); background: none; box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--cs-on-ink) 55%, transparent); }
+.gs-lock-not:hover { background: color-mix(in oklch, var(--cs-on-ink) 10%, transparent); }
+.gs-lock-acts .ck-join [role=alert] { color: var(--cs-field); }
+@media (max-width: 640px) {
+  .gt-facts a[data-locked] .gs-lock { position: absolute; top: 4px; left: calc(50% + 9px); width: 14px; height: 14px; margin: 0; padding: 2px; border-radius: 50%; background: var(--cs-stub); color: var(--cs-ink); }
+  .gt-suite .gt-facts .gs-lock-ask { left: 8px; right: 8px; top: auto; bottom: calc(100% + 16px); width: auto; border-radius: 20px 20px 20px 6px; transform-origin: 40px 100%; }
+  .gt-suite .gt-facts .gs-lock-ask::after { top: auto; bottom: -9px; }
+  .gt-suite .gt-facts .gs-lock-ask .cs-ft-ask-tab { top: -12px; bottom: auto; }
+}
+
 /* The Games page: the Who's close ticket, then the groups in the club. */
 .ck-lane { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; margin-top: 18px; }
 .ck-ticket { display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; border-radius: var(--cs-r); background: var(--cs-paper); box-shadow: var(--cs-soft); }

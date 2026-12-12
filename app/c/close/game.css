@@ -1,7 +1,6 @@
 /* Who's close, the phone game (people-graph D20), from public/demo/mockups-close-game.html. Every rule sits under
    .cs-close and every class starts with cg-, so nothing here reaches the rest of the campus. */
 @keyframes cg-in { from { transform: translateY(10px) scale(.94); opacity: 0; } }
-@keyframes cg-fadein { from { opacity: 0; } }
 @keyframes cg-pop { 0% { transform: translateY(6px) scale(.6); opacity: 0; } 25% { transform: translateY(-8px) scale(1.05); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-22px); opacity: 0; } }
 @keyframes cg-flash { from { background: color-mix(in oklch, var(--cs-field) 70%, var(--cs-paper)); } }
 @keyframes cg-rise { from { transform: translateY(28px); opacity: 0; } }
@@ -21,7 +20,6 @@
 .cs-close .cg-card { position: relative; border-radius: 14px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
 .cs-close .cg-tab { position: absolute; top: -14px; left: 16px; z-index: 2; display: inline-flex; align-items: center; height: 28px; padding: 0 13px; border-radius: 99px; background: var(--cs-ink); color: var(--cs-paper); font-size: 13.5px; font-weight: 660; white-space: nowrap; }
 .cs-close .cg-tab.cg-lime { background: var(--cs-field); color: var(--cs-ink); box-shadow: var(--cs-soft); }
-.cs-close .cg-tab.cg-mid { left: 50%; transform: translateX(-50%); }
 .cs-close .cg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 18px; border-radius: 99px; font-weight: 680; font-size: 15px; background: var(--cs-paper); box-shadow: var(--cs-soft); white-space: nowrap; transition: transform .12s var(--cs-ease), box-shadow .12s; }
 .cs-close .cg-btn:active { transform: scale(.95); }
 .cs-close .cg-btn svg { width: 16px; height: 16px; flex: none; }
@@ -38,7 +36,6 @@
 .cs-close .cg-nm.cg-big { height: 30px; padding: 0 14px; font-size: 15px; background: var(--cs-ink); color: var(--cs-paper); box-shadow: none; }
 .cs-close .cg-gp { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 99px; font-size: 11.5px; font-weight: 600; background: color-mix(in oklch, var(--cs-ink) 6%, var(--cs-paper)); color: var(--cs-mute); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .cs-close .cg-enter { animation: cg-in .22s var(--cs-ease) both; }
-.cs-close .cg-fade { animation: cg-fadein .2s ease both; }
 
 /* Faces: a round photo, or an animal on its blot. */
 .cs-close .cg-face { display: grid; place-items: center; flex: none; overflow: visible; }
@@ -91,6 +88,7 @@
 .cs-close .cg-tile .cg-gp { margin-top: 6px; }
 .cs-close .cg-gp[data-none] { visibility: hidden; }
 .cs-close .cg-tile:is([data-picked], [aria-pressed="true"]) { background: var(--cg-tile-on); color: #fff; }
+.cs-close .cg-tile:is([data-picked], [aria-pressed="true"]) .cg-nm { color: var(--cs-ink); }
 .cs-close .cg-tile[data-dim] { opacity: .3; transform: scale(.96); }
 .cs-close .cg-foot { flex: none; display: flex; gap: 10px; margin-top: 12px; }
 /* The question as one serif line, as the board asks it */
@@ -98,26 +96,6 @@
 .cs-close .cg-q .cg-ql { margin: 0 0 12px; }
 .cs-close .cg-game > .cg-grid4 { flex: 1; min-height: 0; margin-top: 12px; }
 .cs-close .cg-foot .cg-btn { flex: 1; }
-
-/* B · Swipe the pair */
-.cs-close .cg-stack { position: relative; flex: 1; min-height: 0; margin-top: 16px; }
-.cs-close .cg-sw { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px 14px 18px; border-radius: 26px; background: var(--cs-paper); box-shadow: var(--cs-soft-hi); touch-action: none; user-select: none; cursor: grab; will-change: transform; }
-.cs-close .cg-sw.cg-under { transform: translateY(14px) scale(.93); opacity: .6; box-shadow: var(--cs-soft); cursor: default; }
-.cs-close .cg-sw.cg-held { cursor: grabbing; }
-.cs-close .cg-duo { display: flex; align-items: flex-end; justify-content: center; }
-.cs-close .cg-who { display: flex; flex-direction: column; align-items: center; min-width: 0; }
-.cs-close .cg-who + .cg-who { margin-left: -22px; }
-.cs-close .cg-who .cg-nm { margin-top: -18px; }
-.cs-close .cg-amp { align-self: center; z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; margin: 0 -10px; border-radius: 50%; background: var(--cs-ink); color: var(--cs-field); font-weight: 780; font-size: 15px; }
-.cs-close .cg-shared { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; height: 22px; overflow: hidden; }
-.cs-close .cg-stamp { position: absolute; display: inline-flex; align-items: center; height: 38px; padding: 0 18px; border-radius: 99px; font-weight: 780; font-size: 17px; opacity: 0; pointer-events: none; box-shadow: var(--cs-soft); }
-.cs-close .cg-s-r { top: 22px; right: 18px; background: var(--cs-field); transform: rotate(7deg); }
-.cs-close .cg-s-l { top: 22px; left: 18px; background: var(--cg-none); color: var(--cs-ink-2); transform: rotate(-7deg); }
-.cs-close .cg-s-u { bottom: 20px; left: 50%; background: var(--cg-hang); color: var(--cg-hang-ink); transform: translateX(-50%); }
-.cs-close .cg-acts3 { flex: none; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 26px; }
-.cs-close .cg-acts3 .cg-btn { padding: 0 8px; font-size: 14px; }
-.cs-close .cg-game[data-lean="l"] .cg-act-l, .cs-close .cg-game[data-lean="u"] .cg-act-u, .cs-close .cg-game[data-lean="r"] .cg-act-r { transform: scale(1.06); box-shadow: var(--cs-soft-hi); }
-.cs-close .cg-skip { flex: none; display: flex; justify-content: center; margin-top: 10px; }
 
 /* C · This or that */
 .cs-close .cg-csubj { flex: none; align-self: center; display: flex; align-items: center; gap: 10px; height: 64px; max-width: 100%; padding: 0 18px 0 8px; border-radius: 99px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
@@ -137,9 +115,8 @@
 .cs-close .cg-dq { align-items: center; margin-top: 14px; }
 .cs-close .cg-subj.cg-small .cg-nm { margin-top: -14px; }
 .cs-close .cg-dstage { position: relative; flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
-.cs-close .cg-fl { z-index: 5; display: flex; flex-direction: column; align-items: center; padding: 6px 10px 12px; border-radius: 24px; background: color-mix(in oklch, var(--cs-field) 30%, var(--cs-paper)); box-shadow: var(--cs-soft-hi); touch-action: none; user-select: none; cursor: grab; will-change: transform; }
+.cs-close .cg-fl { z-index: 5; display: flex; flex-direction: column; align-items: center; padding: 6px 10px 12px; border-radius: 24px; background: color-mix(in oklch, var(--cs-field) 30%, var(--cs-paper)); box-shadow: var(--cs-soft-hi); user-select: none; will-change: transform; }
 .cs-close .cg-fl .cg-nm { margin-top: -18px; }
-.cs-close .cg-fl.cg-held { cursor: grabbing; }
 .cs-close .cg-queue { flex: none; display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 10px 0 4px; border-radius: 99px; background: color-mix(in oklch, var(--cs-ink) 4%, var(--cs-paper)); }
 .cs-close .cg-queue small { margin-left: 6px; font-size: 12px; font-weight: 620; color: var(--cs-mute); white-space: nowrap; }
 .cs-close .cg-zones { flex: none; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 24px; }
@@ -168,3 +145,24 @@
 .cs-close .cg-endacts { flex: none; display: grid; gap: 8px; margin-top: 14px; }
 .cs-close .cg-done { align-self: center; margin: 40px 18px; padding: 30px 18px 16px; }
 .cs-close .cg-done p { margin-top: 10px; color: var(--cs-ink-2); }
+
+/* A laptop (openspec club-games-nyt; public/demo/mockups-close-layout.html, A): the board is no taller than the screen
+   allows, and Pick the closest sits side by side: you and the question on the left, the four on the right. */
+@media (min-width: 900px) {
+  .cs-close { width: 100%; display: flex; justify-content: center; }
+  .cs-close .cg { max-width: 980px; height: clamp(540px, calc(100dvh - 250px), 680px); }
+  .cs-close .cg-a-four .cg-md { width: min(150px, calc((clamp(540px, 100dvh - 250px, 680px) - 340px) / 2)); height: min(150px, calc((clamp(540px, 100dvh - 250px, 680px) - 340px) / 2)); }
+  .cs-close .cg-a-you .cg-md { width: 132px; height: 132px; }
+  .cs-close .cg-game:not([data-way="A"]) { width: 100%; max-width: 440px; margin: 0 auto; }
+  /* public/demo/mockups-close-left.html, B: the question heads the board on a pill, you stand in a tall tile
+     (the ::before) beside the four, Not sure under you. */
+  .cs-close .cg-game[data-way="A"] { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: auto 1fr auto auto 1fr; column-gap: 10px; padding: 14px 28px 14px; }
+  .cs-close .cg-game[data-way="A"]::before { content: ""; grid-column: 1; grid-row: 2 / -1; border-radius: 14px; background: color-mix(in oklch, var(--cs-field) 40%, var(--cs-paper)); }
+  .cs-close .cg-game > .cg-a-q { grid-column: 1 / -1; grid-row: 1; justify-self: start; display: inline-flex; align-items: center; height: 58px; margin: 0 0 14px; padding: 0 26px; border-radius: 99px; background: var(--cs-paper); box-shadow: var(--cs-soft); font-size: 28px; line-height: 1; white-space: nowrap; }
+  .cs-close .cg-a-you { grid-column: 1; grid-row: 3; align-items: center; }
+  .cs-close .cg-a-you .cg-nm { margin-top: -16px; }
+  .cs-close .cg-game > .cg-a-four { grid-column: 2; grid-row: 2 / -1; margin: 0; }
+  .cs-close .cg-a-foot { grid-column: 1; grid-row: 4; align-self: start; justify-content: center; margin-top: 22px; }
+  .cs-close .cg-a-foot .cg-btn.cg-out { height: 42px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+  .cs-close .cg-a-foot .cg-btn { flex: none; min-width: 150px; }
+}

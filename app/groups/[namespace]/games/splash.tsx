@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { GameIcon } from '@/components/campus/game-icons';
+import type { Game } from '@/lib/games/store';
 
 // The splash before each game (openspec club-games-nyt D3), NYT style: the game's mark, its name in large serif, one line,
 // How to play and Play, then the date, the round and the club. The first time a person opens a game, How to play opens
 // by itself. Play moves into the game on the same page, with no round trip.
 
 export type SplashInfo = {
-  game: 'close' | 'tot' | 'go'; title: string; line: string; how: [string, string, string];
+  game: Game; title: string; line: string; how: [string, string, string];
   date: string; round: number; club: string;
   /** Classmates who played today: animal faces only, and how many. */
   faces: string[]; played: number;

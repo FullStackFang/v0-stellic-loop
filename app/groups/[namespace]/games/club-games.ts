@@ -12,7 +12,7 @@ export type ClubGames = {
   club: { orgId: string; loopId: string; namespace: string; name: string };
   group: { namespace: string; slug: string; orgName: string };
   tile: TileProps; manager: boolean; money: boolean;
-  /** A member; otherwise a placed classmate who has not joined, who sees "Join the club". */
+  /** A member; otherwise a placed classmate who has not joined, who plays the games and sees the rest of the club locked. */
   member: boolean;
   /** The person's own contact placed in the club, which their answers are from: null when they have none. */
   mine: string | null;
@@ -41,7 +41,8 @@ export async function clubGames(principal: Principal, route: GroupRoute): Promis
   }
   const listed = (await myClubs(db(), principal.personId)).find(each => each.namespace === club.namespace);
   if (!listed || listed.member) return 'closed';
-  const picture = (await groupPictures(db(), [club.loopId]).catch(() => new Map<string, string>())).get(club.loopId) ?? null;
-  return { ...base, group: { namespace: club.namespace, slug: ROOT_SLUG, orgName: club.name }, tile: { scope, picture, pane: null }, money: false, manager: false, member: false, canStart: false, inside: [] };
+  // `money`: whether the head shows Dues, locked, as a member would see it.
+  const [pictures, money] = await Promise.all([groupPictures(db(), [club.loopId]).catch(() => new Map<string, string>()), duesReady(db()).catch(() => false)]);
+  return { ...base, group: { namespace: club.namespace, slug: ROOT_SLUG, orgName: club.name }, tile: { scope, picture: pictures.get(club.loopId) ?? null, pane: null }, money, manager: false, member: false, canStart: false, inside: [] };
 }
 

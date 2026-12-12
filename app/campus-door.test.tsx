@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { makePerson, openTestDb, type TestDb } from '@/test/db';
-import type { Principal } from '@/lib/emba/access';
+import { authenticate, type Principal } from '@/lib/emba/access';
+import { makeClub } from '@/lib/clubs/official';
 import { withPortalTestSession } from '@/lib/emba/portal-session';
 import { DoorSignIn } from '@/components/campus/door-sign-in';
 import { listCampuses } from '@/lib/campus/listings';
@@ -96,6 +97,15 @@ describe('the door', () => {
   });
   it('signed in from no school, goes to the games (public/demo/mockups-any-email.html, B)', async () => {
     await expect(withPortalTestSession(await signedIn('Omar', 'omar@gmail.com'), () => FrontDoor())).rejects.toEqual(sentTo('/c/doodles'));
+  });
+  it('signed in from no school but on a club’s class list, goes to that club’s games (public/demo/mockups-classmate-games-only.html)', async () => {
+    const row = await makePerson(t.db, 'Owner');
+    await t.db.query("insert into emba_identity(issuer,subject,person_id,verified_at) values('https://issuer.test',$1,$2,now())", [row.id, row.id]);
+    const owner = (await authenticate(t.db, 'test', async () => ({ issuer: 'https://issuer.test', subject: row.id, expiresAt: Date.parse('2099-01-01'), verifiedEmail: 'owner@example.test' })))!;
+    vi.stubEnv('LOOP_PILOT_OWNER_SUBJECTS', owner.subject);
+    await t.db.query("insert into contact (email, name, cohort, source) values ('jo@gmail.com', 'Jo J', 'emba-nyc-2027', 'directory')");
+    await makeClub(t.db, { principal: owner, personId: owner.personId, admin: true }, { cohort: 'emba-nyc-2027', name: 'EMBA NYC 2027', namespace: 'emba-nyc-2027' });
+    await expect(withPortalTestSession(await signedIn('Jo', 'jo@gmail.com'), () => FrontDoor())).rejects.toEqual(sentTo('/groups/emba-nyc-2027/games'));
   });
   it('/sign-in is the same door', async () => {
     render(await DoorPage({ routing: 'path' }));

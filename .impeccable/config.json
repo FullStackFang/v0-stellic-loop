@@ -90,6 +90,24 @@
         ],
         "createdAt": "2026-12-11T14:11:18.005Z",
         "reason": "Founder-approved NYT Games mockup (memory know-your-class-nyt-look): its paper colours are the chosen palette; this session only repointed its font url"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "public/demo/mockups-classmate-games-only.html"
+        ],
+        "createdAt": "2026-12-12T04:46:01.413Z",
+        "reason": "Claude triage: flagged lines are phone device frames (padding lives on the clock/bar inside) and a row inside the 14px-padded .know card; mockup only"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "public/demo/mockups-classmate-games-only.html"
+        ],
+        "createdAt": "2026-12-12T04:46:01.994Z",
+        "reason": "Claude triage: the 'outer cards' are mock device/browser frames around app screens, not UI cards; mockup only"
       }
     ]
   }

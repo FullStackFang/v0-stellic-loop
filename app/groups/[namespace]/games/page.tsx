@@ -4,16 +4,19 @@ import { isAdmin } from '@/lib/campus/admin';
 import { groupHandle, groupHref, type GroupRoute } from '@/lib/emba/group-path';
 import type { GameRow } from '@/lib/games/today';
 import { GameIcon } from '@/components/campus/game-icons';
-import { JoinClub } from '@/app/groups/join-club';
+import { ClassMap } from '@/components/campus/class-map';
+import { db } from '@/lib/db';
+import { classMap } from '@/lib/games/class-map';
 import { GettingReady, loadGames, resultsOf } from './load';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * An official club's Games, as Today (openspec club-games-nyt D2, public/demo/mockups-know-your-class-nyt.html look C):
- * the date and the streak, one ruled row per game with its mark, a line, faces of classmates who played today (animals
+ * the date and the streak, one ruled row per game (Who's close, the class crossword, Class Bee, Class Strands, Fours, Team guesser), the class map to look at below them with its mark, a line, faces of classmates who played today (animals
  * only) and one pill, then the class map and when new questions come; the results card on top once the day is done,
- * and the groups in the club below. A classmate on the club's list who has not joined sees "Join the club" on every row.
+ * and the groups in the club below. A classmate on the club's list who has not joined plays too; only the head shows them
+ * the rest of the club locked.
  * Not found for any group that is not a top-level official club.
  */
 export default async function GamesPage({ params }: { params: Promise<GroupRoute> }) {
@@ -31,10 +34,10 @@ export default async function GamesPage({ params }: { params: Promise<GroupRoute
 
   // A member plays Who's close from their own contact on the list; the admin plays the organizer's version, with photos.
   const closeHref = mine ? `${base}/games/close` : isAdmin(principal) ? `/c/admin/close?club=${club.namespace}` : null;
-  const pill = (row: GameRow | null, href: string | null): ReactNode => {
-    if (!member) return <JoinClub namespace={club.namespace} />;
+  // Done for the day is never the end of Who's close: it always has another round, free (it fills the class map).
+  const pill = (row: GameRow | null, href: string | null, more: ReactNode = null): ReactNode => {
     if (!row || row.state === 'empty' || !href) return null;
-    if (row.state === 'done') return <span className="kg-done">Done</span>;
+    if (row.state === 'done') return <span className="kg-end"><span className="kg-done">Done</span>{more}</span>;
     return <Link className={`kg-btn kg-sm${row.state === 'part' ? ' kg-out' : ''}`} href={href}>{row.state === 'part' ? 'Finish' : 'Play'}</Link>;
   };
   const foot = (row: GameRow | null, empty: string) => {
@@ -45,15 +48,20 @@ export default async function GamesPage({ params }: { params: Promise<GroupRoute
       {row.faces.map((src, i) => <img key={i} className="kg-face" src={src} alt="" />)}
     </span><small>{row.state === 'part' ? `${row.done} of ${row.of} done` : `${row.played} played`}</small></>;
   };
-  const games3 = today?.games ?? null;
-  const tot = games3?.tot ?? null, go = games3?.go ?? null;
+  const games2 = today?.games ?? null;
   const rows = [
-    { key: 'close', name: 'Who’s close', line: 'Pick who’s closest. Eight quick ones.', row: games3?.close ?? null,
-      href: closeHref, empty: placed < 2 ? 'Not enough classmates yet' : member && !closeHref ? 'Sign in with the email the club’s list has for you to play' : '' },
-    { key: 'tot', name: 'This or that', row: tot, href: `${base}/games/this-or-that`, empty: 'No questions today',
-      line: today?.next.tot ? `${today.next.tot}${tot && tot.of - tot.done > 1 ? ` And ${tot.of - tot.done - 1} more.` : ''}` : tot?.state === 'done' ? 'That’s today’s. More at midnight.' : 'What the class likes, two sides at a time.' },
-    { key: 'go', name: 'Would you go', row: go, href: `${base}/games/would-you-go`, empty: 'No plans to ask about today',
-      line: go && go.of ? `${go.of === 1 ? 'One plan' : `${go.of} plans`} from classmates.` : 'Plans from classmates.' },
+    { key: 'close', name: 'Who’s close', line: 'Pick who’s closest. Eight quick ones.', row: games2?.close ?? null,
+      href: closeHref, more: closeHref && <Link className="kg-btn kg-sm kg-out" href={closeHref}>Play more</Link>, empty: placed < 2 ? 'Not enough classmates yet' : member && !closeHref ? 'Sign in with the email the club’s list has for you to play' : '' },
+    { key: 'xw', name: 'Class crossword', line: 'Classmates’ first names, clued by who they are.', row: games2?.xw ?? null,
+      href: `${base}/games/crossword`, more: null, empty: 'Not enough classmates yet' },
+    { key: 'bee', name: 'Class Bee', line: 'Seven letters. Find every classmate you can spell.', row: games2?.bee ?? null,
+      href: `${base}/games/bee`, more: null, empty: 'Not enough classmates yet' },
+    { key: 'strands', name: 'Class Strands', line: 'A board of letters hiding classmates who share something.', row: games2?.strands ?? null,
+      href: `${base}/games/strands`, more: null, empty: 'Not enough classmates yet' },
+    { key: 'fours', name: 'Fours', line: 'Sixteen classmates. Four groups of four.', row: games2?.fours ?? null,
+      href: `${base}/games/fours`, more: null, empty: 'Not enough classmates yet' },
+    { key: 'team', name: 'Team guesser', line: 'Five classmates. Which team is each on?', row: games2?.team ?? null,
+      href: `${base}/games/teams`, more: null, empty: 'Not enough classmates yet' },
   ] as const;
 
   return <div className="gt gt-people">
@@ -71,15 +79,15 @@ export default async function GamesPage({ params }: { params: Promise<GroupRoute
           {rows.map(each => <section key={each.key} className="kg-row" aria-label={each.name}>
             <GameIcon game={each.key} className="kg-ic" />
             <div><h2 className="kg-nm kg-disp">{each.name}</h2><p className="kg-ds">{each.line}</p></div>
-            <div className="kg-ft">{member ? foot(each.row, each.empty) : null}{pill(each.row, each.href)}</div>
+            <div className="kg-ft">{foot(each.row, each.empty)}{pill(each.row, each.href, each.more)}</div>
           </section>)}
-          <section className="kg-row" aria-label="Class map">
-            <GameIcon game="map" className="kg-ic" />
-            <div><h2 className="kg-nm kg-disp">Class map</h2><p className="kg-ds">What everyone’s answers built.</p></div>
-            <div className="kg-ft">{today && <small>{today.map}% filled in</small>}
-              {member ? <Link className="kg-btn kg-sm kg-out" href={`${base}/games/map`}>Open</Link> : <JoinClub namespace={club.namespace} />}</div>
-          </section>
         </div>
+        {/* The class map is to look at, not a game: a small picture of it under the games (the results card has its own). */}
+        {today && !today.allDone && <Link className="kg-mini kg-map-view" href={`${base}/games/map`}>
+          <span className="kg-mm"><ClassMap mini data={await classMap(db(), club, mine, today.day)} /></span>
+          <span><b>Class map</b><small>What everyone’s answers built · {today.map}% filled in</small></span>
+          <span className="kg-btn kg-sm kg-out">View</span>
+        </Link>}
         {today && !today.allDone && <span className="kg-note">New questions in {today.nextIn}</span>}
         {subs}
       </div>

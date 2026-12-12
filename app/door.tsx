@@ -10,6 +10,8 @@ import { campusRewards, groupRewardFor } from '@/lib/campus/rewards';
 import { campusViewer, lookingAt } from '@/lib/campus/session';
 import { dayLabel, timeLabel } from '@/lib/campus/time';
 import { DOODLES_PAGE } from '@/lib/campus/doodles';
+import { myClubs } from '@/lib/clubs/official';
+import { gamesHref } from '@/lib/clubs/bar';
 
 /**
  * One school's ticket for the pitch: an event of this week, the first that has a group reward if any has, with that
@@ -49,6 +51,9 @@ export async function FrontDoor() {
   const viewer = await campusViewer();
   if (viewer?.campus) redirect(`/c/${(await lookingAt() ?? viewer.campus).slug}`);
   if (viewer?.admin) { const [first] = await listCampuses(db()); if (first) redirect(`/c/${first.slug}`); }
+  // Signed in at no school but on a club's class list: that club's games (public/demo/mockups-classmate-games-only.html).
+  const [club] = viewer ? await myClubs(db(), viewer.personId).catch(() => []) : [];
+  if (club) redirect(gamesHref(club.namespace));
   // Signed in at no school: the games are theirs, and the thanks is there (public/demo/mockups-any-email.html, B).
   if (viewer) redirect(DOODLES_PAGE);
   return <CampusShell><DoorPage routing="hash" /></CampusShell>;

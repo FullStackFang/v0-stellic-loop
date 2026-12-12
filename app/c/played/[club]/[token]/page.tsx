@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { GAMES } from '@/lib/games/store';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
@@ -8,7 +9,7 @@ import '@/app/groups/[namespace]/games/games.css';
 export const dynamic = 'force-dynamic';
 
 type Params = { params: Promise<{ club: string; token: string }> };
-const ROWS = [['close', 'Who’s close'], ['tot', 'This or that'], ['go', 'Would you go']] as const;
+const ROWS = GAMES;
 const dateOf = (day: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${day}T12:00:00Z`));
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {

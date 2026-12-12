@@ -136,6 +136,22 @@ export async function placedIn(q: Q, personId: string, scope: Scope): Promise<bo
 }
 
 /**
+ * The official club whose class list holds an email address, by name and address, or null: on a deal page, where a
+ * classmate is known only by the email they said I'm in with (public/demo/mockups-classmate-games-only.html, 1).
+ */
+export async function clubOfEmail(q: Q, email: string): Promise<{ namespace: string; name: string } | null> {
+  const { rows: [row] } = await q.query<{ namespace: string; name: string }>(
+    `select a.namespace, coalesce(l.name, o.name) as name from contact c
+       join group_contact gc on gc.contact_id = c.id
+       join group_official g on g.org_id = gc.org_id and g.loop_id = gc.loop_id
+       join emba_loop l on l.org_id = g.org_id and l.id = g.loop_id and l.parent_id is null
+       join emba_organization o on o.id = g.org_id
+       join emba_group_address a on a.org_id = g.org_id and a.loop_id = g.loop_id and a.retired_at is null
+      where c.email = $1 order by a.namespace limit 1`, [email.trim().toLowerCase()]);
+  return row ?? null;
+}
+
+/**
  * One press to join (design D3): only for an official club, only for a person placed in it who holds no role there.
  * Someone the club's organizers removed is refused, as when they ask to join again. Already a member: nothing changes.
  */

@@ -20,9 +20,9 @@ export async function clubDoor(principal: Principal, route: GroupRoute, here: Su
     if (!club || !mine || mine.member) return null;
     const scope = { orgId: club.orgId, loopId: club.loopId }, picture = (await groupPictures(db(), [club.loopId])).get(club.loopId) ?? null;
     return <div className="gt gt-people">
-      <SuiteHead official group={{ namespace: club.namespace, slug: ROOT_SLUG, orgName: club.name }} base={groupPath(club.namespace)} here={here} manager={false} money={false} tile={{ scope, picture, pane: null }} />
+      <SuiteHead official locked group={{ namespace: club.namespace, slug: ROOT_SLUG, orgName: club.name }} base={groupPath(club.namespace)} here={here} manager={false} money={false} tile={{ scope, picture, pane: null }} />
       <section className="ck-door" aria-label="Join the club">
-        <p><b>You’re on the {club.name} list</b>Join to see the club’s plans, its groups and its games.</p>
+        <p><b>You’re on the {club.name} list</b>The games are open to you now. Join to see the club’s plans and its groups.</p>
         <JoinClub namespace={club.namespace} />
       </section>
     </div>;

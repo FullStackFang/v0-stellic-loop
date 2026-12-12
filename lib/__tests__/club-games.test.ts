@@ -2,23 +2,19 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makePerson, openTestDb, type TestDb } from '@/test/db';
 import { authenticate } from '@/lib/emba/access';
-import { findCampus } from '@/lib/campus/listings';
-import { postIntent } from '@/lib/campus/intents';
 import { makeClub } from '@/lib/clubs/official';
 import { forgetLinkTries, linkContact } from '@/lib/people/contacts';
-import { saveStated, profile } from '@/lib/people/group-profile';
-import { dayOf, dayStart, hoursLeft, untilMidnight } from '@/lib/games/clock';
-import { addQuestion, BIT, gamesReady, markPlayed, orEmpty, playedDays, recordAnswer, stopQuestion } from '@/lib/games/store';
+import { dayOf, hoursLeft, untilMidnight } from '@/lib/games/clock';
+import { ALL, BIT, gamesReady, markPlayed, orEmpty, playedDays } from '@/lib/games/store';
 import { streaks } from '@/lib/games/streak';
-import { answerTot, splitOf, totQueue } from '@/lib/games/this-or-that';
-import { answerGo, goQueue } from '@/lib/games/would-you-go';
 import { today } from '@/lib/games/today';
-import { settles, starterQuestions, unsureFields, writeByModel, writeClubQuestions } from '@/lib/games/questions';
+import { dailyWordGames } from '@/lib/games/word-games';
+import { answerOf, candidatesOf, clueOf, crosswordOf, dailyCrossword, type Candidate, type Crossword } from '@/lib/games/crossword';
 import { sharedDay, shareToken } from '@/lib/games/share';
 import { classMap, layout } from '@/lib/games/class-map';
 import { createInnerGroup } from '@/lib/emba/group-tree';
 
-// Spec: openspec/changes/club-games-nyt/specs/club-daily-games and game-questions.
+// Spec: openspec/changes/club-games-nyt/specs/club-daily-games; the class crossword: public/demo/mockups-class-crossword.html.
 vi.mock('server-only', () => ({}));
 let t: TestDb;
 beforeAll(async () => { t = await openTestDb(); });
@@ -31,7 +27,7 @@ beforeEach(async () => {
 
 const TZ = 'America/New_York';
 const NOW = new Date('2026-12-11T17:00:00Z'); // noon on Friday in New York
-const SINCE = dayStart(TZ, NOW), DAY = dayOf(TZ, NOW);
+const DAY = dayOf(TZ, NOW);
 
 async function person(email: string) {
   const row = await makePerson(t.db, email.split('@')[0]);
@@ -56,7 +52,36 @@ async function world(n = 6) {
   }
   return { owner, club, people };
 }
-const tot = (club: { orgId: string; loopId: string }, words: string, at = NOW) => addQuestion(t.db, club, { kind: 'this_or_that', words, left: 'Left', right: 'Right', madeBy: 'starter', checks: { field: 'does', sure: 0 } }, at);
+/** Who the class list says the first classmates are: names that cross, with a title, an employer and a place. */
+const CLASS = [['Tamir', 'Product lead', 'Halo Health', 'Brooklyn'], ['Priya', 'VP, Strategy', 'Pfizer', 'Hoboken'], ['Bhavani', 'Engineering manager', 'Datadog', 'Manhattan'],
+  ['Kofi', 'Consultant', 'McKinsey', 'Queens'], ['Lena', 'Brand director', 'Coach', 'Manhattan'], ['Marco', 'Founder', 'Forno Group', 'Brooklyn'], ['Yuki', 'Data scientist', 'Netflix', 'Manhattan'], ['Dan', 'Owner', 'Ruiz Freight', 'Queens']];
+async function named(people: { contactId: string }[]) {
+  for (const [i, p] of people.entries()) {
+    const [first, title, employer, location] = CLASS[i % CLASS.length];
+    await t.db.query('update contact set name = $2, title = $3, employer = $4, location = $5 where id = $1', [p.contactId, `${first} Person`, title, employer, location]);
+  }
+}
+/** Every run of two or more filled squares, across and down, is exactly one answer: no two names touch but where they cross. */
+function wellFormed(x: Crossword) {
+  const at = new Map<string, string>();
+  for (const e of x.entries) for (let i = 0; i < e.answer.length; i++) {
+    const k = e.across ? `${e.r},${e.c + i}` : `${e.r + i},${e.c}`;
+    expect(at.get(k) ?? e.answer[i]).toBe(e.answer[i]);
+    at.set(k, e.answer[i]);
+  }
+  const runs: string[] = [];
+  for (const across of [true, false]) for (let a = 0; a < (across ? x.rows : x.cols); a++) {
+    let run = '', start = 0;
+    for (let b = 0; b <= (across ? x.cols : x.rows); b++) {
+      const ch = at.get(across ? `${a},${b}` : `${b},${a}`);
+      if (ch) { if (!run) start = b; run += ch; continue; }
+      if (run.length > 1) runs.push(`${across ? 'A' : 'D'}${across ? a : start},${across ? start : a}:${run}`);
+      run = '';
+    }
+  }
+  expect(runs.sort()).toEqual(x.entries.map(e => `${e.across ? 'A' : 'D'}${e.r},${e.c}:${e.answer}`).sort());
+  for (const e of x.entries) expect([e.r, e.c].every(v => v >= 0) && (e.across ? e.c + e.answer.length <= x.cols : e.r + e.answer.length <= x.rows)).toBe(true);
+}
 
 describe('the tables', () => {
   it('says ready once the migration has run, and reads as empty before', async () => {
@@ -65,21 +90,11 @@ describe('the tables', () => {
     expect(await orEmpty(gone, 'empty')).toBe('empty');
   });
 
-  it('replaces an answer given again, and keeps the other games’ bits on a day', async () => {
+  it('keeps the other games’ bits on a day', async () => {
     const { club, people: [a] } = await world(2);
-    const id = (await tot(club, 'Dinner or drinks?'))!;
-    await recordAnswer(t.db, id, a.personId, 'left', NOW);
-    await recordAnswer(t.db, id, a.personId, 'right', NOW);
-    expect((await t.db.query('select side from game_answer where question_id = $1', [id])).rows).toEqual([{ side: 'right' }]);
     await markPlayed(t.db, a.personId, club, DAY, BIT.close);
-    await markPlayed(t.db, a.personId, club, DAY, BIT.go);
-    expect(await playedDays(t.db, a.personId, club)).toEqual([{ day: DAY, played: BIT.close | BIT.go }]);
-  });
-
-  it('asks the same This or that words once in a club', async () => {
-    const { club } = await world(2);
-    expect(await tot(club, 'Dinner or drinks?')).toBeTruthy();
-    expect(await tot(club, 'dinner or drinks?')).toBeNull();
+    await markPlayed(t.db, a.personId, club, DAY, BIT.xw);
+    expect(await playedDays(t.db, a.personId, club)).toEqual([{ day: DAY, played: BIT.close | BIT.xw }]);
   });
 });
 
@@ -100,146 +115,86 @@ describe('the streak', () => {
   });
 });
 
-describe('This or that', () => {
-  it('shows the split from five picks, "a few" under three a side, and never counts skips', () => {
-    expect(splitOf(2, 2)).toBeNull();
-    expect(splitOf(13, 7)).toEqual({ n: 20, left: 65, right: 35 });
-    expect(splitOf(4, 2)).toEqual({ n: 6, left: 67, right: 'few' });
+describe('the class crossword', () => {
+  const people: Candidate[] = CLASS.map(([first, title, employer, location]) => ({ word: answerOf(first)!, clue: clueOf({ title, employer, location })!, name: first, face: '/animals/x.webp' }));
+
+  it('crosses five or six names on a grid that fits a phone, the same all day for the class and new the next day', () => {
+    const x = crosswordOf(people, 'club:2026-12-11')!;
+    expect(x.entries.length).toBeGreaterThanOrEqual(5);
+    expect(x.entries.length).toBeLessThanOrEqual(6);
+    expect(Math.max(x.rows, x.cols)).toBeLessThanOrEqual(9);
+    wellFormed(x);
+    expect(crosswordOf(people, 'club:2026-12-11')).toEqual(x);
+    const days = ['2026-12-12', '2026-12-13', '2026-12-14'].map(day => crosswordOf(people, `club:${day}`)!);
+    for (const other of days) wellFormed(other);
+    expect(days.some(other => JSON.stringify(other) !== JSON.stringify(x))).toBe(true);
+    // Numbered in reading order, across first.
+    const starts = x.entries.map(e => e.r * 100 + e.c), ns = x.entries.map(e => e.n);
+    for (const [i, e] of x.entries.entries()) expect(x.entries.filter(o => starts[x.entries.indexOf(o)] < e.r * 100 + e.c).every(o => o.n < ns[i])).toBe(true);
   });
 
-  it('gives three a day, oldest first, never one answered, then marks the game played', async () => {
-    const { club, people: [a] } = await world(2);
-    for (const [i, words] of ['One?', 'Two?', 'Three?', 'Four?'].entries()) await tot(club, words, new Date(NOW.getTime() - (10 - i) * 60_000));
-    const first = await totQueue(t.db, a.personId, club, SINCE);
-    expect(first.cards.map(card => card.words)).toEqual(['One?', 'Two?', 'Three?']);
-    for (const card of first.cards.slice(0, 2)) await answerTot(t.db, a.personId, club, { questionId: card.id, side: 'left', day: DAY, since: SINCE }, NOW);
-    expect(await playedDays(t.db, a.personId, club)).toEqual([]);
-    const last = await answerTot(t.db, a.personId, club, { questionId: first.cards[2].id, side: 'skip', day: DAY, since: SINCE }, NOW);
-    expect(last.done).toBe(true);
-    expect((await totQueue(t.db, a.personId, club, SINCE)).cards).toEqual([]);
-    expect(await playedDays(t.db, a.personId, club)).toEqual([{ day: DAY, played: BIT.tot }]);
-    const four = (await t.db.query<{ id: string }>("select id from game_question where words = 'Four?'")).rows[0].id;
-    await expect(answerTot(t.db, a.personId, club, { questionId: four, side: 'left', day: DAY, since: SINCE }, NOW)).rejects.toThrow(/all for today/);
+  it('gives no puzzle when too few names cross', () => {
+    expect(crosswordOf(people.slice(0, 2), 'x')).toBeNull();
+    expect(crosswordOf([], 'x')).toBeNull();
   });
 
-  it('takes a stopped question out of every queue', async () => {
-    const { club, people: [a] } = await world(2);
-    const id = (await tot(club, 'Dinner or drinks?'))!;
-    await stopQuestion(t.db, id, NOW);
-    expect((await totQueue(t.db, a.personId, club, SINCE)).cards).toEqual([]);
+  it('takes first names of three to eight letters, accents dropped, and clues them from the class list', () => {
+    expect([answerOf('José'), answerOf('Jean-Luc'), answerOf('O’Neil'), answerOf('Al'), answerOf('Bartholomew'), answerOf('J.'), answerOf('李')]).toEqual(['JOSE', 'JEANLUC', 'ONEIL', null, null, null, null]);
+    expect(clueOf({ title: 'VP, Strategy', employer: 'Pfizer', location: 'Hoboken' })).toBe('VP, Strategy at Pfizer · based in Hoboken');
+    expect(clueOf({ title: 'Partner, McKinsey', employer: 'McKinsey', location: null })).toBe('Partner, McKinsey');
+    expect(clueOf({ title: null, employer: null, location: 'Queens' })).toBe('Based in Queens');
+    expect(clueOf({ title: ' ', employer: null, location: null })).toBeNull();
+    // A clue that gives the name away is left out.
+    const left = candidatesOf([{ id: 'c1', personId: null, name: 'Tamir Person', preferred: null, title: 'Founder', employer: 'Tamir Labs', location: null } as never]);
+    expect(left).toEqual([]);
   });
-});
 
-describe('Would you go', () => {
-  it('offers open wants in the club the member did not post and is not in, two a day; I’m in joins via the game', async () => {
-    const { club, people: [a, b] } = await world(3);
-    const cornell = (await findCampus(t.db, 'cornell'))!;
-    const posted = [];
-    for (const title of ['Korean BBQ with a few of us', 'Run the bridge', 'Board games', 'Own want'])
-      posted.push((await postIntent(t.db, title === 'Own want' ? a.personId : b.personId, cornell, { title, group: club }, NOW)).id);
-    for (const [i, id] of posted.entries()) await addQuestion(t.db, club, { kind: 'would_you_go', words: 'x', intentId: id, madeBy: 'want' }, new Date(NOW.getTime() - (10 - i) * 60_000));
-    const queue = await goQueue(t.db, a.personId, club, SINCE, NOW);
-    expect(queue.cards.map(card => card.title)).toEqual(['Korean BBQ with a few of us', 'Run the bridge']);
-    expect(JSON.stringify(queue)).not.toContain(b.personId);
-    const joined = await answerGo(t.db, a.personId, club, { questionId: queue.cards[0].id, reply: 'in', day: DAY, since: SINCE }, NOW);
-    expect(joined).toEqual({ count: 2, done: false });
-    expect((await t.db.query('select via from campus_intent_member where intent_id = $1 and person_id = $2', [posted[0], a.personId])).rows).toEqual([{ via: 'game' }]);
-    const maybe = await answerGo(t.db, a.personId, club, { questionId: queue.cards[1].id, reply: 'maybe', day: DAY, since: SINCE }, NOW);
-    expect(maybe).toEqual({ count: 1, done: true });
-    expect((await t.db.query('select 1 from campus_intent_member where intent_id = $1 and person_id = $2', [posted[1], a.personId])).rows).toHaveLength(0);
-    expect(await playedDays(t.db, a.personId, club)).toEqual([{ day: DAY, played: BIT.go }]);
+  it('builds the club’s puzzle for the day from its class list, with animal faces and first names only', async () => {
+    const { club, people: list } = await world(8);
+    await named(list);
+    const x = (await dailyCrossword(t.db, club, DAY))!;
+    expect(x.entries.length).toBeGreaterThanOrEqual(4);
+    wellFormed(x);
+    expect(await dailyCrossword(t.db, club, DAY)).toEqual(x);
+    const sent = JSON.stringify(x);
+    for (const p of list) { expect(sent).not.toContain(p.contactId); expect(sent).not.toContain(p.personId); }
+    expect(sent).not.toMatch(/Person|@/);
+    for (const e of x.entries) expect(e.face).toMatch(/^\/animals\//);
   });
 });
 
 describe('Today', () => {
-  it('reads "1 of 2 done" with Finish for a part-played game, faces of classmates who played, and the results once all are done', async () => {
-    const { club, people: [a, b, c] } = await world(4);
-    const cornell = (await findCampus(t.db, 'cornell'))!;
-    for (const title of ['Tacos', 'Pool'])
-      await addQuestion(t.db, club, { kind: 'would_you_go', words: 'x', intentId: (await postIntent(t.db, c.personId, cornell, { title, group: club }, NOW)).id, madeBy: 'want' }, NOW);
-    await markPlayed(t.db, b.personId, club, DAY, BIT.go);
-    const [card] = (await goQueue(t.db, a.personId, club, SINCE, NOW)).cards;
-    await answerGo(t.db, a.personId, club, { questionId: card.id, reply: 'no', day: DAY, since: SINCE }, NOW);
-    const view = await today(t.db, { personId: a.personId, contactId: a.contactId, club, tz: TZ, placed: 4 }, NOW);
-    expect(view.games.go).toMatchObject({ state: 'part', done: 1, of: 2, played: 1 });
-    expect(view.games.go.faces).toHaveLength(1);
-    expect(view.games.go.faces[0]).toMatch(/^\/animals\//);
-    expect(view.games.tot.state).toBe('empty');
+  it('lists every game, with faces of classmates who played, and the results once all are done', async () => {
+    const { club, people: [a, b, ...rest] } = await world(8);
+    await named([a, b, ...rest]);
+    await markPlayed(t.db, b.personId, club, DAY, BIT.xw);
+    const view = await today(t.db, { personId: a.personId, contactId: a.contactId, club, tz: TZ, placed: 8 }, NOW);
+    expect(Object.keys(view.games).sort()).toEqual(['bee', 'close', 'fours', 'strands', 'team', 'xw']);
+    expect(view.games.xw).toMatchObject({ state: 'new', played: 1 });
+    expect(view.games.xw.faces).toHaveLength(1);
+    expect(view.games.xw.faces[0]).toMatch(/^\/animals\//);
+    expect(view.games.close.state).toBe('new');
     expect(view.allDone).toBe(false);
     expect(view.date).toBe('Friday, December 11');
-    const [rest] = (await goQueue(t.db, a.personId, club, SINCE, NOW)).cards;
-    await answerGo(t.db, a.personId, club, { questionId: rest.id, reply: 'in', day: DAY, since: SINCE }, NOW);
+    await markPlayed(t.db, a.personId, club, DAY, BIT.xw);
     await markPlayed(t.db, a.personId, club, DAY, BIT.close);
-    const done = await today(t.db, { personId: a.personId, contactId: a.contactId, club, tz: TZ, placed: 4 }, NOW);
+    const words = await dailyWordGames(t.db, club, DAY);
+    const most = await today(t.db, { personId: a.personId, contactId: a.contactId, club, tz: TZ, placed: 8 }, NOW);
+    // The word games the list can make today are still to play; one it cannot make waits on nothing.
+    expect(most.allDone).toBe(!(words.bee || words.strands || words.fours || words.team));
+    await markPlayed(t.db, a.personId, club, DAY, ALL);
+    const done = await today(t.db, { personId: a.personId, contactId: a.contactId, club, tz: TZ, placed: 8 }, NOW);
     expect(done.allDone).toBe(true);
+    if (words.bee) expect(done.grid.bee).toHaveLength(words.bee.names.length);
+    if (words.team) expect(done.grid.team).toHaveLength(5);
     expect([done.streak, done.best, done.days]).toEqual([1, 1, 1]);
-    expect(done.grid.go).toEqual([true, true]);
-    expect(JSON.stringify(done)).not.toMatch(/"(in|no|maybe|left|right)"/);
-  });
-});
-
-describe('questions from the agent', () => {
-  it('asks "Dinner or drinks?" from the starter set when the switch is off, and calls no model', async () => {
-    const { club } = await world(2);
-    const call = vi.fn();
-    const made = await writeClubQuestions(t.db, club, NOW, call);
-    expect(call).not.toHaveBeenCalled();
-    const { rows } = await t.db.query<{ words: string; made_by: string }>("select words, made_by from game_question where kind = 'this_or_that' order by words");
-    expect(rows.map(row => row.words)).toContain('Dinner or drinks?');
-    expect(rows.every(row => row.made_by === 'starter')).toBe(true);
-    expect(made.tot).toBe(rows.length);
-    // The next night asks nothing twice: only `when`'s second starter question is new.
-    await writeClubQuestions(t.db, club, NOW, call);
-    const { rows: after } = await t.db.query<{ words: string }>("select words from game_question where kind = 'this_or_that' order by words");
-    expect(after.map(row => row.words)).toEqual([...rows.map(row => row.words), 'Early or late?'].sort());
+    expect(done.grid.xw).toHaveLength((await dailyCrossword(t.db, club, DAY))!.entries.length);
+    expect(done.grid.close).toEqual([true]);
   });
 
-  it('caps a club at six live This or that questions', async () => {
-    const { club } = await world(2);
-    for (const words of ['A?', 'B?', 'C?', 'D?', 'E?']) await tot(club, words);
-    expect((await writeClubQuestions(t.db, club, NOW)).tot).toBe(1);
-  });
-
-  it('finds unsure fields: thin derived values, and stated against derived', () => {
-    const fields = unsureFields({ stated: { budget_cents: 2000 }, derived: { budget_cents: { value: 6000, n: 5 }, when: { value: [{ dow: 4, start: '19:00', times: 3 }], n: 4 }, size: null } as never });
-    expect(fields.map(each => each.field)).toEqual(['budget_cents', 'does', 'size']);
-    expect(fields[0]).toMatchObject({ guess: '$60', sure: 0.42 });
-    expect(starterQuestions(fields, new Set(['dinner or drinks?'])).map(each => each.words)).toEqual(['Under $25 or treat yourself?', 'A few of us or a big table?']);
-  });
-
-  it('drops a model question with a side over 24 letters, off-field or repeated, keeps the rest, and gives null on a failed call', async () => {
-    const unsure = [{ field: 'does' as const, guess: null, sure: 0 }];
-    const reply = JSON.stringify([
-      { words: 'Karaoke or quiz night?', left: 'Karaoke', right: 'Quiz night', field: 'does' },
-      { words: 'Bowling or something much longer?', left: 'Bowling', right: 'Something much much longer than this', field: 'does' },
-      { words: 'Early or late?', left: 'Early', right: 'Late', field: 'when' },
-      { words: 'Dinner or drinks?', left: 'Dinner', right: 'Drinks', field: 'does' },
-    ]);
-    const got = await writeByModel(unsure, ['Tacos'], new Set(['dinner or drinks?']), async () => reply);
-    expect(got?.map(each => each.words)).toEqual(['Karaoke or quiz night?']);
-    expect(await writeByModel(unsure, [], new Set(), async () => { throw new Error('down'); })).toBeNull();
-    expect(await writeByModel(unsure, [], new Set(), async () => 'not json')).toBeNull();
-  });
-
-  it('uses the model behind the switch, and falls back to the starter set when it fails', async () => {
-    vi.stubEnv('GAME_QUESTION_MODEL', 'on');
-    const { club } = await world(2);
-    await writeClubQuestions(t.db, club, NOW, async () => { throw new Error('down'); });
-    expect((await t.db.query("select 1 from game_question where words = 'Dinner or drinks?'")).rows).toHaveLength(1);
-  });
-
-  it('settles at 70% with 12 answers or after 14 days, and adds the answer to the profile', async () => {
-    expect(settles(13, 3, 1)).toEqual({ side: 'left', share: 0.81 });
-    expect(settles(7, 4, 3)).toBeNull();
-    expect(settles(3, 3, 14)).toEqual({ side: null, share: 0.5 });
-    const { club, people } = await world(16);
-    await saveStated(t.db, club.orgId, club.loopId, {}, null);
-    const id = (await addQuestion(t.db, club, { kind: 'this_or_that', words: 'Weeknight or weekend?', left: 'Weeknight', right: 'Weekend', madeBy: 'starter', checks: { field: 'when', sure: 0.33 } }, NOW))!;
-    for (const [i, p] of people.entries()) await recordAnswer(t.db, id, p.personId, i < 13 ? 'left' : 'right', NOW);
-    await writeClubQuestions(t.db, club, NOW);
-    const { rows: [q] } = await t.db.query<{ state: string; checks: { after: number; value: string } }>('select state, checks from game_question where id = $1', [id]);
-    expect(q).toMatchObject({ state: 'settled', checks: { after: 0.81, value: 'weeknight' } });
-    expect((await profile(t.db, club.orgId, club.loopId)).answered.when).toMatchObject({ value: 'weeknight', n: 16, source: 'answered', sure: { before: 0.33, after: 0.81 } });
+  it('has no crossword for a class of three', async () => {
+    const { club, people: [a] } = await world(3);
+    expect((await today(t.db, { personId: a.personId, contactId: a.contactId, club, tz: TZ, placed: 3 }, NOW)).games.xw.state).toBe('empty');
   });
 });
 
@@ -247,15 +202,13 @@ describe('sharing a day', () => {
   it('opens that member’s squares for that day only; the token cannot be moved to another person or day, and holds no answers', async () => {
     vi.stubEnv('SESSION_SECRET', 'a-test-secret-of-enough-length');
     const { club, people: [a, b] } = await world(3);
-    const id = (await tot(club, 'Dinner or drinks?'))!;
-    await recordAnswer(t.db, id, a.personId, 'left', NOW);
-    await markPlayed(t.db, a.personId, club, DAY, BIT.tot);
+    await markPlayed(t.db, a.personId, club, DAY, BIT.xw);
     await markPlayed(t.db, b.personId, club, DAY, BIT.close);
     const token = shareToken('emba-nyc-2027', DAY, a.personId);
     expect(token).not.toContain(a.personId);
     const shared = await sharedDay(t.db, 'emba-nyc-2027', token);
-    expect(shared).toEqual({ club: 'emba-nyc-2027', name: 'EMBA NYC 2027', day: DAY, grid: { close: [], tot: [true], go: [] } });
-    expect(JSON.stringify(shared)).not.toMatch(/left|right|Dinner|Drinks/);
+    expect(shared).toEqual({ club: 'emba-nyc-2027', name: 'EMBA NYC 2027', day: DAY, grid: { close: [], xw: [true], bee: [], strands: [], fours: [], team: [] } });
+    expect(JSON.stringify(shared)).not.toContain(a.personId);
     const [, sig] = token.split('.');
     expect(await sharedDay(t.db, 'emba-nyc-2027', `2026-12-10.${sig}`)).toBeNull();
     expect(await sharedDay(t.db, 'emba-nyc-2027', shareToken('emba-nyc-2027', DAY, b.personId).replace(/.$/, c => c === 'A' ? 'B' : 'A'))).toBeNull();

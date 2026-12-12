@@ -22,7 +22,7 @@ export type Loaded = { principal: Principal; games: ClubGames; base: string; tz:
 /**
  * What every page of a club's games starts with (openspec official-club D7, club-games-nyt D2): sign-in, the club's gate
  * (not found for anything but a top-level official club; the usual "unavailable" for anyone not on it), its head, and the
- * member's Today. `today` is null until the games' tables exist: the pages then say the games are getting ready.
+ * player's Today (a member's, or a listed classmate's who has not joined). `today` is null until the games' tables exist: the pages then say the games are getting ready.
  * Returns the page to draw instead when the person may not go on.
  */
 export async function loadGames(route: GroupRoute, here: string): Promise<Loaded | { stop: ReactNode }> {
@@ -37,8 +37,9 @@ export async function loadGames(route: GroupRoute, here: string): Promise<Loaded
     clubTz(db(), club), gamesReady(db()),
     db().query<{ placed: number }>('select count(*)::int as placed from group_contact where org_id = $1 and loop_id = $2', [club.orgId, club.loopId]),
   ]);
-  const head = <SuiteHead official group={group} base={base} here="games" manager={manager} money={money} tile={tile} />;
-  const now = ready && games.member ? await today(db(), { personId: principal.personId, contactId: games.mine, club, tz, placed }) : null;
+  // A classmate on the club's list who has not joined plays too; the head shows them the rest of the club locked.
+  const head = <SuiteHead official group={group} base={base} here="games" manager={manager} money={money} tile={tile} locked={!games.member} />;
+  const now = ready ? await today(db(), { personId: principal.personId, contactId: games.mine, club, tz, placed }) : null;
   return { principal, games, base, tz, placed, ready, today: now, head };
 }
 
@@ -60,8 +61,8 @@ export async function resultsOf(l: Loaded & { today: Today }): Promise<ReactNode
 }
 
 /** One game done for today while others are not, or with nothing to ask today (`none`). */
-export const DoneForToday = ({ l, name, none = false }: { l: Loaded & { today: Today }; name: string; none?: boolean }) => <section className="kg-res" aria-label={`${name} done`}>
-  <h1 className="kg-disp">{none ? `No ${name} today.` : `That’s today’s ${name}.`}</h1>
+export const DoneForToday = ({ l, name, none = false, all = false }: { l: Loaded & { today: Today }; name: string; none?: boolean; /** Played past the day's, and nothing is left at all. */ all?: boolean }) => <section className="kg-res" aria-label={`${name} done`}>
+  <h1 className="kg-disp">{all ? `That’s every ${name} for now.` : none ? `No ${name} today.` : `That’s today’s ${name}.`}</h1>
   <p className="kg-sub">New questions in {l.today.nextIn}.</p>
   <div className="kg-bts"><Link className="kg-btn" href={`${l.base}/games`}>Back to Today</Link></div>
 </section>;

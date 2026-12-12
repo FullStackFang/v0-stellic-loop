@@ -4,6 +4,7 @@ import { groupHandle } from '@/lib/emba/group-path';
 import type { TileProps } from '@/lib/emba/group-picture';
 import { GroupTile } from './group-picture';
 import { OfficialPill, RememberClub } from '@/components/campus/club';
+import { LockedSections } from './club-lock';
 import './suite.css';
 
 type Placed = { namespace: string; slug: string; orgName: string };
@@ -32,9 +33,23 @@ const Ico = ({ of }: { of: SuitePage }) => <svg className="gs-ico" viewBox="0 0 
  * An official club (openspec official-club D6) adds the "Official club" seal under its name and a dark Games section
  * after Tools, the last button of the phone's bottom bar. Only the marked top-level group passes `official`.
  */
-export function SuiteHead({ group, base, here, manager, money, tile, note, asking = 0, official = false }: { group: Placed; /** The group is an official club: the seal under its name, and Games. */ official?: boolean; base: string; here: SuitePage; manager: boolean; /** Dues are set up on this server: without them there is no Money page to link. */ money: boolean; tile: TileProps;
-  /** A few words beside the handle: how many people, or the days left. */ note?: string | null; /** How many people are asking to join, for someone who can let them in. */ asking?: number }) {
+export function SuiteHead({ group, base, here, manager, money, tile, note, asking = 0, official = false, locked = false }: { group: Placed; /** The group is an official club: the seal under its name, and Games. */ official?: boolean; base: string; here: SuitePage; manager: boolean; /** Dues are set up on this server: without them there is no Money page to link. */ money: boolean; tile: TileProps;
+  /** A few words beside the handle: how many people, or the days left. */ note?: string | null; /** How many people are asking to join, for someone who can let them in. */ asking?: number;
+  /** An official club seen by a classmate on its list who has not joined: Games open, the member's other sections locked. */ locked?: boolean }) {
   const on = (page: SuitePage) => here === page ? 'page' as const : undefined;
+  const games = official && <Link className="gs-games" href={`${base}/games`} aria-label="Games" aria-current={on('games')}><Ico of="games" /><b>Games</b><span>Who’s close</span></Link>;
+  if (official && locked) return <section className="gt-tk gt-head gt-ppl gt-suite"><div><RememberClub namespace={group.namespace} />
+    <header className="gt-plate"><GroupTile {...tile} name={group.orgName} />
+      <div><h1>{group.orgName}</h1><p className="gt-handle"><OfficialPill /><span>{groupHandle(group)}</span><em>You’re on the class list</em></p></div></header>
+    <nav className="gt-facts gs-locked" aria-label="Group sections">
+      <LockedSections namespace={group.namespace} club={group.orgName} sections={[
+        { label: 'Team', href: `${base}/team`, icon: <Ico of="team" /> },
+        { label: 'Members', href: base, icon: <Ico of="members" /> },
+        ...money ? [{ label: 'Dues', href: `${base}/money`, icon: <Ico of="money" /> }] : [],
+      ]} />
+      {games}
+    </nav>
+  </div></section>;
   return <section className="gt-tk gt-head gt-ppl gt-suite"><div>{official && <RememberClub namespace={group.namespace} />}
     <header className="gt-plate"><GroupTile {...tile} name={group.orgName} />
       <div><h1>{group.orgName}</h1><p className="gt-handle">{official && <OfficialPill />}<span>{groupHandle(group)}</span>{note && <em>{note}</em>}</p></div></header>
@@ -44,7 +59,7 @@ export function SuiteHead({ group, base, here, manager, money, tile, note, askin
       {manager && <Link href={`${base}/home`} aria-label="Home" aria-current={on('home')}><Ico of="home" /><b>Home</b><span>Needs you</span></Link>}
       {money && <Link href={`${base}/money`} aria-label={manager ? 'Money' : 'Dues'} aria-current={on('money')}><Ico of="money" /><b>{manager ? 'Money' : 'Dues'}</b><span>{manager ? 'Dues' : 'What you owe'}</span></Link>}
       {manager && <Link href={`${base}/tools`} aria-label="Tools" aria-current={on('tools')}><Ico of="tools" /><b>Tools</b><span>Works with</span></Link>}
-      {official && <Link className="gs-games" href={`${base}/games`} aria-label="Games" aria-current={on('games')}><Ico of="games" /><b>Games</b><span>Who’s close</span></Link>}
+      {games}
     </nav>
   </div></section>;
 }

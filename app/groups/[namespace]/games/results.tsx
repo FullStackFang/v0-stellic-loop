@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import type { Grid } from '@/lib/games/today';
+import { GAMES } from '@/lib/games/store';
 
 // Today's done (openspec club-games-nyt D9), in the Puzzle box look: the stats, a grid of squares in each game's colour
 // for what was played (never which side, which want or whom), the small class map, Share with the class, and the time to
@@ -10,7 +11,7 @@ import type { Grid } from '@/lib/games/today';
 
 export type Results = { days: number; streak: number; best: number; map: number; grid: Grid; nextIn: string; share: string };
 
-const ROWS = [['close', 'Who’s close'], ['tot', 'This or that'], ['go', 'Would you go']] as const;
+const ROWS = GAMES;
 
 /** One press: the phone's share sheet, or the link copied where there is none. */
 function Share({ path }: { path: string }) {

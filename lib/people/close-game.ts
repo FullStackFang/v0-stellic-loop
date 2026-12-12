@@ -17,8 +17,10 @@ export type GameDeck = {
   me: GamePerson | null;
   people: GamePerson[];
   groups: string[];
-  /** Pairs already answered, as `a.b` with the smaller id first, so they are not asked again. */
+  /** Pairs already answered, as `a.b` with the smaller id first: what fills the map. */
   known: string[];
+  /** Of those, the ones answered in the last COME_BACK_DAYS: not asked again yet. Older ones come back to be confirmed or changed. */
+  recent: string[];
   /** Pairs there could be: the whole class's for the organizer, the classmate's own for a member. For "Map n%". */
   possible: number;
 };
@@ -27,6 +29,9 @@ export type GameLevel = 0 | 2 | 3;
 
 export { pairOf };
 
+/** Ties can change, so an answer holds this long; then the pair comes back into the game, like a card due again. */
+export const COME_BACK_DAYS = 21;
+
 /** A club the game is played in: the top-level group whose placed contacts are the deck (openspec official-club D8). */
 export type GameClub = { orgId: string; loopId: string };
 
@@ -34,15 +39,15 @@ export type GameClub = { orgId: string; loopId: string };
  * One club's game. Everyone in it is a contact placed in the club, and the groups shown in rounds are the club's own
  * inner groups only. `asker` is the playing classmate's contact id in member mode, null for the organizer.
  */
-export async function gameDeck(q: Q, club: GameClub, asker: string | null): Promise<GameDeck> {
+export async function gameDeck(q: Q, club: GameClub, asker: string | null, now = new Date()): Promise<GameDeck> {
   const everyone = await placedContacts(q, club);
   const [{ rows: marks }, { rows: member }] = await Promise.all([
     asker
-      ? q.query<{ a: string; b: string }>(
-        `select m.from_id as a, m.to_id as b from contact_tie_mark m
+      ? q.query<{ a: string; b: string; at: Date }>(
+        `select m.from_id as a, m.to_id as b, m.updated_at as at from contact_tie_mark m
            join group_contact gb on gb.contact_id = m.to_id and gb.org_id = $2 and gb.loop_id = $3 where m.source = 'member' and m.from_id = $1`, [asker, club.orgId, club.loopId])
-      : q.query<{ a: string; b: string }>(
-        `select distinct m.from_id as a, m.to_id as b from contact_tie_mark m
+      : q.query<{ a: string; b: string; at: Date }>(
+        `select m.from_id as a, m.to_id as b, m.updated_at as at from contact_tie_mark m
            join group_contact ga on ga.contact_id = m.from_id and ga.org_id = $1 and ga.loop_id = $2
            join group_contact gb on gb.contact_id = m.to_id and gb.org_id = $1 and gb.loop_id = $2 where m.source = 'organizer'`, [club.orgId, club.loopId]),
     q.query<{ contact_id: string; key: string; name: string }>(
@@ -72,6 +77,7 @@ export async function gameDeck(q: Q, club: GameClub, asker: string | null): Prom
     people: everyone.filter(person => person.id !== asker).map(view),
     groups: kept.map(g => g.name),
     known: [...new Set(marks.map(row => pairOf(row.a, row.b)))],
+    recent: [...new Set(marks.filter(row => now.getTime() - new Date(row.at).getTime() < COME_BACK_DAYS * 864e5).map(row => pairOf(row.a, row.b)))],
     possible: asker ? Math.max(0, n - 1) : n * (n - 1) / 2,
   };
 }

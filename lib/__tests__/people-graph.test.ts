@@ -219,6 +219,9 @@ describe('who’s close game', () => {
     expect(await level(b, a)).toMatchObject({ level: 3, source: 'guess' });
     const deck = await gameDeck(t.db, home, a);
     expect([deck.mode, deck.me?.id, deck.people.map(p => p.id).sort(), deck.possible, deck.known]).toEqual(['member', a, [b, c].sort(), 2, [pairOf(a, b)]]);
+    // An answer holds three weeks, then the pair comes back to be confirmed or changed.
+    expect(deck.recent).toEqual([pairOf(a, b)]);
+    expect((await gameDeck(t.db, home, a, new Date(Date.now() + 22 * 864e5))).recent).toEqual([]);
     expect(deck.people.every(p => p.face.startsWith('/animals/'))).toBe(true);
     await sayTie(t.db, a, b, 0);
     expect(await level(a, b)).toMatchObject({ level: 3, source: 'guess' });

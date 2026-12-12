@@ -5,7 +5,7 @@
 .kg {
   --kg-ink: rgb(26 22 21); --kg-mute: rgb(96 88 84); --kg-bg: rgb(251 251 249); --kg-red: rgb(168 30 34);
   --kg-tile: rgb(239 239 230); --kg-tile-on: rgb(90 89 78); --kg-card: rgb(244 243 238); --kg-r: 14px;
-  --i-close: rgb(255 162 134); --i-tot: rgb(244 208 98); --i-go: rgb(166 212 199); --i-map: rgb(196 186 240);
+  --i-close: rgb(255 162 134); --i-xw: rgb(244 208 98); --i-bee: rgb(150 214 172); --i-strands: rgb(196 182 240); --i-fours: rgb(160 202 242); --i-team: rgb(242 176 204);
   --kg-serif: var(--font-serif4), Georgia, serif; --kg-ui: var(--font-archivo), Archivo, system-ui, sans-serif;
   position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px 14px 28px;
   color: var(--kg-ink); font-family: var(--kg-ui); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; background: var(--kg-bg);
@@ -65,7 +65,8 @@
 .kg .kg-meta span:first-child { font-weight: 760; }
 
 /* How to play: three lines on a sheet over the splash */
-.kg .kg-sheet { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: rgb(26 22 21 / .35); animation: kg-fade .18s ease both; }
+/* Over the club's phone tab bar (z-index 50 in suite.css), so Got it is never under it. */
+.kg .kg-sheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgb(26 22 21 / .35); animation: kg-fade .18s ease both; }
 .kg .kg-sheet > div { width: 100%; max-width: 480px; padding: 22px 22px 24px; border-radius: 20px 20px 0 0; background: #fff; animation: kg-up .28s cubic-bezier(.16, 1, .3, 1) both; }
 @media (min-width: 700px) { .kg .kg-sheet { align-items: center; } .kg .kg-sheet > div { border-radius: 20px; } }
 .kg .kg-sheet h2 { font-size: 26px; }
@@ -80,36 +81,12 @@
 .kg .kg-top .kg-ttl { flex: 1; font-size: 19px; }
 .kg .kg-ib { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 99px; color: var(--kg-ink); background: rgb(0 0 0 / .05); }
 .kg .kg-ib svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.kg .kg-q { margin-top: 22px; font-family: var(--kg-serif); font-size: 20px; line-height: 1.25; text-align: center; text-wrap: balance; }
-.kg .kg-tiles { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
-.kg .kg-tl { position: relative; overflow: hidden; min-height: 124px; display: grid; place-items: center; align-content: center; gap: 8px; padding: 12px 8px; border-radius: 10px; font-weight: 760; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--kg-ink); background: var(--kg-tile); transition: background-color .15s, color .15s, transform .12s; animation: kg-land .5s cubic-bezier(.16, 1, .3, 1) both; }
-.kg .kg-tl:nth-child(2) { animation-delay: .05s; } .kg .kg-tl:nth-child(3) { animation-delay: .1s; } .kg .kg-tl:nth-child(4) { animation-delay: .15s; }
-.kg .kg-tl:active { transform: scale(.97); }
-.kg .kg-tl[aria-pressed="true"] { color: #fff; background: var(--kg-tile-on); }
-.kg .kg-tl.kg-big { min-height: 200px; font-size: 17px; letter-spacing: .02em; text-transform: none; font-family: var(--kg-serif); font-weight: 700; }
-/* After Submit each side fills from the bottom to its share of the class */
-.kg .kg-tl .kg-fill { position: absolute; inset: auto 0 0; height: 0; background: rgb(0 0 0 / .1); transition: height .7s cubic-bezier(.16, 1, .3, 1); }
-.kg .kg-tl[aria-pressed="true"] .kg-fill { background: rgb(255 255 255 / .16); }
-.kg .kg-tl > :not(.kg-fill) { position: relative; }
-.kg .kg-tl .kg-pct { font-family: var(--kg-ui); font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; opacity: .8; }
-.kg .kg-left { display: flex; align-items: center; gap: 8px; margin: 18px 0 16px; font-family: var(--kg-serif); font-size: 15px; }
-.kg .kg-left i { width: 12px; height: 12px; border-radius: 99px; background: var(--kg-ink); }
-.kg .kg-left i[data-off] { background: rgb(0 0 0 / .14); }
 .kg .kg-play .kg-bts { display: flex; gap: 10px; }
 .kg .kg-play .kg-bts > * { min-width: 128px; }
 .kg .kg-said { min-height: 22px; margin-top: 12px; font-size: 13px; font-weight: 640; color: var(--kg-mute); text-align: center; }
 .kg .kg-said[role="alert"] { color: var(--kg-red); }
 @keyframes kg-land { from { opacity: 0; transform: translateY(8px) scale(.97); } }
-@media (prefers-reduced-motion: reduce) { .kg .kg-tl, .kg .kg-sheet, .kg .kg-sheet > div { animation: none; } .kg .kg-tl .kg-fill { transition: none; } }
-
-/* Would you go: the want on a filled card */
-.kg .kg-want { width: 100%; margin-top: 18px; padding: 22px 20px 20px; border-radius: var(--kg-r); background: var(--kg-card); text-align: center; animation: kg-land .5s cubic-bezier(.16, 1, .3, 1) both; }
-.kg .kg-want h2 { font-family: var(--kg-serif); font-size: 26px; line-height: 1.15; text-wrap: balance; }
-.kg .kg-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
-.kg .kg-tags span { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 99px; font-size: 12.5px; font-weight: 680; background: #fff; }
-.kg .kg-in { display: inline-flex; align-items: center; height: 28px; margin-top: 14px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 720; color: #fff; background: var(--kg-tile-on); }
-.kg .kg-go-bts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; width: 100%; margin-top: 18px; }
-.kg .kg-go-bts .kg-btn { min-width: 0; padding: 0 10px; }
+@media (prefers-reduced-motion: reduce) { .kg .kg-sheet, .kg .kg-sheet > div, .kg .kg-xw { animation: none; } }
 
 /* ---- Today's done: the results card ---- */
 .kg .kg-res { width: 100%; max-width: 440px; display: flex; flex-direction: column; padding: 16px 4px 8px; }
@@ -128,6 +105,7 @@
 .kg .kg-mini { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; margin-top: 14px; padding: 8px; border-radius: var(--kg-r); color: inherit; text-decoration: none; text-align: left; background: var(--kg-card); }
 .kg .kg-today .kg-mini { background: #fff; }
 .kg .kg-mini .kg-mm { position: relative; height: 70px; border-radius: 10px; overflow: hidden; background: #fff; }
+.kg .kg-map-view { grid-template-columns: 96px 1fr auto; padding-right: 14px; }
 .kg .kg-mini b { font-size: 15px; font-weight: 760; } .kg .kg-mini small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--kg-mute); }
 .kg .kg-res .kg-bts { margin-top: 18px; display: grid; gap: 8px; }
 .kg .kg-res .kg-bts .kg-btn { width: 100%; }
@@ -169,3 +147,108 @@
 .kg .cm-facts span { height: 26px; padding: 0 10px; border-radius: 99px; display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 680; background: rgb(241 238 234); }
 .kg .cm-facts .cm-said { color: rgb(130 20 28); background: rgb(158 26 34 / .1); }
 .kg .cm-go { width: 100%; justify-content: center; }
+/* Who's close is wider on a laptop: the board sits side by side (app/c/close/game.css). */
+@media (min-width: 900px) { .kg .kg-play:has(.cs-close) { max-width: 980px; } }
+/* Done, and Play more beside it (Who's close always has another round). */
+.kg .kg-end { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+
+/* ---- The class crossword (public/demo/mockups-class-crossword.html): names crossing on raised paper squares, the
+   clue you are on above the grid on a phone and the clue list beside it on a laptop. ---- */
+.kg .kg-play:has(.kg-xw) { max-width: 980px; }
+.kg .kg-xw { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 14px; animation: kg-land .5s cubic-bezier(.16, 1, .3, 1) both; }
+.kg .kg-xw-time { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 99px; font: 700 13px var(--kg-ui); font-variant-numeric: tabular-nums; color: var(--kg-bg); background: var(--kg-ink); }
+.kg .kg-xw-now { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 16px 6px 6px; border-radius: 99px; font-size: 14.5px; line-height: 1.3; background: oklch(90% 0.08 240); }
+.kg .kg-xw-n { flex: none; min-width: 40px; height: 40px; display: grid; place-items: center; border-radius: 99px; font-weight: 760; font-size: 13px; background: rgb(255 255 255 / .7); }
+.kg .kg-xw-body { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.kg .kg-xw-grid { --sq: min(46px, calc((100vw - 40px) / var(--cols) - 3px)); display: grid; grid-template-columns: repeat(var(--cols), var(--sq)); gap: 3px; }
+.kg .kg-xw-sq { position: relative; width: var(--sq); height: var(--sq); display: grid; place-items: center; border-radius: 6px; font: 760 calc(var(--sq) * .46) var(--kg-ui); text-transform: uppercase; color: var(--kg-ink); background: #fff; box-shadow: 0 1px 2px rgb(40 30 20 / .1), 0 6px 14px -8px rgb(40 30 20 / .3); transition: background-color .15s; }
+.kg .kg-xw-sq small { position: absolute; top: 2px; left: 4px; font-size: 10px; font-weight: 720; color: var(--kg-mute); }
+.kg .kg-xw-sq[data-on] { background: oklch(92% 0.06 240); }
+.kg .kg-xw-sq[data-at] { background: oklch(82% 0.11 240); }
+.kg .kg-xw-sq[data-ok] { background: oklch(88% 0.1 150); }
+.kg .kg-xw-gap { width: var(--sq); height: var(--sq); }
+.kg .kg-xw-in { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.kg .kg-xw-list { width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: var(--kg-r); background: var(--kg-card); }
+.kg .kg-xw-list h3 { margin: 4px 0 0 6px; font-size: 12.5px; font-weight: 760; color: var(--kg-mute); }
+.kg .kg-xw-clue { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 5px 14px 5px 6px; border-radius: 99px; text-align: left; font-size: 14px; line-height: 1.3; color: var(--kg-ink); background: #fff; }
+.kg .kg-xw-clue[aria-current="true"] { background: oklch(90% 0.08 240); }
+.kg .kg-xw-clue img { width: 40px; height: 40px; flex: none; }
+.kg .kg-xw-clue .kg-xw-len { margin-left: auto; padding-left: 8px; font-size: 12.5px; font-weight: 680; color: var(--kg-mute); white-space: nowrap; }
+.kg .kg-xw .kg-bts { display: flex; gap: 10px; }
+.kg .kg-xw-done { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; border-radius: 99px; font-weight: 720; background: oklch(88% 0.1 150); }
+@media (min-width: 900px) {
+  .kg .kg-xw-body { flex-direction: row; align-items: flex-start; justify-content: center; gap: 22px; }
+  .kg .kg-xw-grid { --sq: min(52px, calc(440px / var(--cols) - 3px)); }
+  .kg .kg-xw-list { width: 440px; }
+  .kg .kg-xw-now { display: none; }
+}
+
+/* The word games (word-games.tsx, public/demo/mockups-games-ideas.html): the board, then the classmates found beside it
+   on a laptop and under it on a phone. Every word said over the board keeps its own height, so nothing moves. */
+.kg .kg-play:has(.kg-wg) { max-width: 980px; }
+.kg .kg-wg { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 14px; animation: kg-land .5s cubic-bezier(.16, 1, .3, 1) both; }
+.kg .kg-wg-play { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.kg .kg-wg-side { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: var(--kg-r); background: var(--kg-card); }
+.kg .kg-wg-side h3 { margin: 2px 4px 4px; font: 700 18px var(--kg-serif); letter-spacing: -0.01em; }
+.kg .kg-wg-side > .kg-btn { align-self: center; margin-top: 4px; }
+.kg .kg-wg-bar { height: 8px; border-radius: 99px; overflow: hidden; background: rgb(0 0 0 / .08); } .kg .kg-wg-bar i { display: block; height: 100%; background: var(--kg-red); transition: width .3s; }
+.kg .kg-wg-who { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 5px 14px 5px 6px; border-radius: 99px; font-size: 14px; line-height: 1.3; background: #fff; }
+.kg .kg-wg-who img { width: 40px; height: 40px; flex: none; } .kg .kg-wg-who b { font-size: 15px; } .kg .kg-wg-who span { color: var(--kg-mute); }
+.kg .kg-wg-flash { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 680; color: var(--kg-bg); background: var(--kg-ink); }
+.kg .kg-wg-flash:empty { visibility: hidden; }
+.kg .kg-wg .kg-bts { display: flex; gap: 10px; }
+.kg .kg-wg .kg-bts > * { min-width: 100px; }
+
+/* Class Bee: the word being made, and seven hexagons, the middle one gold. */
+.kg .kg-bee-typed { display: flex; align-items: center; justify-content: center; height: 46px; font: 800 32px var(--kg-ui); letter-spacing: .05em; }
+.kg .kg-bee-typed::after { content: ""; width: 2px; height: 30px; margin-left: 3px; background: var(--kg-red); animation: kg-blink 1s steps(1) infinite; }
+.kg .kg-bee-typed [data-mid] { color: rgb(196 140 10); }
+@keyframes kg-blink { 50% { opacity: 0; } }
+.kg .kg-bee-hive { position: relative; width: 260px; height: 248px; }
+.kg .kg-bee-hx { position: absolute; width: 84px; height: 74px; display: grid; place-items: center; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); font: 800 26px var(--kg-ui); background: var(--kg-tile); transition: transform .1s, background-color .1s; }
+.kg .kg-bee-hx:hover { background: color-mix(in srgb, var(--kg-tile) 86%, var(--kg-tile-on)); } .kg .kg-bee-hx:active { transform: scale(.93); }
+.kg .kg-bee-hx[data-mid] { background: var(--i-xw); }
+.kg .kg-bee-hx:nth-child(1) { left: 88px; top: 87px; } .kg .kg-bee-hx:nth-child(2) { left: 88px; top: 9px; } .kg .kg-bee-hx:nth-child(3) { left: 156px; top: 48px; }
+.kg .kg-bee-hx:nth-child(4) { left: 156px; top: 126px; } .kg .kg-bee-hx:nth-child(5) { left: 88px; top: 165px; } .kg .kg-bee-hx:nth-child(6) { left: 20px; top: 126px; } .kg .kg-bee-hx:nth-child(7) { left: 20px; top: 48px; }
+
+/* Class Strands: the hint, and a board of round letters; a pick goes dark, a name blue, the theme gold. */
+.kg .kg-st-hint { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 14px; border-radius: var(--kg-r); text-align: center; background: oklch(90% 0.06 240); }
+.kg .kg-st-hint small { font-size: 12.5px; font-weight: 720; color: oklch(32% 0.1 252); } .kg .kg-st-hint b { font-size: 22px; }
+.kg .kg-st-board { --l: min(50px, calc((100vw - 76px) / var(--cols) - 6px)); display: grid; grid-template-columns: repeat(var(--cols), var(--l)); gap: 6px; padding: 12px; border-radius: var(--kg-r); background: var(--kg-tile); }
+.kg .kg-st-l { width: var(--l); height: var(--l); display: grid; place-items: center; border-radius: 99px; font: 760 calc(var(--l) * .42) var(--kg-ui); transition: background-color .12s, color .12s; }
+.kg .kg-st-l:hover { background: rgb(255 255 255 / .6); }
+.kg .kg-st-l[data-lit="pick"] { background: var(--kg-tile-on); color: #fff; }
+.kg .kg-st-l[data-lit="name"] { background: oklch(86% 0.08 240); } .kg .kg-st-l[data-lit="theme"] { background: var(--i-xw); }
+
+/* Fours: sixteen tiles, a solved group as one coloured band. */
+.kg .kg-four-grid { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.kg .kg-four-t { min-width: 0; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 4px; border-radius: 12px; font-size: 14px; font-weight: 760; text-transform: uppercase; overflow-wrap: anywhere; background: var(--kg-tile); transition: background-color .12s, transform .12s; }
+.kg .kg-four-t img { width: 30px; height: 30px; }
+.kg .kg-four-t:hover { background: color-mix(in srgb, var(--kg-tile) 88%, var(--kg-tile-on)); } .kg .kg-four-t:active { transform: scale(.97); }
+.kg .kg-four-t[aria-pressed="true"] { color: #fff; background: var(--kg-tile-on); }
+.kg .kg-four-done { grid-column: 1 / -1; min-height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 12px; border-radius: 12px; text-align: center; }
+.kg .kg-four-done b { font-size: 15px; text-transform: uppercase; } .kg .kg-four-done span { font-size: 13.5px; }
+.kg .kg-four-lives { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--kg-mute); } .kg .kg-four-lives i { width: 12px; height: 12px; border-radius: 99px; background: var(--kg-tile-on); }
+
+/* Team guesser: the classmate in a tall tile, four teams beside them. */
+.kg .kg-team-n { font: 400 15px var(--kg-serif); }
+.kg .kg-team-row { width: 100%; display: grid; gap: 10px; }
+.kg .kg-team-who { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; border-radius: var(--kg-r); text-align: center; background: color-mix(in oklch, var(--i-close) 40%, #fff); }
+.kg .kg-team-who img { width: 84px; height: 84px; } .kg .kg-team-who b { font-size: 18px; } .kg .kg-team-who span { font-size: 13.5px; color: var(--kg-mute); }
+.kg .kg-team-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kg .kg-team-t { min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px; border-radius: var(--kg-r); background: var(--kg-tile); transition: background-color .12s, opacity .12s; }
+.kg .kg-team-t .kg-disp { font-size: 24px; }
+.kg .kg-team-t[data-right] { background: oklch(86% 0.11 150); } .kg .kg-team-t[data-wrong] { opacity: .5; }
+.kg .kg-team-mates { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; padding: 4px 10px 4px 4px; border-radius: 99px; font-size: 12.5px; font-weight: 620; background: rgb(255 255 255 / .75); }
+.kg .kg-team-mates img { width: 24px; height: 24px; }
+.kg .kg-team-all { gap: 6px; } .kg .kg-team-sum { display: flex; align-items: center; gap: 8px; } .kg .kg-team-sum .kg-wg-who { flex: 1; } .kg .kg-team-sum > b { flex: none; padding: 0 8px; }
+
+@media (min-width: 900px) {
+  .kg .kg-wg:is(.kg-bee, .kg-st) { flex-direction: row; align-items: flex-start; justify-content: center; gap: 24px; }
+  .kg .kg-wg:is(.kg-bee, .kg-st) .kg-wg-play { width: auto; min-width: 420px; }
+  .kg .kg-wg:is(.kg-bee, .kg-st) .kg-wg-side { width: 380px; }
+  .kg .kg-four-grid { width: 720px; } .kg .kg-four-t { height: 82px; font-size: 16px; }
+  .kg .kg-team-row { grid-template-columns: 240px 1fr; min-height: 320px; } .kg .kg-team-t { min-height: 150px; }
+  .kg .kg-team-t .kg-disp { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) { .kg .kg-wg { animation: none; } .kg .kg-bee-typed::after { animation: none; } }

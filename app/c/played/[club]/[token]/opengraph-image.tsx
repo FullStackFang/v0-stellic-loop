@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { GAMES } from '@/lib/games/store';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { db } from '@/lib/db';
@@ -11,8 +12,8 @@ export const dynamic = 'force-dynamic';
 
 // Copies of the games' tokens (app/groups/[namespace]/games/games.css): the picture is drawn outside the page.
 const INK = '#1a1615', MUTE = '#605854', PAPER = '#fbfbf9', CARD = '#f4f3ee';
-const COLOUR = { close: '#ffa286', tot: '#f4d062', go: '#a6d4c7' } as const;
-const ROWS = [['close', 'Who’s close'], ['tot', 'This or that'], ['go', 'Would you go']] as const;
+const COLOUR = { close: '#ffa286', xw: '#f4d062', bee: '#96d6ac', strands: '#c4b6f0', fours: '#a0caf2', team: '#f2b0cc' } as const;
+const ROWS = GAMES;
 const font = readFile(join(process.cwd(), 'public/fonts/Archivo-Black.ttf'));
 
 /**
