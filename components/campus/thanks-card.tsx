@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { SchoolAsk } from './no-school';
 import '@/app/c/no-school.css';
 
@@ -9,12 +9,14 @@ export const THANKED = 'loopd-thanked';
 export type Standing = { school: string; place: number; left: number };
 
 /**
- * On the Doodles page, for someone signed in with an email at no school (public/demo/mockups-any-email.html, B): the
- * thanks an Ink sign-up gets, in the same card, beside the page's name. They are signed up, and the games are theirs.
- * "Sign up my school" opens the school box in the card; the bar's "This week" card leads here with #school for that.
+ * On the Doodles page, for someone signed in with an email at no school (public/demo/mockups-wrong-email.html, A): the
+ * card an Ink sign-up gets, beside the page's name. It names the email they are signed in with, since a student who
+ * meant their school account and landed on a personal one cannot otherwise tell, and `change` ("Use school email")
+ * signs them out to sign in again. "Not listed" opens the school box in the card, for a school Loopd is not at; the
+ * bar's "This week" card leads here with #school for that.
  * Once a school is signed up the card says where it stands in line. "Got it" puts the card away for good.
  */
-export function ThanksCard({ asked, email, standing }: { asked: string | null; email: string | null; standing: Standing | null }) {
+export function ThanksCard({ asked, email, standing, change }: { asked: string | null; email: string | null; standing: Standing | null; /** The way to another account, where sign-in is set up. */ change?: ReactNode }) {
   const [school, setSchool] = useState(false), [gone, setGone] = useState(false);
   useEffect(() => {
     const look = () => { if (location.hash === '#school') setSchool(true); };
@@ -22,15 +24,15 @@ export function ThanksCard({ asked, email, standing }: { asked: string | null; e
   }, []);
   if (gone) return null;
   const away = () => { document.cookie = `${THANKED}=1; path=/; max-age=31536000; samesite=lax`; setGone(true); };
-  return <div className="cs-ft-ask cs-ink-ask cs-dd-thanks" role="region" aria-label="Signed up">
-    <span className="cs-ft-ask-tab">Signed up</span>
-    <h3>Thanks for your interest.</h3>
+  return <div className="cs-ft-ask cs-ink-ask cs-dd-thanks" role="region" aria-label="Not a school email">
+    <span className="cs-ft-ask-tab">Not a school email</span>
+    {email ? <h3><small>You’re signed in as</small>{email}</h3> : <h3>Thanks for your interest.</h3>}
     {school
       ? <div className="cs-ns cs-dd-school"><SchoolAsk asked={asked} email={email} /></div>
-      : <p>{standing ? `${standing.school} is #${standing.place} in line. ${standing.left > 0 ? `${standing.left} more and Loopd opens there.` : 'Enough have signed up: Loopd opens there soon.'}` : 'Loopd is only at schools for now. We’ll let you know when it’s yours. Meanwhile the games are open.'}</p>}
+      : <p>{standing ? `${standing.school} is #${standing.place} in line. ${standing.left > 0 ? `${standing.left} more and Loopd opens there.` : 'Enough have signed up: Loopd opens there soon.'}` : 'Your campus and your class open with your school email. The games are open to everyone.'}</p>}
     <div className="cs-ink-ask-acts">
       {school ? <button type="button" className="cs-btn sm" onClick={() => { setSchool(false); if (location.hash) history.replaceState(null, '', location.pathname + location.search); }}>Back</button>
-        : <button type="button" className="cs-btn sm go" onClick={() => setSchool(true)}>{asked ? 'Change school' : 'Sign up my school'}</button>}
+        : <>{change}<button type="button" className="cs-btn sm cs-dd-listed" onClick={() => setSchool(true)}>{asked ? 'Change school' : 'Not listed'}</button></>}
       <button type="button" className="cs-btn sm cs-ink-not" onClick={away}>Got it</button>
     </div>
   </div>;

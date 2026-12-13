@@ -890,7 +890,7 @@ describe('the pages', () => {
   const page = (slug: string) => drawn(CampusPage({ params: Promise.resolve({ campus: slug }) }));
   const doodles = () => DoodlesPage();
   /** The thanks card on Doodles, for someone at no school. */
-  const thanks = () => screen.getByRole('region', { name: 'Signed up' });
+  const thanks = () => screen.getByRole('region', { name: 'Not a school email' });
   const linked = (token: string) => drawn(OutingLinkPage({ params: Promise.resolve({ token }) }));
   const sentTo = (path: string) => expect.objectContaining({ digest: expect.stringContaining(`;${path};`) });
   it('an unknown campus is not found', async () => {
@@ -935,7 +935,7 @@ describe('the pages', () => {
     jar.cookies.delete(THANKED);
     render(await withPortalTestSession(outsider, () => doodles()));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Doodles');
-    expect(thanks()).toHaveTextContent('Thanks for your interest.Loopd is only at schools for now. We’ll let you know when it’s yours. Meanwhile the games are open.');
+    expect(thanks()).toHaveTextContent('You’re signed in asomar@gmail.comYour campus and your class open with your school email. The games are open to everyone.');
     // "This week" is there, with a lock, and says why in place of going to a campus.
     fireEvent.click(screen.getByRole('link', { name: 'This week, for schools only' }));
     const why = screen.getByRole('dialog', { name: 'The campus opens with a school email' });
@@ -944,16 +944,16 @@ describe('the pages', () => {
     expect(screen.queryByRole('dialog', { name: 'The campus opens with a school email' })).toBeNull();
     // "Got it" puts the card away, and it stays away (the cookie it leaves).
     fireEvent.click(within(thanks()).getByRole('button', { name: 'Got it' }));
-    expect(screen.queryByRole('region', { name: 'Signed up' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Not a school email' })).toBeNull();
     cleanup();
     jar.cookies.set(THANKED, '1');
     render(await withPortalTestSession(outsider, () => doodles()));
-    expect(screen.queryByRole('region', { name: 'Signed up' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Not a school email' })).toBeNull();
     cleanup(); jar.cookies.delete(THANKED);
     // Someone with a school has the plain link, and no thanks.
     render(await withPortalTestSession(ana, () => doodles()));
     expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/c/cornell-tech');
-    expect(screen.queryByRole('region', { name: 'Signed up' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Not a school email' })).toBeNull();
     cleanup();
     vi.stubEnv('LOOP_ADMIN', 'omar@gmail.com');
     render(await withPortalTestSession(outsider, () => page('columbia')));
@@ -1064,7 +1064,7 @@ describe('the pages', () => {
   it('a person at no school picks their school from the list in the thanks card, and it is kept for when they come back', async () => {
     const outsider = await person('Omar Reyes', 'omar@gmail.com');
     render(await withPortalTestSession(outsider, () => doodles()));
-    fireEvent.click(within(thanks()).getByRole('button', { name: 'Sign up my school' }));
+    fireEvent.click(within(thanks()).getByRole('button', { name: 'Not listed' }));
     expect(screen.getByRole('status')).toHaveTextContent('We will email omar@gmail.com when Loopd opens there.');
     // Nothing is signed up until a school is picked; the action refuses an empty name by itself.
     expect(screen.getByRole('button', { name: 'Sign up my school' })).toBeDisabled();

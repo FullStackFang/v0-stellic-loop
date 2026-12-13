@@ -4,6 +4,9 @@ import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
 import { DoodleShelf } from '@/components/campus/doodles';
 import { THANKED, ThanksCard } from '@/components/campus/thanks-card';
+import { SignOut } from '@/components/campus/sign-out';
+import { SCHOOL_SIGN_IN } from '@/components/campus/door-sign-in';
+import { clerkPortalConfigured } from '@/lib/emba/clerk-identity';
 import { OPEN_AT, schoolAsked, schoolStanding } from '@/lib/campus/school-ask';
 import { DOODLES_PAGE, doodlesFor } from '@/lib/campus/doodles';
 import { findCampus } from '@/lib/campus/listings';
@@ -32,7 +35,8 @@ export default async function DoodlesPage() {
     <main className="cs-dd-page">
       {/* The page is its name, the games being played, and Play (public/demo/mockups-doodles-shots.html, B). */}
       <div className="cs-dd-top"><h1 className="cs-dd-head">Doodles</h1>
-        {thanks && <ThanksCard asked={asked} email={viewer.principal.verifiedEmail ?? null} standing={standing && { school: standing.school, place: standing.place, left: OPEN_AT - standing.people }} />}</div>
+        {thanks && <ThanksCard asked={asked} email={viewer.principal.verifiedEmail ?? null} standing={standing && { school: standing.school, place: standing.place, left: OPEN_AT - standing.people }}
+          change={clerkPortalConfigured() ? <SignOut className="cs-btn sm go" to={SCHOOL_SIGN_IN}>Use school email</SignOut> : null} />}</div>
       <DoodleShelf doodles={doodlesFor(viewer?.admin ?? false)} campus={campus} /></main>
     {foot}
   </div>;

@@ -36,5 +36,8 @@
 .cs-dd-top .cs-dd-head { margin-bottom: 0; }
 .cs .cs-ft-ask.cs-dd-thanks { position: relative; bottom: auto; flex: none; width: min(420px, 100%); margin-top: 12px; border-radius: 20px 20px 6px 20px; transform-origin: 100% 0; }
 .cs .cs-dd-thanks::after { display: none; }
+.cs .cs-dd-thanks .cs-ft-ask-tab { background: var(--cs-third); }
+.cs .cs-dd-thanks h3 { overflow-wrap: anywhere; } .cs .cs-dd-thanks h3 small { display: block; margin-bottom: 3px; font-size: 13px; font-weight: 640; font-stretch: 100%; letter-spacing: 0; color: var(--cs-on-ink-mute); }
+.cs .cs-dd-thanks .cs-dd-listed { background: var(--cs-field); }
 .cs .cs-dd-thanks .cs-dd-school { display: grid; gap: 10px; margin: 8px 0 14px; padding: 12px; border-radius: 14px; background: var(--cs-paper); color: var(--cs-ink); }
 @media (max-width: 720px) { .cs-dd-top { flex-direction: column-reverse; align-items: stretch; gap: 30px; } .cs .cs-ft-ask.cs-dd-thanks { width: 100%; } }
