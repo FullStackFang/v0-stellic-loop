@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
+import Link from 'next/link';
 import { db } from '@/lib/db';
 import { DoodleShelf } from '@/components/campus/doodles';
 import { THANKED, ThanksCard } from '@/components/campus/thanks-card';
@@ -35,6 +36,8 @@ export default async function DoodlesPage() {
     <main className="cs-dd-page">
       {/* The page is its name, the games being played, and Play (public/demo/mockups-doodles-shots.html, B). */}
       <div className="cs-dd-top"><h1 className="cs-dd-head">Doodles</h1>
+        {/* The free poll for finding a time (Loopd When): made here it is its maker's own, for any friends, in no group. */}
+        <Link className="cs-btn sm go" href="/when/new">Find a time with friends</Link>
         {thanks && <ThanksCard asked={asked} email={viewer.principal.verifiedEmail ?? null} standing={standing && { school: standing.school, place: standing.place, left: OPEN_AT - standing.people }}
           change={clerkPortalConfigured() ? <SignOut className="cs-btn sm go" to={SCHOOL_SIGN_IN}>Use school email</SignOut> : null} />}</div>
       <DoodleShelf doodles={doodlesFor(viewer?.admin ?? false)} campus={campus} /></main>

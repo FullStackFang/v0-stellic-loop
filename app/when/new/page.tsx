@@ -4,9 +4,7 @@ import { isWeekend } from '@/lib/when/slots';
 import { getSignedInPrincipal } from '@/lib/emba/portal-session';
 import { signInHref } from '@/lib/campus/session';
 import { db } from '@/lib/db';
-import { cookies } from 'next/headers';
 import { groupByRef, myPollGroups } from '@/lib/when/groups';
-import { CLUB_COOKIE, myClubs } from '@/lib/clubs/official';
 import { placeIdeas } from '@/lib/when/places';
 import { Ticket } from '../parts';
 import { CreateForm } from './create-form';
@@ -17,13 +15,10 @@ export const metadata: Metadata = { title: 'Find a time · Loopd', description: 
 export default async function NewWhenPage({ searchParams }: { searchParams?: Promise<{ group?: string | string[] }> } = {}) {
   const who = await getSignedInPrincipal(), today = new Date().toISOString().slice(0, 10);
   // Started from a group's page: the poll is for that group, and its size is the group's.
-  // Who it is for: the group in the address, or "none" for nobody's; with neither, the person's club, the one opened
-  // last first, so a poll is from a club unless its maker says otherwise.
-  const asked = (await searchParams)?.group, said = typeof asked === 'string' ? asked : '';
+  // Who it is for follows where the person came from: a group's "Find a time" names the group in the address; opened
+  // on its own it is nobody's but its maker's, a link for their own friends. "Who is it for" on the form changes it.
+  const asked = (await searchParams)?.group, ref = typeof asked === 'string' && asked !== 'none' ? asked : '';
   const groups = who ? await myPollGroups(db(), who).catch(() => []) : [];
-  const clubs = who && !said ? await (async () => myClubs(db(), who.personId, (await cookies()).get(CLUB_COOKIE)?.value ?? null))().catch(() => []) : [];
-  const club = clubs.find(each => groups.some(mine => mine.ref === each.namespace));
-  const ref = said === 'none' ? '' : said || club?.namespace || '';
   const group = who && ref ? await groupByRef(db(), who, ref).catch(() => null) : null, here = ref ? `/when/new?group=${encodeURIComponent(ref)}` : '/when/new';
   // Weekends start left out, so the days offered first are weekdays: from three days on, to the Friday of a five day run.
   let startDate = addDays(today, 3), endDate: string;

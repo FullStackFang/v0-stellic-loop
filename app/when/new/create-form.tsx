@@ -75,9 +75,10 @@ export function CreateForm({ signIn, first, today, head, edit, group, groups = [
         {places.length > 0 && <datalist id="wn-places">{places.map(name => <option key={name} value={name} />)}</datalist>}</label>}
       <label className="wn-f"><span>From this hour</span><select name="hourStart" value={plan.hourStart} onChange={set('hourStart')}>{HOURS.slice(0, 24).map(hour => <option key={hour} value={hour}>{hourText(hour)}</option>)}</select></label>
       <label className="wn-f"><span>To this hour</span><select name="hourEnd" value={plan.hourEnd} onChange={set('hourEnd')}>{HOURS.slice(1).map(hour => <option key={hour} value={hour}>{hour === 24 ? 'Midnight' : hourText(hour)}</option>)}</select></label>
-      {!edit && groups.length > 0 && <div className="wn-f wide"><span>Who is it for</span><nav className="wn-chips wn-only wn-for" aria-label="Who is it for">
-        {[{ ref: 'none', name: 'Just me' }, ...groups].map(each => <Link key={each.ref} className="cs-pill" href={`/when/new?group=${encodeURIComponent(each.ref)}`} replace scroll={false} aria-current={each.ref === (group?.ref ?? 'none') ? 'true' : undefined}>{each.name}</Link>)}
-      </nav></div>}
+      {/* One box, as the hours are: picking a group opens the form for it, and what is typed is kept in the tab. */}
+      {!edit && groups.length > 0 && <label className="wn-f wide"><span>Who is it for</span><select value={group?.ref ?? ''} onChange={event => window.location.assign(event.target.value ? `/when/new?group=${encodeURIComponent(event.target.value)}` : '/when/new')}>
+        <option value="">Just me and my friends</option>{groups.map(each => <option key={each.ref} value={each.ref}>{each.name}</option>)}
+      </select></label>}
       {!edit && <><input type="hidden" name="expectedSize" value={first.expectedSize} /><input type="hidden" name="threshold" value={plan.threshold} /><input type="hidden" name="duration" value={plan.duration} /></>}
       {edit && <><div className="wn-f wide" role="radiogroup" aria-label="Runs for"><span>Runs for</span><div className="wn-three" style={{ '--n': DURATIONS.length } as React.CSSProperties}>
         {DURATIONS.map(each => <label key={each}><input type="radio" name="duration" value={each} checked={plan.duration === String(each)} onChange={set('duration')} />{lengthText(each)}</label>)}

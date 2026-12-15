@@ -41,3 +41,5 @@
 .cs .cs-dd-thanks .cs-dd-listed { background: var(--cs-field); }
 .cs .cs-dd-thanks .cs-dd-school { display: grid; gap: 10px; margin: 8px 0 14px; padding: 12px; border-radius: 14px; background: var(--cs-paper); color: var(--cs-ink); }
 @media (max-width: 720px) { .cs-dd-top { flex-direction: column-reverse; align-items: stretch; gap: 30px; } .cs .cs-ft-ask.cs-dd-thanks { width: 100%; } }
+/* "Find a time with friends" beside the page's name; on a phone it sits under the name, at its own width */
+@media (max-width: 720px) { .cs-dd-top > a.cs-btn { order: -1; align-self: flex-start; } }
