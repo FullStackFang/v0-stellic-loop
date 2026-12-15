@@ -17,16 +17,20 @@ import ClubClosePage from './[namespace]/games/close/page';
 import CrosswordPage from './[namespace]/games/crossword/page';
 import { ALL, BIT, markPlayed } from '@/lib/games/store';
 import { dayOf } from '@/lib/games/clock';
+import { clubShelves } from '@/lib/games/shelf';
 
 // Spec: openspec/changes/official-club.
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+// These clubs are a handful of people, to try each game where it starts to work; the number a club's games open at is tried at the end.
+const gate = vi.hoisted(() => ({ fewest: 2 }));
+vi.mock('@/lib/games/shelf', async original => ({ ...await original<typeof import('@/lib/games/shelf')>(), get GAMES_FEWEST() { return gate.fewest; } }));
 vi.mock('next/navigation', async original => ({ ...await original<typeof import('next/navigation')>(), useParams: () => ({}), usePathname: () => '/groups', useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 
 let t: TestDb;
 beforeAll(async () => { t = await openTestDb(); });
 afterAll(async () => { await t?.close(); });
 beforeEach(async () => { await t.reset(); for (const table of ['group_official', 'group_contact', 'contact']) await t.db.query(`delete from ${table}`); forgetLinkTries(); });
-afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); gate.fewest = 2; });
 
 async function person(email: string) {
   const row = await makePerson(t.db);
@@ -234,4 +238,30 @@ it.skipIf(!process.env.PREVIEW_DIR)('previews', async () => {
     cleanup();
   }
   save('games-close-a', document.body.firstElementChild!.innerHTML); cleanup();
+});
+
+describe('a club’s games open at eight people', () => {
+  it('says so on the club’s Games with the way to add people, and on the Games page’s shelf; at eight they open', async () => {
+    gate.fewest = 8;
+    const w = await world();
+    await show(w.ann, GamesPage, 'emba-nyc-2027');
+    expect(screen.getByRole('status')).toHaveTextContent('Games open at 8 people. This club has 3.');
+    expect(screen.getByRole('link', { name: 'Add 5 more' })).toHaveAttribute('href', '/groups/emba-nyc-2027/add');
+    expect(screen.queryByRole('link', { name: 'Play' })).toBeNull();
+    cleanup();
+    // Bo is on the list and has not joined: told the same, with nobody to add.
+    await show(w.bo, GamesPage, 'emba-nyc-2027');
+    expect(screen.getByRole('status')).toHaveTextContent('Games open at 8 people.');
+    expect(screen.queryByRole('link', { name: /^Add/ })).toBeNull();
+    const [shut] = await clubShelves(t.db, w.ann.personId);
+    expect(shut).toMatchObject({ namespace: 'emba-nyc-2027', name: 'EMBA NYC 2027', member: true, placed: 3, open: false });
+    expect(shut.games.length).toBeGreaterThanOrEqual(6);
+    expect(shut.games.every(each => each.state === null)).toBe(true);
+    for (const first of ['Dee', 'Eli', 'Fay', 'Gus', 'Hal'])
+      await t.db.query("insert into contact (email, name, cohort, source) values ($1, $2, 'emba-nyc-2027', 'directory')", [`${first.toLowerCase()}@cornell.edu`, `${first} Person`]);
+    await t.db.query("insert into group_contact (org_id, loop_id, contact_id) select $1, $2, id from contact on conflict do nothing", [w.club.orgId, w.club.loopId]);
+    const [open] = await clubShelves(t.db, w.ann.personId);
+    expect(open).toMatchObject({ placed: 8, open: true });
+    expect(open.games.find(each => each.game === 'close')).toMatchObject({ name: 'Who’s close', state: 'new' });
+  });
 });
