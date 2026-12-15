@@ -197,12 +197,12 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   const clock = (instant: string) => new Date(instant).toLocaleTimeString('en-US', { timeZone: state.timezone, hour: 'numeric', minute: '2-digit' }).replace(':00', '').toLowerCase();
   const findTime = `/when/new?group=${encodeURIComponent(route.slug ? `${route.namespace}/${route.slug}` : route.namespace)}`;
   const cards: Card[] = tab !== 'all' ? [] : [
-    // A poll for a time: on today while it waits for the reader's times, then on its last day to answer, then on the day that was set.
-    ...polls.map((poll): Card => { const set = poll.chosenSlot, wants = !set && !poll.mine;
-      return { key: `w${poll.id}`, day: set ? fromToday(dayIn(set)) : wants ? today : fromToday(dayIn(poll.deadline)), you: wants ? 'Needs your times' : undefined, cls: 'gt-ask', body: <>
-        <p className="gt-kind"><span>{set ? 'Time set' : 'Find a time'}</span><i>{set ? clock(set) : `Answer by ${shortDay(dayIn(poll.deadline))}`}</i></p><p className="gt-stmt"><Link href={`/when/${poll.id}`}>{poll.title}</Link></p>
-        {!set && <p className="gt-meter" style={{ '--p': poll.size ? poll.answered / poll.size : 0 } as React.CSSProperties}><i /></p>}
-        <div className="gt-foot"><span>{poll.organizerName} · {poll.answered} of {poll.size} answered</span>{wants && <Link className="gt-go" href={`/when/${poll.id}`}>Add your times</Link>}</div></> }; }),
+    // A poll for a time is on the week only once its time is set, on that day. Until then it is under Polls alone: the day it
+    // starts or closes is not a day anything happens.
+    ...polls.flatMap((poll): Card[] => { const set = poll.chosenSlot;
+      return set ? [{ key: `w${poll.id}`, day: fromToday(dayIn(set)), cls: 'gt-ask', body: <>
+        <p className="gt-kind"><span>Time set</span><i>{clock(set)}</i></p><p className="gt-stmt"><Link href={`/when/${poll.id}`}>{poll.title}</Link></p>
+        <div className="gt-foot"><span>{poll.organizerName} · {poll.answered} of {poll.size} answered</span></div></> }] : []; }),
     // A decision of yours that an output is marked as conflicting with.
     ...state.conflicts.items.filter(flag => flag.state === 'flagged').flatMap(flag => { const item = state.decisions.items.find(each => each.number === flag.decision); return item?.by.isYou ? [{ flag, item }] : []; })
       .map(({ flag, item }): Card => ({ key: `d${item.number}-${flag.output}`, day: today, you: `Output #${flag.output} disagrees`, cls: 'gt-decision', body: <>
