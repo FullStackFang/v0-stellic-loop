@@ -24,7 +24,7 @@ export default async function NewWhenPage({ searchParams }: { searchParams?: Pro
   const ideas = who ? await placeIdeas(db(), who.personId).catch(() => []) : [];
   // The form asks three things: what, which hours, which days. The rest starts as below and is changed on the poll's
   // own "change" page: the answers close the day before the first day, and a poll for no group counts who answered.
-  return <main className="wn">
+  return <main className="wn wn-make wn-short">
     <CreateForm places={ideas} signIn={who ? null : signInHref(here)} today={today} group={group ? { ref: group.ref, name: group.name, size: group.size, href: group.href } : undefined}
       head={<Ticket stub={group ? `For ${group.name}. It shows on the group's page, and anyone with the link can answer.` : 'One link. It tells you when a time works, and you pick.'}><h1 className="xl">Find a time that works for <em>{group ? group.name : 'everyone'}.</em></h1></Ticket>}
       first={{ title: '', startDate, endDate, hourStart: '17', hourEnd: '22', expectedSize: String(group ? Math.min(200, Math.max(2, group.size)) : 2), by: addDays(startDate, -1), threshold: 'two_thirds', weekends: '0', duration: '60', place: '' }} />

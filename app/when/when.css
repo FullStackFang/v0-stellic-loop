@@ -169,6 +169,13 @@ button.wn-cell { cursor: pointer; }
   .cs .wn-make .wn-foot .cs-btn.wn-big { order: 3; width: auto; height: 50px; padding: 0 46px; }
 }
 
+/* making a poll, on a laptop: the plan and its button on the left, the days beside them, all on one screen */
+@media (min-width: 900px) {
+  .wn-short .wn-panel ~ .wn-panel { grid-column: 2; grid-row: 2 / span 2; }
+  .wn-make.wn-short .wn-foot { grid-column: 1; align-self: start; flex-wrap: wrap; margin-right: 0; }
+  .cs .wn-make.wn-short .wn-foot .cs-btn.wn-big { order: 0; flex: 1 0 100%; }
+}
+
 /* a narrower laptop window: the two day pills need the whole line, so Weekends goes back under the calendar */
 @media (min-width: 900px) and (max-width: 1149px) {
   .wn-make .wn-f.wn-half { grid-column: 1 / -1; }
