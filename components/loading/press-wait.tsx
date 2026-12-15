@@ -37,14 +37,15 @@ export function usePressWait(on: boolean) {
 }
 
 /**
- * The app's one sign that a link was pressed and its page is on the way (openspec loop-loading-seats): the small one on
- * the corner of whatever was pressed, wherever it is in the app, and `data-going` on the link for a pressed look of its
- * own. It is drawn once, here, over the page, so no link has to carry it and nothing changes size. A link that holds its
- * own (the top bar's, link-wait.tsx) is left to it. It ends when the address changes, which is when the next page or its
- * loading state takes over.
+ * The app's one sign that a link was pressed and its page is on the way (openspec loop-loading-seats). A pressed link
+ * says at once that a page is waiting, as the page's own loading state will, so the app's one ticket (fresh-wait.tsx)
+ * comes for the press and stays, unbroken, until the page has come. It used to hold the small one on the link first and
+ * the ticket came after it: two loaders for one press. The link carries `data-going` for a pressed look of its own. A
+ * link that holds its own (the top bar's, link-wait.tsx) is left to it. It ends when the address changes, which is when
+ * the next page or its loading state takes over. The small one is still held here for a pressed button (holdPress).
  */
 export function PressWait() {
-  const [at, setAt] = useState<Spot | null>(null);
+  const [going, setGoing] = useState(false);
   // A held press keeps its place after the answer, so the small one can stay its shortest time and not jump.
   const [held, setHeld] = useState<{ spot: Spot; on: boolean } | null>(null), holding = useShown(!!held?.on);
   useEffect(() => {
@@ -56,7 +57,7 @@ export function PressWait() {
   }, []);
   useEffect(() => {
     let link: HTMLAnchorElement | null = null, watch = 0, limit = 0;
-    const done = () => { link?.removeAttribute('data-going'); link = null; clearInterval(watch); clearTimeout(limit); setAt(null); };
+    const done = () => { link?.removeAttribute('data-going'); link = null; clearInterval(watch); clearTimeout(limit); setGoing(false); };
     const press = (event: MouseEvent) => {
       const hit = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
       if (!hit || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -64,9 +65,8 @@ export function PressWait() {
       const to = new URL(hit.href, location.href), from = location.href;
       if (to.origin !== location.origin || to.pathname + to.search === location.pathname + location.search) return;
       done();
-      const box = hit.getBoundingClientRect();
       link = hit; hit.setAttribute('data-going', '');
-      setAt(corner(box));
+      setGoing(true);
       watch = window.setInterval(() => { if (location.href !== from) done(); }, 80);
       limit = window.setTimeout(done, GIVE_UP);
     };
@@ -74,6 +74,7 @@ export function PressWait() {
     window.addEventListener('pageshow', done);
     return () => { document.removeEventListener('click', press); window.removeEventListener('pageshow', done); done(); };
   }, []);
-  const spot = at ?? (holding ? held?.spot : null);
-  return spot && <span className="seats-press" style={{ left: spot.x, top: spot.y }} aria-hidden="true"><SeatsSmall plate size={18} /></span>;
+  const spot = holding ? held?.spot : null;
+  return <>{going && <span hidden data-seats-wait="page" />}
+    {spot && <span className="seats-press" style={{ left: spot.x, top: spot.y }} aria-hidden="true"><SeatsSmall plate size={18} /></span>}</>;
 }

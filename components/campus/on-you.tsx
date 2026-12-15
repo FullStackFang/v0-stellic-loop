@@ -54,6 +54,8 @@ export function OnYouPanel({ view, going = [], club = null }: { view: OnYouView;
   const joined = groups.filter(group => group.joined && group !== current), onList = groups.filter(group => !group.joined && group !== current);
   const pictures = [...groups.flatMap(group => group.picture ? [group.picture] : group.faces), ...going.flatMap(each => each.faces)].join(' ');
   useEffect(() => { for (const src of new Set(pictures.split(' ').filter(Boolean))) new Image().src = src; }, [pictures]);
+  // A panel shuts the moment a link in it is pressed: the page is on its way, and an open panel over it reads as stuck.
+  const shut = (event: { target: EventTarget }) => { if ((event.target as Element).closest('a[href]')) setOpen(null); };
   useEffect(() => {
     if (!open) return;
     const away = (event: MouseEvent | KeyboardEvent) => { if (event instanceof KeyboardEvent ? event.key === 'Escape' : !box.current?.contains(event.target as Node)) setOpen(null); };
@@ -111,7 +113,7 @@ export function OnYouPanel({ view, going = [], club = null }: { view: OnYouView;
   return <div className="cs-oy-pair" ref={box}>
     <div className="cs-oy">
       <button className="cs-oy-pill" aria-expanded={open === 'gr'} aria-controls="cs-gr-panel" onClick={() => setOpen(open === 'gr' ? null : 'gr')}>Groups<span className="cs-oy-n q">{groups.length + going.length}</span></button>
-      {open === 'gr' && <div className="cs-oy-drop" id="cs-gr-panel" role="region" aria-label="Your groups">
+      {open === 'gr' && <div className="cs-oy-drop" id="cs-gr-panel" role="region" aria-label="Your groups" onClick={shut}>
         <div className="cs-oy-head"><h2>Your groups</h2>{member && <Link className="cs-btn sm go" href="/groups/new">Start a group</Link>}</div>
         <div className="cs-oy-list cs-gr-list">
           {current && <><span className="cs-gr-sec tab">Current group</span>{row(current, true)}</>}
@@ -123,7 +125,7 @@ export function OnYouPanel({ view, going = [], club = null }: { view: OnYouView;
     </div>
     {member && <div className="cs-oy">
     <button className="cs-oy-pill" aria-expanded={open === 'oy'} aria-controls="cs-oy-panel" onClick={() => setOpen(open === 'oy' ? null : 'oy')}>On you{view.count + view.claims.length > 0 && <span className="cs-oy-n" key={view.count + view.claims.length}>{view.count + view.claims.length}</span>}</button>
-    {open === 'oy' && <div className="cs-oy-drop" id="cs-oy-panel" role="region" aria-label="On you">
+    {open === 'oy' && <div className="cs-oy-drop" id="cs-oy-panel" role="region" aria-label="On you" onClick={shut}>
       <div className="cs-oy-head"><h2>On you</h2>{view.count > 0 && <span className="cs-oy-n">{view.count}</span>}
         {view.groups.length > 0 && <button className="cs-btn sm" aria-expanded={asking} onClick={() => setAsking(!asking)}>{asking ? 'Close' : 'Ask a group'}</button>}</div>
       {asking && <AskLine groups={view.groups} onAsked={() => setAsking(false)} />}

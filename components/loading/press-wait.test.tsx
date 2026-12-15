@@ -10,17 +10,18 @@ const stay = (event: React.MouseEvent) => event.preventDefault();
 const page = () => render(<><a href="/groups/team-1/team" onClick={stay}>Team 1</a><a href="/" onClick={stay}>Here</a>
   <a href="https://example.com/" onClick={stay}>Elsewhere</a><a href="/c/doodles" onClick={stay}>Doodles<span className="seats-linkwait" /></a><PressWait /></>);
 
-it('marks a pressed link and holds the small one on it until the address changes', () => {
+it('marks a pressed link and says a page is waiting, for the one ticket, until the address changes; no small one on the link', () => {
   vi.useFakeTimers();
   const { container } = page(), link = screen.getByRole('link', { name: 'Team 1' });
   expect(container.querySelector('.seats-press')).toBeNull();
   fireEvent.click(link);
   expect(link).toHaveAttribute('data-going');
-  expect(container.querySelector('.seats-press .seats-sm')).not.toBeNull();
+  expect(container.querySelector('[data-seats-wait="page"]')).not.toBeNull();
+  expect(container.querySelector('.seats-press')).toBeNull();
   history.replaceState(null, '', '/groups/team-1/team');
   act(() => { vi.advanceTimersByTime(100); });
   expect(link).not.toHaveAttribute('data-going');
-  expect(container.querySelector('.seats-press')).toBeNull();
+  expect(container.querySelector('[data-seats-wait]')).toBeNull();
 });
 
 it('lets go by itself when the page never comes', () => {
@@ -29,7 +30,7 @@ it('lets go by itself when the page never comes', () => {
   fireEvent.click(link);
   act(() => { vi.advanceTimersByTime(8100); });
   expect(link).not.toHaveAttribute('data-going');
-  expect(container.querySelector('.seats-press')).toBeNull();
+  expect(container.querySelector('[data-seats-wait]')).toBeNull();
 });
 
 it('leaves alone a link to this page, a link out of the app, a press that opens a new tab, and a link that holds its own', () => {
@@ -39,7 +40,7 @@ it('leaves alone a link to this page, a link out of the app, a press that opens 
   fireEvent.click(screen.getByRole('link', { name: 'Team 1' }), { ctrlKey: true });
   fireEvent.click(screen.getByRole('link', { name: 'Doodles' }));
   expect(container.querySelector('[data-going]')).toBeNull();
-  expect(container.querySelector('.seats-press')).toBeNull();
+  expect(container.querySelector('[data-seats-wait]')).toBeNull();
 });
 
 it('holds the small one on a pressed button while its answer is slow, and shows nothing for a fast one', () => {
