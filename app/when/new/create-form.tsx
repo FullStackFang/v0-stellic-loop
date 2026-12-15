@@ -30,7 +30,7 @@ const Arrow = ({ d }: { d: string }) => <svg viewBox="0 0 16 16" fill="none" str
 export function CreateForm({ signIn, first, today, head, edit, group, groups = [], places = [] }: { /** The groups the person may start a poll for, for "Who is it for"; none shown with none. */ groups?: { ref: string; name: string }[]; /** Names to offer as the place is typed: the person's own, then their campus's (lib/when/places.ts). */ places?: string[]; /** The group the poll is for, when it was started from one. */ group?: { ref: string; name: string; size: number; href: string }; /** Where a signed-out person signs in; null when signed in. */ signIn: string | null; first: Plan; today: string; /** What leads the first column. */ head: ReactNode; /** The poll being changed. */ edit?: string }) {
   const [plan, setPlan] = useState(first), [state, submit, pending] = useActionState(edit ? updatePollAction : createPollAction, null);
   usePressWait(pending);
-  const [mode, setMode] = useState<'days' | 'by'>('days'), [half, setHalf] = useState(false), [far, setFar] = useState(false), [from, setFrom] = useState(() => monday(today));
+  const [half, setHalf] = useState(false), [far, setFar] = useState(false), [from, setFrom] = useState(() => monday(today));
   // After the first paint, so the page the server drew and the one the browser draws start the same.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the tab's own storage
   useEffect(() => { if (edit) return; try { const kept = sessionStorage.getItem(KEPT); if (kept) setPlan(now => { const { title, startDate, endDate, hourStart, hourEnd, weekends } = { ...now, ...JSON.parse(kept) as Partial<Plan> }; return { ...now, title, startDate, endDate, hourStart, hourEnd, weekends, by: later(today, addDays(startDate, -1)) }; }); } catch {} }, [edit, group, today]);
@@ -41,10 +41,9 @@ export function CreateForm({ signIn, first, today, head, edit, group, groups = [
   };
   const set = (key: keyof Plan) => (event: { target: { value: string } }) => change({ [key]: event.target.value });
   // A year ahead at most. The last day to answer is any day up to the poll's last day.
-  const closed = (day: string) => day < today || day > addDays(today, 365) || (mode === 'by' ? day > plan.endDate : plan.weekends === '0' && isWeekend(day));
+  const closed = (day: string) => day < today || day > addDays(today, 365) || (plan.weekends === '0' && isWeekend(day));
   const tap = (day: string) => {
     if (closed(day)) return;
-    if (mode === 'by') { setMode('days'); return change({ by: day }); }
     // The first tap starts the run of days; the second fills every day between the two, whichever was tapped first,
     // up to three months. A second tap further off than that changes nothing and says so. A tap after the run starts over.
     const one = plan.startDate, long = half && windowDays(day < one ? day : one, later(day, one)).length > MAX_DAYS, ends = half && !long;
@@ -66,7 +65,7 @@ export function CreateForm({ signIn, first, today, head, edit, group, groups = [
   // Said on the form, before the press, in words that name the field.
   const problem = Number(plan.hourEnd) <= Number(plan.hourStart) ? '"To this hour" has to be later than "From this hour".' : null;
   const range = plan.startDate === plan.endDate ? full(plan.startDate) : `${mon(plan.startDate) === mon(plan.endDate) ? dayNum(plan.startDate) : short(plan.startDate)} to ${short(plan.endDate)}`;
-  const look = (day: string) => edit && day === plan.by ? ' by' : day === plan.startDate || day === plan.endDate ? ' end' : day > plan.startDate && day < plan.endDate ? ' in' : '';
+  const look = (day: string) => day === plan.startDate || day === plan.endDate ? ' end' : day > plan.startDate && day < plan.endDate ? ' in' : '';
   return <form action={send}>
     <input type="hidden" name="startDate" value={plan.startDate} /><input type="hidden" name="endDate" value={plan.endDate} /><input type="hidden" name="weekends" value={plan.weekends} />{edit && <input type="hidden" name="pollId" value={edit} />}{group && <input type="hidden" name="group" value={group.ref} />}
     {head}<Panel tab="Your plan"><div className="wn-fields">
@@ -90,9 +89,8 @@ export function CreateForm({ signIn, first, today, head, edit, group, groups = [
     </div></Panel>
     <Panel tab="The days"><div className="wn-fields">
       <div className="wn-line">
-        <div className="wn-modes" style={{ '--n': edit ? 2 : 1 } as React.CSSProperties}>
-          <button type="button" aria-label={`The days: ${range}`} aria-pressed={mode === 'days'} onClick={() => { setMode('days'); setHalf(false); }}><small role={mode === 'days' ? 'status' : undefined}>{mode !== 'days' ? 'The days' : far ? 'Three months at most' : half ? 'Now tap the last day' : 'Tap first day, then last'}</small><b>{range}</b></button>
-          {edit && <button type="button" className="by" aria-label={`Answer by ${full(plan.by)}`} aria-pressed={mode === 'by'} onClick={() => { setMode('by'); setHalf(false); }}><small role={mode === 'by' ? 'status' : undefined}>{mode === 'by' ? 'Tap the last day to answer' : 'Answer by'}</small><b>{full(plan.by)}</b></button>}
+        <div className="wn-modes" style={{ '--n': 1 } as React.CSSProperties}>
+          <button type="button" aria-label={`The days: ${range}`} aria-pressed onClick={() => setHalf(false)}><small role="status">{far ? 'Three months at most' : half ? 'Now tap the last day' : 'Tap first day, then last'}</small><b>{range}</b></button>
         </div>
         <button type="button" className="wn-cal-nav" aria-label="Earlier" disabled={from <= monday(today)} onClick={() => setFrom(later(monday(today), addDays(from, -STEP)))}><Arrow d={LEFT} /></button>
         <button type="button" className="wn-cal-nav" aria-label="Later" disabled={addDays(from, STEP) > addDays(today, 365)} onClick={() => setFrom(addDays(from, STEP))}><Arrow d={RIGHT} /></button>

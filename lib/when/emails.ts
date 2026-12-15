@@ -1,6 +1,6 @@
 import type { MessageKind } from './notify';
 import type { Person, PollView } from './polls';
-import { dayText, meetingSpan, pollUrl, whenText } from './send';
+import { meetingSpan, pollUrl, whenText } from './send';
 import { slotLabel } from './slots';
 
 // The words of every email Loopd When sends (public/demo/mockups-when.html, screens 4 and 6). Plain text and HTML say the same.
@@ -29,7 +29,7 @@ const text = (p: Parts, stopUrl: string) => [p.headline, '', ...p.lines, '', `${
 const names = (people: Person[]) => people.map(each => each.name).join(', ');
 /** One email, for one person, about one poll. */
 export function renderWhenEmail(kind: MessageKind, d: { view: PollView; to: Person; stopUrl: string }): WhenEmail {
-  const { view } = d, zone = view.frame.timezone, url = pollUrl(view.id), by = dayText(view.deadline, zone), asked = view.organizer.name;
+  const { view } = d, zone = view.frame.timezone, url = pollUrl(view.id), asked = view.organizer.name;
   const top = view.best[0], topLine = top ? `${whenText(top.at, zone)} works for ${top.people.length} of ${view.size}.` : 'Nobody has picked a time yet.';
   const parts = ((): Parts => {
     if (kind === 'invite' && view.chosen) {
@@ -42,14 +42,14 @@ export function renderWhenEmail(kind: MessageKind, d: { view: PollView; to: Pers
     }
     if (kind === 'ready' || kind === 'deadline') {
       const late = kind === 'deadline';
-      return { subject: late ? `${view.title}: the deadline has passed` : `${view.title} is ready to set`, fromName: 'Loopd', tile: ['Ready', top ? `${top.people.length} of ${view.size}` : `0 of ${view.size}`],
-        headline: late ? 'The deadline has passed. Pick the time.' : topLine,
+      return { subject: late ? `${view.title}: time to pick` : `${view.title} is ready to set`, fromName: 'Loopd', tile: ['Ready', top ? `${top.people.length} of ${view.size}` : `0 of ${view.size}`],
+        headline: late ? 'Pick the time.' : topLine,
         lines: [...(late ? [topLine] : []), `${view.answered.length} of ${view.size} have answered.`, 'Nothing has been sent. You pick the time.'],
         button: ['Pick the time and send', url], foot: 'You get this because you made this poll.' };
     }
-    return { subject: `${asked} is waiting on your times for ${view.title}`, fromName: 'Loopd', tile: ['Answer by', by.replace(/^\S+ /, '').replace(/ at .*/, '')],
+    return { subject: `${asked} is waiting on your times for ${view.title}`, fromName: 'Loopd', tile: ['Answered', `${view.answered.length} of ${view.size}`],
       headline: `Can you make ${view.title}?`,
-      lines: [`${asked} asks. ${view.answered.length} of ${view.size} have answered.`, `Answers close ${by}.`, ...(kind === 'reminder_24' ? ['This is the last reminder.'] : [])],
+      lines: [`${asked} asks. ${view.answered.length} of ${view.size} have answered.`, ...(kind === 'reminder_24' ? ['This is the last reminder.'] : [])],
       button: ['Add my times', url], foot: `You get this because you answered ${asked}'s last poll.` };
   })();
   return { subject: parts.subject, fromName: parts.fromName, text: text(parts, d.stopUrl), html: html(parts, d.stopUrl) };

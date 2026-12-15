@@ -55,7 +55,7 @@ it('says once more at the deadline when a poll was ready early and is still not 
   await drainWhen(t.db, c, { now: NOW });
   await drainWhen(t.db, c, { now: AFTER });
   await drainWhen(t.db, c, { now: AFTER });
-  expect(mails.map(mail => mail.subject)).toEqual(['Problem set night is ready to set', 'Problem set night: the deadline has passed']);
+  expect(mails.map(mail => mail.subject)).toEqual(['Problem set night is ready to set', 'Problem set night: time to pick']);
 });
 
 it('reminds the people of a series who have not answered, 48 and 24 hours before, and nobody on a first poll', async () => {

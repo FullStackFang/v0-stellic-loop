@@ -12,7 +12,7 @@ const TUE7 = '2026-12-02T00:00:00.000Z';
 const day = (name: string) => screen.getByRole('button', { name });
 const field = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!.value;
 
-it('picks the days and the last day to answer on one calendar, with weekends left out until asked for', () => {
+it('picks the days on one calendar, with weekends left out until asked for, and asks for no day to answer by', () => {
   render(<CreateForm signIn={null} today="2026-11-22" head={null} edit="abcdefghijkl"
     first={{ title: '', startDate: '2026-11-25', endDate: '2026-11-27', hourStart: '17', hourEnd: '22', expectedSize: '7', by: '2026-11-24', threshold: 'two_thirds', weekends: '0', duration: '60' }} />);
   expect(screen.getByRole('radio', { name: '1 hr' })).toBeChecked();
@@ -35,12 +35,8 @@ it('picks the days and the last day to answer on one calendar, with weekends lef
   fireEvent.click(screen.getByRole('button', { name: 'Weekends: left out' }));
   expect(day('Sat 28 Nov')).toBeEnabled();
   expect(field('weekends')).toBe('1');
-  fireEvent.click(screen.getByRole('button', { name: /Answer by/ }));
-  // any day up to the last day of the poll, and none after it
-  expect(day('Tue 1 Dec')).toBeEnabled();
-  expect(day('Sat 5 Dec')).toBeDisabled();
-  fireEvent.click(day('Thu 26 Nov'));
-  expect(screen.getByRole('button', { name: /Answer by/ })).toHaveTextContent('Thu 26 Nov');
+  // a poll is open until its maker picks the time: changing one asks for no day to answer by
+  expect(screen.queryByRole('button', { name: /Answer by/ })).toBeNull();
 });
 
 it('fills a run of weeks, up to three months, and says so past that', () => {
@@ -69,16 +65,6 @@ it('reaches a year ahead, and no further', () => {
   expect(day('Tue 23 Nov')).toBeDisabled();
   fireEvent.click(day('Wed 17 Nov')); fireEvent.click(day('Mon 22 Nov'));
   expect([field('startDate'), field('endDate')]).toEqual(['2027-11-17', '2027-11-22']);
-  fireEvent.click(screen.getByRole('button', { name: /Answer by/ }));
-  fireEvent.click(day('Fri 19 Nov'));
-  expect(screen.getByRole('button', { name: /Answer by/ })).toHaveTextContent('Fri 19 Nov');
-});
-
-it('moves the last day to answer ahead of the days when they are moved before it', () => {
-  render(<CreateForm signIn={null} today="2026-11-22" head={null} edit="abcdefghijkl"
-    first={{ title: '', startDate: '2026-11-30', endDate: '2026-12-04', hourStart: '17', hourEnd: '22', expectedSize: '7', by: '2026-11-27', threshold: 'two_thirds', weekends: '1', duration: '60' }} />);
-  fireEvent.click(day('Tue 24 Nov'));
-  expect(screen.getByRole('button', { name: /Answer by/ })).toHaveTextContent('Mon 23 Nov');
 });
 
 it('asks three things of a new poll: what, which hours and which days', () => {
