@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { makePerson, openTestDb, type TestDb } from '@/test/db';
 import { createPoll, myPolls, pollView, recordOpen, saveAnswer, updatePoll } from './polls';
 import { pollIcs, sendPoll, shareMessage } from './send';
+import { slotsOf } from './slots';
 
 vi.mock('server-only', () => ({}));
 
@@ -201,4 +202,20 @@ it('lets a poll say where it is: kept tidy, changed by an edit, and passed on in
   const other = await poll(maya, { place: 'City Hops' });
   await updatePoll(t.db, maya, { ...plan, pollId: other, place: '' }, NOW);
   expect((await pollView(t.db, maya, other))!.place).toBeNull();
+});
+
+it('keeps the days a poll was given one by one: only those have times, and a change can add and drop them', async () => {
+  const maya = await who('Maya'), id = await poll(maya, { days: '2026-12-04,2026-11-30,2026-12-02' });
+  const view = (await pollView(t.db, maya, id))!, days = (frame: typeof view.frame) => [...new Set(slotsOf(frame).map(slot => slot.day))];
+  // in order, with the first and last day theirs; the days between that were not picked have no times
+  expect([view.frame.startDate, view.frame.endDate, days(view.frame)]).toEqual(['2026-11-30', '2026-12-04', ['2026-11-30', '2026-12-02', '2026-12-04']]);
+  const at = (day: string) => slotsOf(view.frame).find(slot => slot.day === day)!.at;
+  await saveAnswer(t.db, maya, { pollId: id, slots: [at('2026-12-02'), at('2026-12-04')] }, NOW);
+  await updatePoll(t.db, maya, { pollId: id, title: BASE.title, startDate: BASE.startDate, endDate: BASE.endDate, hourStart: 17, hourEnd: 22, expectedSize: 7, deadline: BASE.deadline, threshold: 'two_thirds', days: ['2026-12-02', '2026-12-05'] }, NOW);
+  const next = (await pollView(t.db, maya, id))!;
+  // the time on the day kept stays; the day dropped takes its time with it. A Saturday is in when it is picked.
+  expect([days(next.frame), next.mine?.slots]).toEqual([['2026-12-02', '2026-12-05'], [at('2026-12-02')]]);
+  // every day of a run is kept as polls always were, with no list
+  const run = await poll(maya, { title: 'Run', days: '2026-11-30,2026-12-01,2026-12-02' });
+  expect((await pollView(t.db, maya, run))!.frame.days).toBeUndefined();
 });

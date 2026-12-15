@@ -1,15 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { Db, Q } from '../db';
-import { isValidDay } from '../days';
+import { isValidDay, windowDays } from '../days';
 import { notify } from './notify';
 import { there } from '../campus/there';
-import { DURATIONS, MAX_DAYS, MAX_SLOTS, bestSlots, needed, readiness, restep, sizeOf, slotsOf, stepOf, validZone, type Frame, type Threshold } from './slots';
+import { DURATIONS, MAX_DAYS, MAX_SLOTS, bestSlots, needed, readiness, restep, sizeOf, isWeekend, slotsOf, stepOf, validZone, type Frame, type Threshold } from './slots';
 
 // Loopd When: making a poll, answering it, and reading it (docs/superpowers/specs/2026-11-22-loopd-when-design.md).
 
 export class WhenError extends Error {
-  constructor(public readonly code: 'invalid' | 'not_found' | 'forbidden' | 'limit' | 'sent' | 'full' | 'long') { super(code); }
+  constructor(public readonly code: 'invalid' | 'not_found' | 'forbidden' | 'limit' | 'sent' | 'full' | 'long' | 'days') { super(code); }
 }
 /** Who is acting: a signed-in person (a Principal is one), or a guest who answered with only a name (lib/when/guests.ts). */
 export type Who = { personId: string };
@@ -50,10 +50,32 @@ const NewPoll = z.object({
   expectedSize: whole(2, 200), deadline: instant, threshold: z.enum(['majority', 'two_thirds', 'everyone']),
   weekends: z.union([z.boolean(), z.enum(['0', '1']).transform(value => value === '1')]).default(true),
   duration: z.coerce.number().refine(value => DURATIONS.includes(value)).default(60),
+  // The days picked one by one, as a list or as the form sends them: with commas between.
+  days: z.preprocess(value => typeof value === 'string' ? value.split(',').filter(Boolean) : value ?? undefined, z.array(z.string().refine(isValidDay)).max(MAX_DAYS).optional()),
   place: z.string().max(400).nullish().transform(value => (value ?? '').replace(/\s+/g, ' ').trim()).pipe(z.string().max(120)).transform(value => value || null),
 });
 /** A change to a poll. Its clock stays the one it was made on. */
 const EditPoll = NewPoll.omit({ timezone: true }).extend({ pollId: z.string().regex(/^[A-Za-z0-9_-]{12}$/) });
+/** A plan with its picked days in order, each once: then its first and last day are theirs, and weekends are whatever was picked. */
+function picked<T extends { startDate: string; endDate: string; weekends: boolean; days?: string[] }>(plan: T): T {
+  const days = [...new Set(plan.days ?? [])].sort();
+  return days.length ? { ...plan, days, startDate: days[0], endDate: days[days.length - 1], weekends: true } : { ...plan, days: undefined };
+}
+/** Whether polls can have days picked one by one yet: the column is added by a migration run by hand (20261222100000_when_picked_days.sql). */
+export const pickedDays = (q: Q) => there(q, 'when_poll.days', `select exists(select 1 from information_schema.columns where table_schema='public' and table_name='when_poll' and column_name='days') as ok`);
+/**
+ * How a plan's days are kept. Every day of a run needs no list, so it is kept as polls always were. Days with gaps are
+ * kept as a list. Until the list's column is there, a run of weekdays is kept as a run without weekends, and any other
+ * gap is refused in words that say so.
+ */
+async function kept(q: Q, plan: { startDate: string; endDate: string; weekends: boolean; days?: string[] }): Promise<{ weekends: boolean; days: string[] | null }> {
+  const run = windowDays(plan.startDate, plan.endDate);
+  if (!plan.days) return { weekends: plan.weekends, days: null };
+  if (plan.days.length === run.length) return { weekends: true, days: null };
+  if (await pickedDays(q)) return { weekends: true, days: plan.days };
+  if (plan.days.join() === run.filter(day => !isWeekend(day)).join()) return { weekends: false, days: null };
+  throw new WhenError('days');
+}
 /** Whether a plan makes sense: at most three months of days, hours in order, a deadline within a year, and at least one hour to offer. */
 function sound(plan: Frame & { deadline: string }, now: Date): boolean {
   const days = (Date.parse(plan.endDate) - Date.parse(plan.startDate)) / DAY_MS, until = Date.parse(plan.deadline) - now.getTime();
@@ -75,17 +97,18 @@ export async function logEvent(q: Q, kind: string, poll: { id: string; seriesId:
  * `group` is the group it is for; the caller has checked that its maker may post there.
  */
 export async function createPoll(db: Db, who: Who, input: unknown, now = new Date(), group?: { orgId: string; loopId: string }): Promise<{ id: string }> {
-  const poll = read(NewPoll, input);
+  const poll = picked(read(NewPoll, input));
   if (!sound(poll, now)) throw new WhenError('invalid');
   if (slotsOf({ ...poll, step: stepOf(poll.duration) }).length > MAX_SLOTS) throw new WhenError('long');
   return db.tx(async q => {
     const { rows: [made] } = await q.query<{ n: number }>('select count(*)::int as n from when_poll where organizer_id=$1 and created_at>$2', [who.personId, new Date(now.getTime() - DAY_MS).toISOString()]);
     if (made.n >= PER_DAY) throw new WhenError('limit');
-    const id = randomBytes(9).toString('base64url');
+    const id = randomBytes(9).toString('base64url'), days = await kept(q, poll);
     await q.query(`insert into when_poll(id,series_id,organizer_id,title,start_date,end_date,hour_start,hour_end,timezone,expected_size,deadline,threshold,created_at,weekends,duration_min) values($1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
-      [id, who.personId, poll.title, poll.startDate, poll.endDate, poll.hourStart, poll.hourEnd, poll.timezone, poll.expectedSize, poll.deadline, poll.threshold, now.toISOString(), poll.weekends, poll.duration]);
+      [id, who.personId, poll.title, poll.startDate, poll.endDate, poll.hourStart, poll.hourEnd, poll.timezone, poll.expectedSize, poll.deadline, poll.threshold, now.toISOString(), days.weekends, poll.duration]);
     if (await steps(q)) await q.query('update when_poll set step_min=$2 where id=$1', [id, stepOf(poll.duration)]);
     if (poll.place && await places(q)) await q.query('update when_poll set place=$2 where id=$1', [id, poll.place]);
+    if (days.days) await q.query('update when_poll set days=$2::date[] where id=$1', [id, days.days]);
     if (group) await q.query('insert into when_poll_group(poll_id,org_id,loop_id) values($1,$2,$3)', [id, group.orgId, group.loopId]);
     await logEvent(q, 'poll_created', { id, seriesId: id }, { personId: who.personId });
     return { id };
@@ -93,7 +116,7 @@ export async function createPoll(db: Db, who: Who, input: unknown, now = new Dat
 }
 
 export type PollRow = { id: string; seriesId: string; organizerId: string; organizerName: string; title: string; startDate: string; endDate: string; hourStart: number; hourEnd: number; timezone: string;
-  expectedSize: number; deadline: string; threshold: Threshold; status: 'open' | 'sent'; readyAt: string | null; chosenSlot: string | null; note: string | null; weekends: boolean; durationMin: number; /** How many minutes one square is. */ stepMin: number; place: string | null };
+  expectedSize: number; deadline: string; threshold: Threshold; status: 'open' | 'sent'; readyAt: string | null; chosenSlot: string | null; note: string | null; weekends: boolean; durationMin: number; /** How many minutes one square is. */ stepMin: number; place: string | null; /** The days picked one by one; none for a poll that is every day of its run. */ days: string[] };
 /** Whether polls can have squares smaller than an hour yet: the column is added by a migration run by hand (20261123020000_when_step.sql). */
 export const steps = (q: Q) => there(q, 'when_poll.step_min', `select exists(select 1 from information_schema.columns where table_schema='public' and table_name='when_poll' and column_name='step_min') as ok`);
 /** Whether a poll can say where it is yet: the column is added by a migration run by hand (20261123030000_when_place.sql). */
@@ -102,10 +125,10 @@ const POLL = `select w.id,w.series_id as "seriesId",w.organizer_id as "organizer
   w.expected_size as "expectedSize",${iso('w.deadline')} as deadline,w.threshold,w.status,${iso('w.ready_at')} as "readyAt",${iso('w.chosen_slot')} as "chosenSlot",w.note,w.weekends,w.duration_min as "durationMin" from when_poll w join person o on o.id=w.organizer_id where w.id=$1`;
 /** The poll's row; `lock` holds it for the rest of the transaction, so two writers take turns. */
 export async function pollRow(q: Q, id: string, lock = false): Promise<PollRow | null> {
-  const sql = POLL.replace(' from when_poll w', `,${await steps(q) ? 'w.step_min' : '60'}::int as "stepMin",${await places(q) ? 'w.place' : 'null::text'} as place from when_poll w`);
+  const sql = POLL.replace(' from when_poll w', `,${await steps(q) ? 'w.step_min' : '60'}::int as "stepMin",${await places(q) ? 'w.place' : 'null::text'} as place,${await pickedDays(q) ? `coalesce(w.days,'{}')` : `'{}'`}::date[] as days from when_poll w`);
   return (await q.query<PollRow>(sql + (lock ? ' for update of w' : ''), [id])).rows[0] ?? null;
 }
-export const frameOf = (poll: PollRow): Frame => ({ startDate: poll.startDate, endDate: poll.endDate, hourStart: poll.hourStart, hourEnd: poll.hourEnd, timezone: poll.timezone, weekends: poll.weekends, ...(poll.stepMin === 60 ? {} : { step: poll.stepMin }) });
+export const frameOf = (poll: PollRow): Frame => ({ startDate: poll.startDate, endDate: poll.endDate, hourStart: poll.hourStart, hourEnd: poll.hourEnd, timezone: poll.timezone, weekends: poll.weekends, ...(poll.days.length ? { days: poll.days } : {}), ...(poll.stepMin === 60 ? {} : { step: poll.stepMin }) });
 
 export type AnswerRow = Person & { slots: string[]; draft: boolean };
 /** Every answer to a poll, drafts too, in the order they were last saved. */
@@ -153,7 +176,7 @@ export async function saveAnswer(db: Db, who: Who, input: unknown, now = new Dat
  * length changes the size of the squares, what people painted is carried to the new ones (`restep`).
  */
 export async function updatePoll(db: Db, who: Who, input: unknown, now = new Date()): Promise<void> {
-  const next = read(EditPoll, input);
+  const next = picked(read(EditPoll, input));
   await db.tx(async q => {
     const poll = await pollRow(q, next.pollId, true);
     if (!poll) throw new WhenError('not_found');
@@ -162,10 +185,12 @@ export async function updatePoll(db: Db, who: Who, input: unknown, now = new Dat
     const fine = await steps(q), step = fine ? stepOf(next.duration) : 60, plan = { ...next, timezone: poll.timezone, step };
     if (!sound(plan, now)) throw new WhenError('invalid');
     if (slotsOf(plan).length > MAX_SLOTS) throw new WhenError('long');
+    const days = await kept(q, next);
     await q.query('update when_poll set title=$2,start_date=$3,end_date=$4,hour_start=$5,hour_end=$6,expected_size=$7,deadline=$8,threshold=$9,weekends=$10,duration_min=$11 where id=$1',
-      [poll.id, next.title, next.startDate, next.endDate, next.hourStart, next.hourEnd, next.expectedSize, next.deadline, next.threshold, next.weekends, next.duration]);
+      [poll.id, next.title, next.startDate, next.endDate, next.hourStart, next.hourEnd, next.expectedSize, next.deadline, next.threshold, days.weekends, next.duration]);
     if (fine) await q.query('update when_poll set step_min=$2 where id=$1', [poll.id, step]);
     if (await places(q)) await q.query('update when_poll set place=$2 where id=$1', [poll.id, next.place]);
+    if (await pickedDays(q)) await q.query('update when_poll set days=$2::date[] where id=$1', [poll.id, days.days]);
     const has = slotsOf(plan).map(slot => slot.at);
     for (const answer of await answersOf(q, poll.id)) {
       const kept = restep(answer.slots, has, poll.stepMin, step);

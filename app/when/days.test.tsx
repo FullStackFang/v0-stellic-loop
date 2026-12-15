@@ -12,48 +12,51 @@ const TUE7 = '2026-12-02T00:00:00.000Z';
 const day = (name: string) => screen.getByRole('button', { name });
 const field = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!.value;
 
-it('picks the days on one calendar, with weekends left out until asked for, and asks for no day to answer by', () => {
+it('puts a day in or takes it out with a click, weekends too, so a poll can skip days', () => {
   render(<CreateForm signIn={null} today="2026-11-22" head={null} edit="abcdefghijkl"
     first={{ title: '', startDate: '2026-11-25', endDate: '2026-11-27', hourStart: '17', hourEnd: '22', expectedSize: '7', by: '2026-11-24', threshold: 'two_thirds', weekends: '0', duration: '60' }} />);
   expect(screen.getByRole('radio', { name: '1 hr' })).toBeChecked();
-  fireEvent.click(screen.getByRole('radio', { name: '45 min' }));
-  expect(screen.getByRole('radio', { name: '45 min' })).toBeChecked();
-  expect(day('Sat 28 Nov')).toBeDisabled();
+  expect(field('days')).toBe('2026-11-25,2026-11-26,2026-11-27');
+  // a day that has gone cannot be picked; a Saturday can
   expect(day('Sat 21 Nov')).toBeDisabled();
-  fireEvent.click(day('Mon 30 Nov'));
-  expect(screen.getByText('Now tap the last day')).toBeInTheDocument();
-  fireEvent.click(day('Fri 4 Dec'));
-  expect([field('startDate'), field('endDate'), field('weekends')]).toEqual(['2026-11-30', '2026-12-04', '0']);
-  expect(screen.getByRole('button', { name: /The days/ })).toHaveTextContent('30 Nov to 4 Dec');
-  // the second tap may be the earlier day: the days between fill in all the same
-  fireEvent.click(day('Fri 4 Dec')); fireEvent.click(day('Wed 2 Dec'));
-  expect([field('startDate'), field('endDate')]).toEqual(['2026-12-02', '2026-12-04']);
-  // a run can be longer than two weeks
-  fireEvent.click(day('Mon 30 Nov')); fireEvent.click(day('Wed 16 Dec'));
-  expect([field('startDate'), field('endDate')]).toEqual(['2026-11-30', '2026-12-16']);
-  fireEvent.click(day('Mon 30 Nov')); fireEvent.click(day('Fri 4 Dec'));
-  fireEvent.click(screen.getByRole('button', { name: 'Weekends: left out' }));
-  expect(day('Sat 28 Nov')).toBeEnabled();
-  expect(field('weekends')).toBe('1');
+  fireEvent.click(day('Sat 28 Nov'));
+  fireEvent.click(day('Thu 26 Nov'));
+  expect(day('Thu 26 Nov')).toHaveAttribute('aria-pressed', 'false');
+  expect([field('days'), field('startDate'), field('endDate'), field('weekends')]).toEqual(['2026-11-25,2026-11-27,2026-11-28', '2026-11-25', '2026-11-28', '1']);
+  expect(screen.getByRole('status')).toHaveTextContent('Click or drag the days');
+  expect(screen.getByLabelText(/^The days/)).toHaveTextContent('3 days · 25 to 28 Nov');
   // a poll is open until its maker picks the time: changing one asks for no day to answer by
   expect(screen.queryByRole('button', { name: /Answer by/ })).toBeNull();
 });
 
-it('fills a run of weeks, up to three months, and says so past that', () => {
+it('puts in every day the mouse is dragged across, or takes them out when the drag starts on a picked day', () => {
+  render(<CreateForm signIn={null} today="2026-11-22" head={null}
+    first={{ title: '', startDate: '2026-11-25', endDate: '2026-11-25', hourStart: '17', hourEnd: '22', expectedSize: '2', by: '2026-11-24', threshold: 'two_thirds', weekends: '1', duration: '60' }} />);
+  const mouse = { pointerType: 'mouse', button: 0 };
+  fireEvent.pointerDown(day('Mon 30 Nov'), mouse);
+  fireEvent.pointerEnter(day('Tue 1 Dec'), mouse); fireEvent.pointerEnter(day('Wed 2 Dec'), mouse);
+  fireEvent.pointerUp(window);
+  // the click that ends a press on the first day does not undo it
+  fireEvent.click(day('Mon 30 Nov'));
+  expect(field('days')).toBe('2026-11-25,2026-11-30,2026-12-01,2026-12-02');
+  // let go: moving over a day does nothing
+  fireEvent.pointerEnter(day('Thu 3 Dec'), mouse);
+  expect(field('days')).toBe('2026-11-25,2026-11-30,2026-12-01,2026-12-02');
+  fireEvent.pointerDown(day('Tue 1 Dec'), mouse); fireEvent.pointerEnter(day('Wed 2 Dec'), mouse); fireEvent.pointerUp(window);
+  expect(field('days')).toBe('2026-11-25,2026-11-30');
+});
+
+it('keeps a poll to three months from its first day to its last, and says so', () => {
   render(<CreateForm signIn={null} today="2026-11-22" head={null}
     first={{ title: '', startDate: '2026-11-25', endDate: '2026-11-27', hourStart: '17', hourEnd: '22', expectedSize: '2', by: '2026-11-24', threshold: 'two_thirds', weekends: '0', duration: '60' }} />);
   const on = screen.getByRole('button', { name: 'Later' });
-  fireEvent.click(day('Wed 16 Dec'));
   for (let press = 0; press < 3; press++) fireEvent.click(on);
   fireEvent.click(day('Mon 1 Feb'));
-  expect([field('startDate'), field('endDate')]).toEqual(['2026-12-16', '2027-02-01']);
-  fireEvent.click(day('Mon 1 Feb'));
-  for (let press = 0; press < 5; press++) fireEvent.click(on);
-  fireEvent.click(day('Mon 10 May'));
+  expect([field('startDate'), field('endDate')]).toEqual(['2026-11-25', '2027-02-01']);
+  for (let press = 0; press < 2; press++) fireEvent.click(on);
+  fireEvent.click(day('Mon 15 Mar'));
   expect(screen.getByText('Three months at most')).toBeInTheDocument();
-  expect([field('startDate'), field('endDate')]).toEqual(['2027-02-01', '2027-02-01']);
-  fireEvent.click(day('Mon 3 May'));
-  expect([field('startDate'), field('endDate')]).toEqual(['2027-02-01', '2027-05-03']);
+  expect(field('endDate')).toBe('2027-02-01');
 });
 
 it('reaches a year ahead, and no further', () => {
@@ -62,9 +65,8 @@ it('reaches a year ahead, and no further', () => {
   const on = screen.getByRole('button', { name: 'Later' });
   for (let press = 0; press < 17; press++) fireEvent.click(on);
   expect(on).toBeDisabled();
+  expect(day('Mon 22 Nov')).toBeEnabled();
   expect(day('Tue 23 Nov')).toBeDisabled();
-  fireEvent.click(day('Wed 17 Nov')); fireEvent.click(day('Mon 22 Nov'));
-  expect([field('startDate'), field('endDate')]).toEqual(['2027-11-17', '2027-11-22']);
 });
 
 it('asks three things of a new poll: what, which hours and which days', () => {
@@ -83,9 +85,13 @@ it('asks three things of a new poll: what, which hours and which days', () => {
   expect(screen.getByRole('button', { name: 'Create the link' })).toBeDisabled();
   fireEvent.change(screen.getByLabelText('To this hour'), { target: { value: '22' } });
   expect(screen.queryByRole('alert')).toBeNull();
-  fireEvent.click(day('Mon 30 Nov')); fireEvent.click(day('Fri 4 Dec'));
-  expect([field('startDate'), field('endDate')]).toEqual(['2026-11-30', '2026-12-04']);
-  expect(screen.getByRole('button', { name: 'Create the link' })).toBeInTheDocument();
+  // so is a poll with no day in it
+  for (const each of ['Wed 25 Nov', 'Thu 26 Nov', 'Fri 27 Nov']) fireEvent.click(day(each));
+  expect(screen.getByRole('alert')).toHaveTextContent('Pick at least one day.');
+  expect(screen.getByRole('button', { name: 'Create the link' })).toBeDisabled();
+  fireEvent.click(day('Mon 30 Nov'));
+  expect([field('startDate'), field('endDate'), field('days')]).toEqual(['2026-11-30', '2026-11-30', '2026-11-30']);
+  expect(screen.getByRole('button', { name: 'Create the link' })).toBeEnabled();
 });
 
 it('shows a long poll five days at a time, the first days first, and says the best of each set', () => {

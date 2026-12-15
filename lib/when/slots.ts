@@ -4,7 +4,7 @@ import { addDays, windowDays } from '../days';
 
 export type Threshold = 'majority' | 'two_thirds' | 'everyone';
 /** The days and hours a poll covers. Dates are YYYY-MM-DD; `hourEnd` is the hour the last slot ends at, 1 to 24. */
-export type Frame = { startDate: string; endDate: string; hourStart: number; hourEnd: number; timezone: string; /** False leaves Saturdays and Sundays out of the poll. */ weekends?: boolean; /** How many minutes one square is: 15, 30 or 60. An hour when left out. */ step?: number };
+export type Frame = { startDate: string; endDate: string; hourStart: number; hourEnd: number; timezone: string; /** False leaves Saturdays and Sundays out of the poll. */ weekends?: boolean; /** The days themselves, when they were picked one by one: then only these are in the poll. */ days?: string[]; /** How many minutes one square is: 15, 30 or 60. An hour when left out. */ step?: number };
 export type Slot = { day: string; hour: number; /** How far into the hour the square starts. */ minute: number; at: string };
 export type Answer = { personId: string; slots: string[] };
 
@@ -39,10 +39,12 @@ function instantOf(day: string, hour: number, tz: string, minute = 0): number | 
 /** The longest run of days a poll can have, and the most times it can ask about: what one answer can hold. */
 export const MAX_DAYS = 92, MAX_SLOTS = 1344;
 export const isWeekend = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() % 6 === 0;
+/** The days of a poll: the ones picked, or every day from its first to its last, without weekends when they are left out. */
+export const daysOf = (frame: Pick<Frame, 'startDate' | 'endDate' | 'weekends' | 'days'>) => frame.days?.length ? frame.days : windowDays(frame.startDate, frame.endDate).filter(day => frame.weekends !== false || !isWeekend(day));
 /** Every square of every day of the poll, in day then time order: one an hour, or one each half or quarter of an hour. */
 export function slotsOf(frame: Frame): Slot[] {
   const slots: Slot[] = [], step = frame.step ?? 60;
-  for (const day of windowDays(frame.startDate, frame.endDate)) if (frame.weekends !== false || !isWeekend(day)) for (let hour = frame.hourStart; hour < frame.hourEnd; hour++) for (let minute = 0; minute < 60; minute += step) {
+  for (const day of daysOf(frame)) for (let hour = frame.hourStart; hour < frame.hourEnd; hour++) for (let minute = 0; minute < 60; minute += step) {
     const at = instantOf(day, hour, frame.timezone, minute);
     if (at !== null) slots.push({ day, hour, minute, at: new Date(at).toISOString() });
   }

@@ -70,7 +70,7 @@ export async function repeatPoll(db: Db, who: Who, input: unknown, now = new Dat
     if (poll.status !== 'sent') throw new WhenError('invalid');
     const { rows: [made] } = await q.query<{ id: string }>('select id from when_poll where previous_poll_id=$1 order by created_at limit 1', [poll.id]);
     if (made) return { id: made.id };
-    const frame: Frame = { ...frameOf(poll), startDate: addDays(poll.startDate, 7), endDate: addDays(poll.endDate, 7) }, slots = slotsOf(frame);
+    const frame: Frame = { ...frameOf(poll), startDate: addDays(poll.startDate, 7), endDate: addDays(poll.endDate, 7), ...(poll.days.length ? { days: poll.days.map(day => addDays(day, 7)) } : {}) }, slots = slotsOf(frame);
     // The deadline a week on; if that has gone, a day before the first hour; if that has gone too, there is nothing to ask.
     let deadline = shiftWeek(poll.deadline, poll.timezone);
     if (Date.parse(deadline) <= now.getTime()) deadline = slots.length ? new Date(Date.parse(slots[0].at) - 24 * HOUR).toISOString() : deadline;
@@ -80,6 +80,7 @@ export async function repeatPoll(db: Db, who: Who, input: unknown, now = new Dat
       [id, poll.seriesId, poll.id, who.personId, poll.title, frame.startDate, frame.endDate, frame.hourStart, frame.hourEnd, frame.timezone, Math.max(2, people.length), deadline, poll.threshold, now.toISOString(), poll.weekends, poll.durationMin]);
     if (poll.stepMin !== 60) await q.query('update when_poll set step_min=$2 where id=$1', [id, poll.stepMin]);
     if (poll.place) await q.query('update when_poll set place=$2 where id=$1', [id, poll.place]);
+    if (frame.days) await q.query('update when_poll set days=$2::date[] where id=$1', [id, frame.days]);
     for (const answer of await lastAnswers(q, poll.seriesId)) {
       const usual = new Set(answer.slots.map(at => usualKey(at, poll.timezone))), carried = slots.filter(slot => usual.has(usualKey(slot.at, poll.timezone))).map(slot => slot.at);
       if (carried.length) await q.query('insert into when_answer(poll_id,person_id,slots,draft,updated_at) values($1,$2,$3::timestamptz[],true,$4)', [id, answer.personId, carried, now.toISOString()]);

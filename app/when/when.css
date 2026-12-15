@@ -354,3 +354,8 @@ a.wn-gtag { text-decoration: none; } .wn-gtag.plain { padding-left: 8px; } a.wn-
 .wn-only .cs-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px 0 12px; color: var(--cs-ink); background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-ink); text-decoration: none; }
 .wn-only .cs-pill em { font-style: normal; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--cs-ink); color: var(--cs-on-ink); font-size: 11.5px; }
 .wn-only .cs-pill[aria-current] { background: var(--cs-ink); color: var(--cs-on-ink); } .wn-only .cs-pill[aria-current] em { background: var(--cs-field); color: var(--cs-ink); }
+/* The days a poll has, said above its calendar: the same plate the pressed pill was, and not a button */
+.wn-modes .wn-said { display: grid; align-content: center; justify-items: center; height: 50px; margin: 0; padding: 0 4px; border-radius: 16px 16px 16px 5px; line-height: 1.15; background: var(--cs-ink); color: var(--cs-on-ink); box-shadow: 3px 3px 0 var(--cs-action); }
+.wn-modes .wn-said b { color: var(--cs-field); }
+/* Days are dragged across with the mouse, so nothing on the calendar is selected as text */
+.wn-cal-days { user-select: none; -webkit-user-select: none; }

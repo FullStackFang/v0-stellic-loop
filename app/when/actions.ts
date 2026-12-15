@@ -28,6 +28,7 @@ const WORDS: Record<WhenError['code'], string> = {
   sent: 'The time is already set, so the poll cannot change.',
   full: 'This poll has all the answers it can take.',
   long: 'That is too many times for one poll. Pick fewer days or fewer hours.',
+  days: 'Skipping days is not switched on yet. Pick days in a row, or weekdays in a row.',
 };
 const said = (error: unknown): { error: string } => {
   if (error instanceof WhenError) return { error: WORDS[error.code] };
@@ -40,7 +41,7 @@ async function flush(pollId: string): Promise<void> {
   await drainWhen(db(), { address: personId => clerkEmailOf(db(), personId), email: resendSender() }, { pollId, budgetMs: 8000 }).catch(error => console.error('when flush', error));
 }
 
-const PLAN = ['title', 'startDate', 'endDate', 'hourStart', 'hourEnd', 'timezone', 'expectedSize', 'deadline', 'threshold', 'weekends', 'duration', 'place'];
+const PLAN = ['title', 'startDate', 'endDate', 'hourStart', 'hourEnd', 'timezone', 'expectedSize', 'deadline', 'threshold', 'weekends', 'duration', 'place', 'days'];
 const planOf = (data: FormData) => Object.fromEntries(PLAN.map(key => [key, data.get(key) ?? undefined]));
 
 /** "Create the link". */
