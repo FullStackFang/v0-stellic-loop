@@ -40,3 +40,11 @@ body:has(.sp) .sitenav { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .sp-land, .sp-fly, .sp-blot img { animation: none; } }
 
+
+/* The message for a press that did not work (mishap.tsx): one filled pill at the foot of whatever page is open. It can
+   show where no campus colours are set, so each colour has its own to fall back on. */
+.mishap { position: fixed; z-index: 9000; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 7px 7px 7px 18px; border-radius: 99px; background: var(--cs-action, #b0171a); color: var(--cs-on-ink, #fffdf7); font: 620 14.5px/1.3 var(--font-archivo), system-ui, sans-serif; box-shadow: 0 8px 24px rgb(0 0 0 / .24); animation: mishap-in .18s ease-out; }
+.mishap button { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-size: 13px; background: var(--cs-paper, #fffdf7); color: var(--cs-ink, #2d1a16); cursor: pointer; }
+.mishap button:focus-visible { outline: 2px solid var(--cs-paper, #fffdf7); outline-offset: 2px; }
+@keyframes mishap-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+@media (prefers-reduced-motion: reduce) { .mishap { animation: none; } }
