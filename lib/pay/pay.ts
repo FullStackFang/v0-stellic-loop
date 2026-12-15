@@ -8,6 +8,7 @@ import { dollars, duesReady } from '../dues/dues';
 import { cardTotal } from '../dues/fee';
 import type { PayApi } from './api';
 import { chipRefunded, settleChip } from '../chip/settle';
+import { logged } from '@/lib/errors/logged';
 
 // Loopd Pay: dues by card, through the group's own Stripe account (openspec group-dues, Part B). The group is the
 // merchant and Loopd never holds the money (design D7). A payment is marked paid on Stripe's word alone: what Stripe
@@ -42,7 +43,7 @@ export async function payState(db: Db, principal: Principal, input: unknown, api
   const row = await db.tx(async q => { await manager(q, principal, scope); return accountOf(q, scope); });
   if (!row) return 'none';
   if (row.ready) return 'ready';
-  const ready = await api.accountReady(row.account).catch(() => false);
+  const ready = await api.accountReady(row.account).catch(logged('lib/pay/pay: accountReady', false));
   if (ready) await db.query('update group_pay_account set ready=true where org_id=$1 and loop_id=$2', [scope.orgId, scope.loopId]);
   return ready ? 'ready' : 'setup';
 }

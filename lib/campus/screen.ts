@@ -50,6 +50,17 @@ function timeWords(tz: string, startsAt: string, now: Date): string[] {
 
 export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer | null, options: { now?: Date; photos?: Photos; link?: ShareLink } = {}): Promise<Screen> {
   const now = options.now ?? new Date(), tz = campus.tz, me = viewer?.personId ?? null, link = options.link;
+  // What is read of the viewer alone and of the campus's places waits on nothing else here, so it is asked for now and
+  // read further down: each is one trip to the database that then runs beside the week's, not after it.
+  const beside = <T,>(read: Promise<T>) => { read.catch(() => {}); return read; };
+  const early = {
+    counted: beside(me ? countedOutings(db, me) : Promise.resolve([])),
+    known: beside(me ? knownTo(db, me) : Promise.resolve(new Map<string, string>())),
+    // How many times the viewer has been out with each person: it orders things and is never shown (openspec campus-going-together).
+    times: beside(me ? timesOut(db, me) : Promise.resolve(new Map<string, number>())),
+    used: beside(me ? db.query<{ id: string; usedAt: string }>('select reward_id as id,used_at as "usedAt" from campus_reward_use where person_id=$1 and outing_id is null', [me]).then(result => new Map(result.rows.map(row => [row.id, row.usedAt]))) : Promise.resolve(new Map<string, string>())),
+    spots: beside(PLACES_REQUIRED.has(campus.slug) ? spotsOf(db, campus.id) : Promise.resolve([] as Spot[])),
+  };
   // Today's activity of each deal is made by the first read of the day (openspec campus-deals, design D2).
   const [deals, starred] = await Promise.all([ensureDealDays(db, campus, now), starredAt(db, campus.id)]);
   let listings: Listing[] = await weekListings(db, campus, now);
@@ -58,7 +69,7 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
     const extra = await findListing(db, link.listingId);
     if (extra?.live && !extra.dealId && extra.campusId === campus.id && endOf(extra.startsAt, extra.endsAt) > now.getTime()) listings = [...listings, extra].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   }
-  const [counted, allRewards] = await Promise.all([me ? countedOutings(db, me) : [], campusRewards(db, campus.id, true)]);
+  const [counted, allRewards] = await Promise.all([early.counted, campusRewards(db, campus.id, true)]);
   const level = levelOf(counted.length), rewards = allRewards.filter(reward => !reward.hidden);
   if (me) {
     // Two kinds of event outside the week are still the viewer's own business. What they posted or are in for further
@@ -71,11 +82,9 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
           and (l.posted_by=$2 or exists(select 1 from campus_outing_member m where m.listing_id=l.id and m.person_id=$2)))
         or (coalesce(l.ends_at,l.starts_at+interval '2 hours')<=$3::timestamptz and coalesce(l.ends_at,l.starts_at+interval '2 hours')>$3::timestamptz-interval '24 hours'
           and exists(select 1 from campus_outing_member m where m.listing_id=l.id and m.person_id=$2 and m.checked_in_at is not null)))`, [campus.id, me, now.toISOString(), tz]);
-    for (const row of rows) {
-      if (listings.some(listing => listing.id === row.id)) continue;
-      const extra = await findListing(db, row.id);
-      if (extra && (!row.past || groupRewardFor(rewards, extra, level))) listings.push(extra);
-    }
+    const more = rows.filter(row => !listings.some(listing => listing.id === row.id));
+    const extras = await Promise.all(more.map(row => findListing(db, row.id)));
+    more.forEach((row, at) => { const extra = extras[at]; if (extra && (!row.past || groupRewardFor(rewards, extra, level))) listings.push(extra); });
     listings.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   }
   const outings = await outingsOn(db, listings.map(listing => listing.id)), outingIds = outings.map(outing => outing.id);
@@ -91,12 +100,10 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
     goStates(db, me, feedIds), familyReady(db)]);
   const openIds = listings.filter(listing => listing.timeOpen).map(listing => listing.id);
   const [known, times, invited, groupUses, used, timePicks] = await Promise.all([
-    me ? knownTo(db, me) : new Map<string, string>(),
-    // How many times the viewer has been out with each person: it orders things and is never shown (openspec campus-going-together).
-    me ? timesOut(db, me) : new Map<string, number>(),
+    early.known, early.times,
     me && outingIds.length ? db.query<{ id: string }>('select outing_id as id from campus_invite where invitee_id=$1 and outing_id=any($2::uuid[])', [me, outingIds]).then(result => new Set(result.rows.map(row => row.id))) : new Set<string>(),
     outingIds.length ? db.query<{ rewardId: string; outingId: string; usedAt: string }>('select reward_id as "rewardId",outing_id as "outingId",used_at as "usedAt" from campus_reward_use where outing_id=any($1::uuid[])', [outingIds]).then(result => result.rows) : [],
-    me ? db.query<{ id: string; usedAt: string }>('select reward_id as id,used_at as "usedAt" from campus_reward_use where person_id=$1 and outing_id is null', [me]).then(result => new Map(result.rows.map(row => [row.id, row.usedAt]))) : new Map<string, string>(),
+    early.used,
     // "When works?" marks, on plans whose time is not set (openspec campus-plan-place-and-time, design D6).
     openIds.length ? db.query<{ listingId: string; personId: string; at: string }>(`select listing_id as "listingId",person_id as "personId",to_char(at,'HH24:MI') as at from campus_time_pick where listing_id=any($1::uuid[]) order by at`, [openIds]).then(result => result.rows) : [],
   ]);
@@ -104,7 +111,7 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
   const mineOn = new Map<string, Outing>();
   if (me) for (const outing of outings) if (outing.members.some(member => member.personId === me)) mineOn.set(outing.listingId, outing);
   const choices = new Map<string, Awaited<ReturnType<typeof inviteChoices>>>();
-  for (const outing of mineOn.values()) choices.set(outing.id, await inviteChoices(db, me!, outing, known, times));
+  await Promise.all([...mineOn.values()].map(async outing => { choices.set(outing.id, await inviteChoices(db, me!, outing, known, times)); }));
 
   // The only people whose names are read: the viewer, people they know, the people in their own outings, and who posted a plan.
   const shown = new Set<string>();
@@ -116,14 +123,14 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
   }
   // Who marked a time is seen as the people going are: those the viewer knows, and those in the viewer's own outing.
   const seesMark = (listingId: string, personId: string) => personId === me || known.has(personId) || !!mineOn.get(listingId)?.members.some(member => member.personId === personId);
-  const [names, picks, schoolAt] = await Promise.all([firstNames(db, [...shown]), pickedFaces(db, [...shown]), schoolsAt(db, [...shown])]);
+  // The animal a person had made is used for those who picked it, and for the viewer, who is offered theirs in the account card.
+  // The same rows say who has Ink, which every face shows, so they are read for everyone shown.
+  const [names, picks, schoolAt, made, plans] = await Promise.all([firstNames(db, [...shown]), pickedFaces(db, [...shown]), schoolsAt(db, [...shown]),
+    customFaces(db, [...shown]), plansOf(db, [...new Set([...shown, ...(viewer ? [viewer.personId] : [])])])]);
   // Everyone has an animal: the one they picked, else the one their id works out to. A photo is read only for a person
   // who picked theirs, and for the viewer, who is offered it in the account card.
   const wanted = [...shown].filter(id => id === me || picks.get(id) === PHOTO);
   const photos = wanted.length ? await (options.photos ?? accountPhotos)(db, wanted) : {};
-  // The animal a person had made is used for those who picked it, and for the viewer, who is offered theirs in the account card.
-  // The same rows say who has Ink, which every face shows, so they are read for everyone shown.
-  const made = await customFaces(db, [...shown]), plans = await plansOf(db, [...new Set([...shown, ...(viewer ? [viewer.personId] : [])])]);
   const planOf = (id: string) => plans.get(id) ?? 'free';
   const { picture } = facesOf({ picks, photos, made });
   const face = (id: string, more: Partial<Face> = {}): Face => ({ first: names.get(id)?.first ?? 'Someone', photo: picture(id), plan: planOf(id), school: schoolAt.get(id) ?? null, ...more });
@@ -250,12 +257,9 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
     return made.done > 0 || made.earned ? [{ id: reward.id, giver: reward.giver, text, ...made, usedAt, progress: made.earned ? 'Earned' : `${made.done} of ${made.need} ${unitOf(reward)}` }] : [];
   });
 
-  return {
-    campus: { slug: campus.slug, name: campus.name, tz, listSource: campus.listSource },
-    viewer: viewer && await accountViewer(db, viewer, { read: { names, picks, photos, made, plans, counted } }),
-    tickets, earning, live, places: me ? await nearTags(db, campus.id, known, now) : [],
-    spots: PLACES_REQUIRED.has(campus.slug) ? await spotsOf(db, campus.id) : [],
-  };
+  const [account, places, spots] = await Promise.all([viewer && accountViewer(db, viewer, { read: { names, picks, photos, made, plans, counted } }),
+    me ? nearTags(db, campus.id, known, now) : [], early.spots]);
+  return { campus: { slug: campus.slug, name: campus.name, tz, listSource: campus.listSource }, viewer: account, tickets, earning, live, places, spots };
 }
 
 /** Where a plan may meet, with how many plans have met there: the posting panel's place picker. */

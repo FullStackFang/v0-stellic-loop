@@ -15,7 +15,10 @@ export const dynamic = 'force-dynamic';
  * The Ink page and Doodles stay open to everyone.
  */
 export default async function CampusPage({ params, searchParams }: { params: Promise<{ campus: string }>; searchParams?: Promise<{ post?: string | string[] }> }) {
-  const [{ campus: slug }, { post }] = await Promise.all([params, searchParams ?? Promise.resolve({ post: undefined })]), campus = await findCampus(db(), slug);
+  const [{ campus: slug }, { post }] = await Promise.all([params, searchParams ?? Promise.resolve({ post: undefined })]);
+  // Who is signed in is asked for now, beside the campus, and read below: one wait, not two.
+  void campusViewer().catch(() => null);
+  const campus = await findCampus(db(), slug);
   // The front door sends people to the campus they last looked at. If that one is gone, back to the door, which then decides without it.
   if (!campus && (await cookies()).get(AT_COOKIE)?.value === slug) redirect(FRONT_DOOR);
   if (!campus) notFound();

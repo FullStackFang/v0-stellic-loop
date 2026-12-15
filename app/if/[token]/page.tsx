@@ -7,6 +7,7 @@ import { inviteView, openInvite, pactToken } from '@/lib/campus/pact-send';
 import { answerAction } from './actions';
 import { DEALS } from '@/lib/deal/pledge';
 import { sharePreview } from '@/lib/share-preview';
+import { logged } from '@/lib/errors/logged';
 
 // What an invitation's buttons open (openspec im-in-if, design D11; public/demo/mockups-im-in-if.html "What Sam opens"):
 // the nudge, the event, I'm in and Not this time. Everything on it comes from inviteView, which names a sender only for
@@ -17,7 +18,7 @@ type Props = { params: Promise<{ token: string }> };
 
 /** What the invitation shows in a chat: the event, when and where, and its deal's picture. Reading it records nothing. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const view = await pactReady(db()).catch(() => false) ? await inviteView(db(), (await params).token).catch(() => null) : null;
+  const view = await pactReady(db()).catch(logged('if/[token]: pactReady', false)) ? await inviteView(db(), (await params).token).catch(logged('if/[token]: inviteView', null)) : null;
   if (!view) return { title: 'Loopd', robots: { index: false } };
   const { about } = view, description = `${about.date.full}, ${about.time} · ${about.where}`;
   const deal = view.slug ? DEALS[view.slug] : null;
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function IfPage({ params }: Props) {
   const { token } = await params;
-  if (!await pactReady(db()).catch(() => false)) notFound();
+  if (!await pactReady(db()).catch(logged('if/[token]: pactReady', false))) notFound();
   const view = await inviteView(db(), token);
   if (!view) notFound();
   await openInvite(db(), view.partyId);

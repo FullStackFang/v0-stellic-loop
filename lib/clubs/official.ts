@@ -5,6 +5,7 @@ import { giveDefaultHandle } from '@/lib/emba/member-name';
 import { groupPictures } from '@/lib/emba/group-picture';
 import { groupPictureSrc } from '@/lib/emba/group-picture-src';
 import { createWorkspace } from '@/lib/emba/workspaces';
+import { logged } from '@/lib/errors/logged';
 
 // Official clubs (openspec official-club). A club is a top-level group with the admin's mark (group_official). It may
 // carry a class list (cohort): everyone on it is placed in the club, and a placed classmate joins with one press.
@@ -122,7 +123,7 @@ export async function myClubs(q: Q, personId: string, last: string | null = null
          join emba_group_address a on a.org_id = g.org_id and a.loop_id = g.loop_id and a.retired_at is null
         group by g.org_id, g.loop_id, a.namespace, l.name, o.name`, [personId]));
   } catch (error) { if (missing(error)) return []; throw error; }
-  const pictures = await groupPictures(q, rows.map(row => row.loopId)).catch(() => new Map<string, string>());
+  const pictures = await groupPictures(q, rows.map(row => row.loopId)).catch(logged('lib/clubs/official: groupPictures', new Map<string, string>()));
   return rows.map(row => { const token = pictures.get(row.loopId); return { ...row, picture: token ? groupPictureSrc(token) : null }; })
     .sort((a, b) => Number(b.namespace === last) - Number(a.namespace === last) || a.name.localeCompare(b.name));
 }

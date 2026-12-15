@@ -7,6 +7,7 @@ import { DEFAULT_CAMPUS } from '@/lib/campus/schools';
 import { campusViewer, lookingAt, signInHref } from '@/lib/campus/session';
 import { CLUB_COOKIE, myClubs } from '@/lib/clubs/official';
 import { siteBar } from '../site-bar';
+import { logged } from '@/lib/errors/logged';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Who’s close · Loopd', description: 'A quick game: who you hang out with in your class.' };
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: 'Who’s close · Loopd', description
 export default async function ClosePage() {
   const viewer = await campusViewer();
   if (!viewer) redirect(signInHref('/c/close'));
-  const [club] = await myClubs(db(), viewer.personId, (await cookies()).get(CLUB_COOKIE)?.value ?? null).catch(() => []);
+  const [club] = await myClubs(db(), viewer.personId, (await cookies()).get(CLUB_COOKIE)?.value ?? null).catch(logged('c/close: myClubs', []));
   if (club) redirect(`/groups/${club.namespace}/games`);
   const campus = await lookingAt() ?? viewer.campus ?? await findCampus(db(), DEFAULT_CAMPUS);
   if (!campus) notFound();

@@ -8,6 +8,7 @@ import { groupByRef, myPollGroups } from '@/lib/when/groups';
 import { placeIdeas } from '@/lib/when/places';
 import { Ticket } from '../parts';
 import { CreateForm } from './create-form';
+import { logged } from '@/lib/errors/logged';
 
 export const metadata: Metadata = { title: 'Find a time · Loopd', description: 'One link. Everyone paints the times they can make, and you pick the one that works.' };
 
@@ -18,13 +19,13 @@ export default async function NewWhenPage({ searchParams }: { searchParams?: Pro
   // Who it is for follows where the person came from: a group's "Find a time" names the group in the address; opened
   // on its own it is nobody's but its maker's, a link for their own friends. "Who is it for" on the form changes it.
   const asked = (await searchParams)?.group, ref = typeof asked === 'string' && asked !== 'none' ? asked : '';
-  const groups = who ? await myPollGroups(db(), who).catch(() => []) : [];
-  const group = who && ref ? await groupByRef(db(), who, ref).catch(() => null) : null, here = ref ? `/when/new?group=${encodeURIComponent(ref)}` : '/when/new';
+  const groups = who ? await myPollGroups(db(), who).catch(logged('when/new: myPollGroups', [])) : [];
+  const group = who && ref ? await groupByRef(db(), who, ref).catch(logged('when/new: groupByRef', null)) : null, here = ref ? `/when/new?group=${encodeURIComponent(ref)}` : '/when/new';
   // Weekends start left out, so the days offered first are weekdays: from three days on, to the Friday of a five day run.
   let startDate = addDays(today, 3), endDate: string;
   while (isWeekend(startDate)) startDate = addDays(startDate, 1);
   for (endDate = addDays(startDate, 4); isWeekend(endDate);) endDate = addDays(endDate, -1);
-  const ideas = who ? await placeIdeas(db(), who.personId).catch(() => []) : [];
+  const ideas = who ? await placeIdeas(db(), who.personId).catch(logged('when/new: placeIdeas', [])) : [];
   // The form asks three things: what, which hours, which days. The rest starts as below and is changed on the poll's
   // own "change" page: the answers close the day before the first day, and a poll for no group counts who answered.
   return <main className="wn wn-make wn-short">

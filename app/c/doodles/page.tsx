@@ -26,7 +26,7 @@ export const metadata: Metadata = { title: 'Doodles · Loopd', description: 'Som
  * and the thanks card sits beside the page's name until they put it away.
  */
 export default async function DoodlesPage() {
-  const viewer = await campusViewer(), campus = await lookingAt() ?? viewer?.campus ?? await findCampus(db(), DEFAULT_CAMPUS);
+  const [viewer, at] = await Promise.all([campusViewer(), lookingAt()]), campus = at ?? viewer?.campus ?? await findCampus(db(), DEFAULT_CAMPUS);
   if (!campus) notFound();
   const { bar, foot } = await siteBar({ campus, viewer, back: DOODLES_PAGE, on: 'doodles' });
   const thanks = viewer && !viewer.campus && !viewer.admin && !(await cookies()).has(THANKED);

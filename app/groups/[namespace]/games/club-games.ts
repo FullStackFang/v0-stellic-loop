@@ -5,6 +5,7 @@ import { groupPictures, groupTile, type TileProps } from '@/lib/emba/group-pictu
 import { openGroup } from '@/lib/emba/portal-session';
 import { duesReady } from '@/lib/dues/dues';
 import { clubAt, myClubs } from '@/lib/clubs/official';
+import { logged } from '@/lib/errors/logged';
 
 type Inside = { namespace: string; slug: string; orgName: string; loopId: string };
 /** What a club's Games pages draw for one person. */
@@ -30,7 +31,7 @@ export async function clubGames(principal: Principal, route: GroupRoute): Promis
   if (!club) return 'none';
   const scope = { orgId: club.orgId, loopId: club.loopId };
   const [opened, { rows: [own] }] = await Promise.all([
-    openGroup(principal, { namespace: club.namespace }, async at => Promise.all([groupTile(db(), principal, at), duesReady(db()).catch(() => false)])).catch(() => null),
+    openGroup(principal, { namespace: club.namespace }, async at => Promise.all([groupTile(db(), principal, at), duesReady(db()).catch(logged('groups/[namespace]/games/club-games: duesReady', false))])).catch(logged('groups/[namespace]/games/club-games: openGroup', null)),
     db().query<{ id: string }>('select c.id from contact c join group_contact gc on gc.contact_id = c.id and gc.org_id = $1 and gc.loop_id = $2 where c.person_id = $3 limit 1', [club.orgId, club.loopId, principal.personId]),
   ]);
   const base = { club, mine: own?.id ?? null };
@@ -42,7 +43,7 @@ export async function clubGames(principal: Principal, route: GroupRoute): Promis
   const listed = (await myClubs(db(), principal.personId)).find(each => each.namespace === club.namespace);
   if (!listed || listed.member) return 'closed';
   // `money`: whether the head shows Dues, locked, as a member would see it.
-  const [pictures, money] = await Promise.all([groupPictures(db(), [club.loopId]).catch(() => new Map<string, string>()), duesReady(db()).catch(() => false)]);
+  const [pictures, money] = await Promise.all([groupPictures(db(), [club.loopId]).catch(logged('groups/[namespace]/games/club-games: groupPictures', new Map<string, string>())), duesReady(db()).catch(logged('groups/[namespace]/games/club-games: duesReady', false))]);
   return { ...base, group: { namespace: club.namespace, slug: ROOT_SLUG, orgName: club.name }, tile: { scope, picture: pictures.get(club.loopId) ?? null, pane: null }, money, manager: false, member: false, canStart: false, inside: [] };
 }
 

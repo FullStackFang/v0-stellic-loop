@@ -20,6 +20,8 @@ import { campusViewer, lookingAt, type CampusViewer } from '@/lib/campus/session
 import type { Screen } from '@/lib/campus/view';
 import { Bar } from './bar';
 import { SessionRefresh } from './session-refresh';
+import { logged } from '@/lib/errors/logged';
+import { report } from '@/lib/errors/logged';
 import '@/app/c/campus.css';
 import './campus-look.css';
 
@@ -35,20 +37,20 @@ async function account(viewer: CampusViewer | null): Promise<{ kit: string; face
     if (!viewer || !campus) return { kit, face: null, plan: 'free', screen: null };
     const screen = await barScreen(db(), campus, { personId: viewer.personId, admin: viewer.admin, groups: [] }), me = screen.viewer!;
     return { kit, face: me.face === PHOTO ? null : me.photo, plan: me.plan, screen };
-  } catch { return { kit, face: null, plan: 'free', screen: null }; }
+  } catch (error) { report('groups: account card', error); return { kit, face: null, plan: 'free', screen: null }; }
 }
 
 export default async function GroupsLayout({ children }: { children: React.ReactNode }) {
   const configured = clerkPortalConfigured();
-  const principal = await getPortalPrincipal().catch(() => null);
+  const principal = await getPortalPrincipal().catch(logged('groups: getPortalPrincipal', null));
   // With the campus screen in front, a signed-in person who belongs to no group has nothing here: back to the front door.
-  if (!principal && frontIsCampus() && await getSignedInPrincipal().catch(() => null)) redirect('/');
+  if (!principal && frontIsCampus() && await getSignedInPrincipal().catch(logged('groups: getSignedInPrincipal', null))) redirect('/');
   // Signed out there is no bar: the page itself carries the way in, in the look it always had. The foot is there either way.
   let content = <><div className="lp">{configured && <SessionRefresh />}<main className="lp-main lp-main-out"><div className="lp-wrap">{children}</div></main></div><SiteFoot /></>;
   if (principal) {
     // The bar's counters are read beside everything else, not after the bar is drawn (app/c/on-you.tsx).
     startOnYou();
-    const seen = campusViewer().catch(() => null);
+    const seen = campusViewer().catch(logged('groups: campusViewer', null));
     const [groups, { screen, ...look }, viewer] = await Promise.all([barGroups(principal), seen.then(account), seen]);
     // The colours they may wear: Loopd's and their schools', or every school's with Ink (components/campus/kit.tsx).
     const yours = viewer?.kits ?? ['loop', look.kit], any = viewer?.anyKit ?? false;

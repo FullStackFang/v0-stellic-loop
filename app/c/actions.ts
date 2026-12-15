@@ -24,6 +24,7 @@ import { askWords } from '@/lib/emba/ask-words';
 import { answerAsk, createAsk, type AnswerWrite } from '@/lib/emba/team-asks';
 import { setInterest } from '@/lib/emba/team-interest';
 import { amendRecord } from '@/lib/emba/team-records';
+import { report } from '@/lib/errors/logged';
 
 // Every action of the campus screen. Each asks afresh who is signed in, and acts only on the person's own campus
 // (the admin may act on any). A signed-out caller gets `signIn`, and the screen sends them to sign in and back.
@@ -39,6 +40,7 @@ async function act(run: (viewer: CampusViewer) => Promise<{ campusId: string; sl
     revalidatePath('/c', 'layout'); revalidatePath('/o', 'layout');
     return { ok: true };
   } catch (error) {
+    report('campus action', error);
     return { ok: false, message: error instanceof CampusError ? error.message : 'That did not go through. Try again.' };
   }
 }
@@ -135,6 +137,7 @@ export async function againFaceAction(data: FormData): Promise<AgainFace> {
   try {
     return { ok: true, own: customFace(await retryCustomFace(db(), viewer.personId, given && new Uint8Array(await given.arrayBuffer()), String(data.get('first')).split('/').pop() ?? '', data.getAll('change').map(String), String(data.get('note') ?? ''))) };
   } catch (error) {
+    report('campus action', error);
     return { ok: false, message: error instanceof CampusError ? error.message : 'That did not go through. Try again.' };
   }
 }
@@ -179,6 +182,7 @@ export async function makeFaceAction(data: FormData): Promise<MadeFace> {
     revalidatePath('/c', 'layout'); revalidatePath('/o', 'layout');
     return { ok: true, own: customFace(made.token), left: made.left };
   } catch (error) {
+    report('campus action', error);
     return { ok: false, message: error instanceof CampusError ? error.message : 'That did not go through. Try again.' };
   }
 }
@@ -263,7 +267,7 @@ async function onYouWrite<D extends { saved: false; reason: string }>(run: (view
     const result = await run(viewer);
     revalidatePath('/c', 'layout');
     return result.saved ? { ok: true } : { ok: false, message: words(result), ...(GONE.includes(result.reason) ? { gone: true } : {}) };
-  } catch { return { ok: false, message: NOT_SAVED }; }
+  } catch (error) { report('on you action', error); return { ok: false, message: NOT_SAVED }; }
 }
 const scopeOf = (scope: GroupScope) => ({ orgId: String(scope?.orgId), loopId: String(scope?.loopId) });
 /** "Done" on something to do, or one option of a pick-one ask. */

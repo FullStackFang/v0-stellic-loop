@@ -18,9 +18,10 @@ import { nearestCampus, type Point } from './sections';
  * (openspec loop-nyc-campus, design D2); with nothing to go on, at the school's FIRST_PART (New York for Cornell), else the school itself.
  */
 export async function campusOf(db: Db, who: { personId: string; verifiedEmail: string | null }, near?: Point | null): Promise<Campus | null> {
-  const campuses = await listCampuses(db);
   const placed = async () => (await db.query<{ id: string }>('select campus_id as id from campus_person where person_id=$1', [who.personId])).rows[0]?.id;
-  let id = await placed();
+  // The campuses and where the person is placed are read together.
+  const [campuses, first] = await Promise.all([listCampuses(db), placed()]);
+  let id = first;
   if (!id) {
     const school = schoolOfEmail(campuses, who.verifiedEmail);
     if (!school) return null;
@@ -70,19 +71,34 @@ export async function pickFace(q: Q, personId: string, face: number, premium = f
 
 export type Photos =(db: Db, personIds: string[]) => Promise<Record<string, string>>;
 
-/** Photos come from the sign-in account (design D19), read when a page needs them, for people who picked theirs as their face. Loopd keeps no copy. A person with none is left out. */
+/**
+ * Photos come from the sign-in account (design D19), read when a page needs them, for people who picked theirs as their face. Loopd keeps no copy. A person with none is left out.
+ * Asking is a call to the sign-in provider over the network, and every signed-in page asked it for the viewer's own
+ * photo. What it said of a person (their photo's address, or that they have none) is kept in this server's memory for
+ * five minutes, so a page asks only for the people it has not just asked about: for most pages, nobody.
+ */
+const PHOTO_KEPT_MS = 300_000;
+const photoKept = new Map<string, { until: number; url: string | null }>();
+/** Forgets the photos kept, so the next read asks the provider. For tests. */
+export function forgetAccountPhotos() { photoKept.clear(); }
 export const accountPhotos: Photos = async (db, personIds) => {
   const issuer = clerkIssuer();
   if (!issuer || !clerkPortalConfigured() || !personIds.length) return {};
-  const { rows } = await db.query<{ personId: string; subject: string }>('select person_id as "personId",subject from emba_identity i where person_id=any($1::uuid[]) and issuer=$2 and revoked_at is null', [personIds, issuer]);
-  const found: Record<string, string> = {};
+  const now = Date.now(), found: Record<string, string> = {}, ask: string[] = [];
+  for (const id of new Set(personIds)) { const kept = photoKept.get(id); if (kept && kept.until > now) { if (kept.url) found[id] = kept.url; } else ask.push(id); }
+  if (!ask.length) return found;
+  const { rows } = await db.query<{ personId: string; subject: string }>('select person_id as "personId",subject from emba_identity i where person_id=any($1::uuid[]) and issuer=$2 and revoked_at is null', [ask, issuer]);
   try {
-    const client = await clerkClient();
+    const client = await clerkClient(), fresh: Record<string, string> = {};
     for (let at = 0; at < rows.length; at += 100) {
       const part = rows.slice(at, at + 100);
       const { data } = await client.users.getUserList({ userId: part.map(row => row.subject), limit: 100 });
-      for (const user of data) { const row = part.find(candidate => candidate.subject === user.id); if (row && user.hasImage && user.imageUrl) found[row.personId] = user.imageUrl; }
+      for (const user of data) { const row = part.find(candidate => candidate.subject === user.id); if (row && user.hasImage && user.imageUrl) fresh[row.personId] = user.imageUrl; }
     }
+    // Kept only once the provider has answered for all of them: a failed call is asked again by the next page.
+    if (photoKept.size > 5000) photoKept.clear();
+    for (const id of ask) photoKept.set(id, { until: now + PHOTO_KEPT_MS, url: fresh[id] ?? null });
+    Object.assign(found, fresh);
   } catch { /* A screen with initials is better than no screen. */ }
   return found;
 };

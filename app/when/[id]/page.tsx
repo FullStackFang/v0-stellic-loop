@@ -21,16 +21,17 @@ import { Ways } from './ways';
 import { Copy, CopyLink, Opened, Pick } from './pick';
 import { pollClub, pollGroup } from '@/lib/when/groups';
 import { placeSpot } from '@/lib/when/places';
+import { logged } from '@/lib/errors/logged';
 
 type Props = { params: Promise<{ id: string }>; searchParams?: Promise<{ edit?: string; pick?: string; in?: string }> };
 const REACHED: Record<Threshold, string> = { majority: 'majority reached', two_thirds: 'two thirds reached', everyone: 'everyone can' };
 const zoneName = (zone: string) => new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortGeneric' }).formatToParts(new Date()).find(part => part.type === 'timeZoneName')?.value ?? zone;
 
 /** The club a poll is from, read once for the page and the words about it. */
-const clubOf = cache((id: string) => pollClub(db(), id).catch(() => null));
+const clubOf = cache((id: string) => pollClub(db(), id).catch(logged('when/[id]: pollClub', null)));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const view = await pollView(db(), null, (await params).id).catch(() => null);
+  const view = await pollView(db(), null, (await params).id).catch(logged('when/[id]: pollView', null));
   // The address is the key to the poll, so it is kept out of search.
   // What a chat app writes beside the poll's picture (opengraph-image.tsx) when the link is pasted.
   const title = view ? `${view.title} · Loopd` : 'Loopd', zone = view?.frame.timezone ?? 'UTC';
@@ -55,16 +56,16 @@ export default async function WhenPage({ params, searchParams }: Props) {
   const { id } = await params, query = await searchParams ?? {}, who = await getSignedInPrincipal(), key = await guestKey();
   // Someone who answered with only a name and has now signed in: those answers become their account's.
   if (who && key) await claimGuest(db(), who, key).catch(error => console.error('when claim', error));
-  const guest = who ? null : await guestOf(db(), key).catch(() => null), viewer = who ?? guest;
+  const guest = who ? null : await guestOf(db(), key).catch(logged('when/[id]: guestOf', null)), viewer = who ?? guest;
   const view = await pollView(db(), viewer, id);
   if (!view) notFound();
   // Everything else the page shows waits only on the poll, so it is read together and not one after the other.
   const [guests, faces, spot, group, club, campuses] = await Promise.all([
     // Until the guest table is there (supabase/migrations/20261122020000_when_guest.sql) there are no guests, and the page still opens.
-    guestsOn(db(), view.id).catch(() => new Map<string, { email: string | null }>()),
+    guestsOn(db(), view.id).catch(logged('when/[id]: guestsOn', new Map<string, { email: string | null }>())),
     facesOf(db(), [...view.answered.map(each => each.personId), view.organizer.personId, ...(who ? [who.personId] : [])]),
     // A place the campus list knows opens at its own spot, under the name the list has for it; any other is searched for by the words typed.
-    view.place ? placeSpot(db(), view.organizer.personId, view.place).catch(() => null) : null,
+    view.place ? placeSpot(db(), view.organizer.personId, view.place).catch(logged('when/[id]: placeSpot', null)) : null,
     pollGroup(db(), who, view.id), clubOf(view.id),
     // For the sign-in card beside the poll's ticket at ?in=1.
     who ? [] : listCampuses(db())]);

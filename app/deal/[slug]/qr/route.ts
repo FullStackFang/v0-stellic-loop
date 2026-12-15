@@ -1,5 +1,6 @@
 import { DEALS } from '@/lib/deal/pledge';
-import { LIVE, qrSvg } from '@/lib/qr';
+import { LIVE } from '@/lib/live';
+import { qrSvg } from '@/lib/qr';
 
 // The deal's QR code, to show, download or print: it opens the deal page on the live site, marked ?via=qr so a scan
 // is told from a link someone sent (the page counts it, and each I'm in that follows).

@@ -7,6 +7,7 @@ import type { PayApi } from '../pay/api';
 import { accountOf, groupName, manager, payReady, payState, settle, type PayState } from '../pay/pay';
 import { chipRate, chipTotal, type ChipKind } from './fee';
 import { chipRefunded, chipTables } from './settle';
+import { logged } from '@/lib/errors/logged';
 
 // Chip in (openspec chip-in): anyone can give to a group, once or monthly, on the group's own Stripe account. The
 // page is open, so nothing a giver sends is believed beyond what it is: an amount in range and some short text.
@@ -96,7 +97,7 @@ export async function chipThanks(db: Db, input: unknown, sessionId: string, api:
   if (!scope.success || !api || !await chipReady(db)) return null;
   const account = await accountOf(db, scope.data);
   if (!account) return null;
-  const chip = await settle(db, api, account.account, sessionId).catch(() => false);
+  const chip = await settle(db, api, account.account, sessionId).catch(logged('lib/chip/chip: settle', false));
   if (typeof chip !== 'string') return null;
   return (await db.query<Thanks>(`select c.kind,c.gift_cents as "giftCents",c.name,s.stop_token as "stopToken" from group_chip c left join group_chip_sub s on s.id=c.sub_id
     where c.id=$1 and c.org_id=$2 and c.loop_id=$3`, [chip, scope.data.orgId, scope.data.loopId])).rows[0] ?? null;

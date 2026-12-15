@@ -9,6 +9,7 @@ import { groupHref } from '@/lib/emba/group-path';
 import { addressedScope } from '@/lib/emba/groups';
 import { WAYS, setReachChoice, type Way } from '@/lib/emba/reach';
 import type { PortalResult } from '@/components/emba/portal-types';
+import { logged } from '@/lib/errors/logged';
 
 const value = (data: FormData, key: string) => String(data.get(key) ?? '');
 async function mutate(run: (principal: NonNullable<Awaited<ReturnType<typeof getPortalPrincipal>>>) => Promise<Partial<PortalResult> | void>): Promise<PortalResult> {
@@ -41,7 +42,7 @@ async function takeJoinStep(reach: string, run: (principal: Parameters<typeof re
     // The choice made on the join form is saved as it stands, email included, so it replaces whatever was there before.
     if (outcome !== 'contact_organizer' && (WAYS as readonly string[]).includes(reach)) {
       const scope = await addressedScope(db(), group.namespace, group.slug);
-      const saved = scope && await setReachChoice(db(), principal, { ...scope, way: reach as Way }).catch(() => null);
+      const saved = scope && await setReachChoice(db(), principal, { ...scope, way: reach as Way }).catch(logged('groups/request-actions: setReachChoice', null));
       if (!saved?.saved) return { status: 'error', message: `${outcome === 'joined' ? 'You joined the group' : 'Your request was sent'}, but your choice of how the group reaches you was not saved. Set it on the Reach page.` };
     }
     if (outcome === 'joined') { to = next(group); return; }

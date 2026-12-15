@@ -1,5 +1,6 @@
 import type { Q } from '@/lib/db';
 import { UNNAMED } from '@/lib/emba/member-name';
+import { logged } from '@/lib/errors/logged';
 
 // A group deal anyone reaches from a QR code (/deal/[slug]): they type a school email and say "I'm in". No sign-in;
 // the organizer reads the list (table deal_pledge) and writes to people by hand. public/demo/mockups-granny-annies.html.
@@ -105,7 +106,7 @@ export const knownEmail = (slug: string, kept: string | undefined, signedIn: str
 export const viaOf = (said: unknown): string | null => typeof said === 'string' && /^[a-z0-9-]{1,24}$/.test(said) ? said : null;
 /** Counts a marked visit ('via_arrived') or the I'm in that followed it ('via_in') in the pact log. Never in the way. */
 export async function cameBy(q: Q, slug: string, kind: 'via_arrived' | 'via_in', via: string | null): Promise<void> {
-  if (via) await q.query('insert into campus_pact_log(event_key,kind,detail) values($1,$2,$3)', [`deal:${slug}`, kind, JSON.stringify({ via })]).catch(() => undefined);
+  if (via) await q.query('insert into campus_pact_log(event_key,kind,detail) values($1,$2,$3)', [`deal:${slug}`, kind, JSON.stringify({ via })]).catch(logged('lib/deal/pledge: query', undefined));
 }
 
 /** Says I'm in; saying it twice is the same as once. Returns the count after. */

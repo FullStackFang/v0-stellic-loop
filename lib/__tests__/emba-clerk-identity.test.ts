@@ -2,7 +2,7 @@ import {afterAll,afterEach,beforeAll,beforeEach,expect,it,vi} from 'vitest';
 import {auth,currentUser,clerkClient} from '@clerk/nextjs/server';
 import {headers} from 'next/headers';
 import {openTestDb,type TestDb} from '@/test/db';
-import {clerkEmailsOf,clerkIssuer,clerkSignIn,getClerkPortalPrincipal} from '@/lib/emba/clerk-identity';
+import {clerkEmailsOf,clerkIssuer,clerkSignIn,forgetProviderAnswers,getClerkPortalPrincipal} from '@/lib/emba/clerk-identity';
 import type {Db} from '@/lib/db';
 import {addMemberNow} from '@/lib/emba/add-member';
 import {issueInvitation} from '@/lib/emba/invitations';
@@ -23,6 +23,7 @@ beforeEach(async()=>{
 });
 afterAll(async()=>{await t.close();});afterEach(()=>{vi.unstubAllEnvs();vi.resetAllMocks();});
 function session(id:string,email='member@example.test') {
+ forgetProviderAnswers();
  vi.mocked(auth).mockResolvedValue({isAuthenticated:true,tokenType:'session_token',userId:id,sessionId:'sess',actor:null,sessionClaims:{iss:issuer,sub:id,exp:Date.now()/1000+600}} as never);
  vi.mocked(currentUser).mockResolvedValue({id,primaryEmailAddressId:'email',emailAddresses:[{id:'email',emailAddress:email,verification:{status:'verified'}}]} as never);
  vi.mocked(clerkClient).mockResolvedValue({sessions:{getSession:async()=>({id:'sess',userId:id,status:'active',actor:null,expireAt:Date.now()+600000})}} as never);
@@ -39,7 +40,7 @@ it('creates one private phone-free identity without legacy linking or membership
  expect(send).not.toHaveBeenCalled();
 });
 it('takes the name from the sign-in account, and tags a member whose name arrives after they joined',async()=>{
- const named=(extra:object)=>vi.mocked(currentUser).mockResolvedValue({id:'user_a',primaryEmailAddressId:'email',emailAddresses:[{id:'email',emailAddress:'member@example.test',verification:{status:'verified'}}],...extra} as never);
+ const named=(extra:object)=>{forgetProviderAnswers();return vi.mocked(currentUser).mockResolvedValue({id:'user_a',primaryEmailAddressId:'email',emailAddresses:[{id:'email',emailAddress:'member@example.test',verification:{status:'verified'}}],...extra} as never);};
  const p=(await getClerkPortalPrincipal(t.db))!;
  const {rows:[org]}=await t.db.query<{id:string}>("insert into emba_organization(name) values('Test') returning id");
  await t.db.query('insert into emba_membership(org_id,person_id) values($1,$2)',[org.id,p.personId]);
@@ -80,11 +81,30 @@ it('identifies a known account with one statement, no transaction and no lock, a
 it('takes the locked path, once, for a member still unnamed whose name the provider now has',async()=>{
  await getClerkPortalPrincipal(t.db);
  vi.mocked(currentUser).mockResolvedValue({id:'user_a',firstName:'Danny',lastName:'Lau',primaryEmailAddressId:'email',emailAddresses:[{id:'email',emailAddress:'member@example.test',verification:{status:'verified'}}]} as never);
+ forgetProviderAnswers();
  const named=watched();await getClerkPortalPrincipal(named.db);
  expect(named.seen.transactions).toBe(1);
  expect((await t.db.query('select name from person')).rows).toEqual([{name:'Danny Lau'}]);
  const after=watched();await getClerkPortalPrincipal(after.db);
  expect(after.seen.transactions).toBe(0);
+});
+it('asks the sign-in provider once for a session and keeps a good answer for half a minute; a refusal is asked again',async()=>{
+ const getSession=vi.fn(async()=>({id:'sess',userId:'user_a',status:'active',actor:null,expireAt:Date.now()+600000}));
+ vi.mocked(clerkClient).mockResolvedValue({sessions:{getSession}} as never);
+ // Two parts of one page asking together share one question; a later page view asks nothing.
+ const [a,b]=await Promise.all([getClerkPortalPrincipal(t.db),getClerkPortalPrincipal(t.db)]);
+ const c=await getClerkPortalPrincipal(t.db);
+ expect([a?.personId,b?.personId,c?.personId]).toEqual([a!.personId,a!.personId,a!.personId]);
+ expect(getSession).toHaveBeenCalledTimes(1);
+ // Half a minute on, it is asked again: a session ended in the meantime is refused, and the refusal is not kept.
+ vi.useFakeTimers({now:Date.now()+31_000,toFake:['Date']});
+ try {
+  getSession.mockResolvedValue({id:'sess',userId:'user_a',status:'revoked',actor:null,expireAt:Date.now()+600000});
+  expect(await getClerkPortalPrincipal(t.db)).toBeNull();
+  getSession.mockResolvedValue({id:'sess',userId:'user_a',status:'active',actor:null,expireAt:Date.now()+600000});
+  expect((await getClerkPortalPrincipal(t.db))?.personId).toBe(a!.personId);
+  expect(getSession).toHaveBeenCalledTimes(3);
+ } finally {vi.useRealTimers();}
 });
 it('reads the verified address of each person in one request, leaving out anyone the provider does not return',async()=>{
  const a=(await getClerkPortalPrincipal(t.db))!;session('user_b');const b=(await getClerkPortalPrincipal(t.db))!;

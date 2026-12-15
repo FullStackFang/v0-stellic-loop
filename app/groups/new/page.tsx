@@ -4,13 +4,14 @@ import { getPortalPrincipal, portalGroupTree } from '@/lib/emba/portal-session';
 import { mayStartTopLevel } from '@/lib/emba/workspaces';
 import { Crumbs } from '../group-nav';
 import { StartForm } from './start-form';
+import { logged } from '@/lib/errors/logged';
 
 export const dynamic = 'force-dynamic';
 
 export default async function NewGroupPage({ searchParams }: { searchParams?: Promise<{ in?: string | string[] }> }) {
   const principal = await getPortalPrincipal();
   if (!principal) return <section className="lt-editor"><h1>Start a group</h1><Link href={`/groups/sign-in?redirect_url=${encodeURIComponent('/groups/new')}`}>Sign in</Link></section>;
-  const tree = await portalGroupTree(principal).catch(() => null);
+  const tree = await portalGroupTree(principal).catch(logged('groups/new: portalGroupTree', null));
   if (!tree) return <section className="lt-editor"><h1>Start a group</h1><p role="alert">Your access may have changed. Reload to try again.</p></section>;
   // The same rule createWorkspace applies: a top-level group is for anyone with a verified email.
   const canTop = mayStartTopLevel(principal);

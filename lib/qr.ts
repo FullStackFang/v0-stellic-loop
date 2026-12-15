@@ -1,8 +1,5 @@
 import QRCode from 'qrcode';
 
-/** The live site's address. A printed code must open it, wherever the code was made (localhost included). */
-export const LIVE = 'https://www.getloopdin.social';
-
 /** A QR code's modules, row by row, for a page that draws the code its own way (the bar code on a deal page). No quiet zone: the drawing adds it. */
 export function qrGrid(text: string): { size: number; dark: boolean[] } {
   const { size, data } = QRCode.create(text, { errorCorrectionLevel: 'M' }).modules;

@@ -46,9 +46,9 @@ function PayForm({ per, finishing, onPaid, onBack }: { /** " a month" on a month
       event.preventDefault();
       if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Type the email your receipt goes to.');
       setBusy(true); setError('');
-      settle(await checkout.confirm({ email: email.trim(), redirect: 'if_required' }));
+      try { settle(await checkout.confirm({ email: email.trim(), redirect: 'if_required' })); } catch { setBusy(false); setError('That did not go through. Check your connection and try again.'); }
     }}>
-      <ExpressCheckoutElement options={WALLETS} onConfirm={async event => { setBusy(true); setError(''); settle(await checkout.confirm({ expressCheckoutConfirmEvent: event, redirect: 'if_required' })); }} />
+      <ExpressCheckoutElement options={WALLETS} onConfirm={async event => { setBusy(true); setError(''); try { settle(await checkout.confirm({ expressCheckoutConfirmEvent: event, redirect: 'if_required' })); } catch { setBusy(false); setError('That did not go through. Check your connection and try again.'); } }} />
       <input className="ch-in" type="email" autoComplete="email" inputMode="email" placeholder="Email for your receipt" aria-label="Email for your receipt" maxLength={120} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} />
       <div className="ch-row"><button type="button" className="ch-back" aria-label="Back" onClick={onBack} disabled={busy}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5" /></svg></button>
         <button className="ch-go" disabled={busy} aria-busy={busy} aria-label={`Pay ${checkout.total.total.amount}${per || ' once'}`}><SeatsWord on={busy} word="Paying" plate>Pay<Sum monthly={!!per}>{checkout.total.total.amount}</Sum></SeatsWord></button></div>

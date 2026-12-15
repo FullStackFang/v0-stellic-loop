@@ -9,6 +9,7 @@ import { isAdmin } from '@/lib/campus/admin';
 import { getSignedInPrincipal } from '@/lib/emba/portal-session';
 import { readRun, resetRun, tapRun, unpressed } from '@/lib/campus/pitch-run';
 import { limited } from '@/lib/ratelimit';
+import { logged } from '@/lib/errors/logged';
 
 export const dynamic = 'force-dynamic';
 const VISITOR = 'lp_v';
@@ -31,7 +32,7 @@ async function press(request: Request) {
   if (await limited('pitch')) return fresh({ error: 'slow down' }, 429);
   const body = await request.json().catch(() => null) as { in?: unknown; reset?: unknown } | null;
   if (body && typeof body.reset === 'number') {
-    if (!isAdmin(await getSignedInPrincipal().catch(() => null))) return fresh({ error: 'admin only' }, 403);
+    if (!isAdmin(await getSignedInPrincipal().catch(logged('c/pitch: getSignedInPrincipal', null)))) return fresh({ error: 'admin only' }, 403);
     return fresh(await resetRun(db(), body.reset));
   }
   if (!body || typeof body.in !== 'boolean') return fresh({ error: 'say in: true or false' }, 400);

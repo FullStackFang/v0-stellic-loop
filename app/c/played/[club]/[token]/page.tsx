@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
 import { sharedDay } from '@/lib/games/share';
+import { logged } from '@/lib/errors/logged';
 import '@/app/groups/[namespace]/games/games.css';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,7 @@ const dateOf = (day: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UT
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { club, token } = await params;
-  const shared = await sharedDay(db(), club, token).catch(() => null);
+  const shared = await sharedDay(db(), club, token).catch(logged('c/played/[club]/[token]: sharedDay', null));
   return shared ? { title: `Today’s games · ${shared.name}`, description: `${dateOf(shared.day)}: a classmate played the ${shared.name} games.`, robots: { index: false } } : { robots: { index: false } };
 }
 

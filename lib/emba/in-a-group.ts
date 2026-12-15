@@ -1,5 +1,6 @@
 import 'server-only';
 import { db } from '../db';
+import { report } from '@/lib/errors/logged';
 
 /**
  * Whether this person belongs to any group: a live role in a group they are a live member of. With the campus screen in
@@ -11,7 +12,7 @@ export async function inAGroup(personId: string): Promise<boolean> {
     const { rows } = await db().query(`select 1 from emba_role r join emba_membership m on m.org_id=r.org_id and m.person_id=r.person_id
       where r.person_id=$1 and r.revoked_at is null and m.revoked_at is null limit 1`, [personId]);
     return rows.length > 0;
-  } catch { return false; }
+  } catch (error) { report('in a group', error); return false; }
 }
 
 /**
@@ -24,5 +25,5 @@ export async function placedInAClub(personId: string): Promise<boolean> {
     const { rows } = await db().query(`select 1 from group_official g join group_contact gc on gc.org_id=g.org_id and gc.loop_id=g.loop_id
       join contact c on c.id=gc.contact_id where c.person_id=$1 limit 1`, [personId]);
     return rows.length > 0;
-  } catch { return false; }
+  } catch (error) { report('placed in a club', error); return false; }
 }

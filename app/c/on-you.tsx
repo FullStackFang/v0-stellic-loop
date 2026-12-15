@@ -3,6 +3,7 @@ import { OnYouPanel, type Going } from '@/components/campus/on-you';
 import { onYouView } from '@/lib/campus/on-you';
 import { campusViewer } from '@/lib/campus/session';
 import { barClub } from '@/lib/clubs/bar';
+import { logged } from '@/lib/errors/logged';
 
 /**
  * What the counters are drawn from, read once per page view. A page that will draw them calls startOnYou as soon as it
@@ -14,7 +15,7 @@ export const onYouRead = cache(async () => {
   return viewer && onYouView(viewer.principal).catch(error => { console.error('on you', error); return null; });
 });
 /** Starts that read and lets it run. */
-export const startOnYou = () => { void onYouRead().catch(() => null); };
+export const startOnYou = () => { void onYouRead().catch(logged('c/on-you: onYouRead', null)); };
 
 /**
  * The "Groups" and "On you" counters for the top bar (openspec loop-on-you). Groups is drawn for a signed-in person who is in a
@@ -22,8 +23,9 @@ export const startOnYou = () => { void onYouRead().catch(() => null); };
  * cannot be read the screen is drawn without it.
  */
 export async function OnYou({ going = [] }: { going?: Going[] } = {}) {
-  const viewer = await campusViewer();
+  // A failure here must not turn a page that is already drawn into the error page: the bar is drawn without its counters.
+  const viewer = await campusViewer().catch(logged('counters: who is signed in', null));
   if (!viewer) return null;
-  const [view, club] = await Promise.all([onYouRead(), barClub(viewer.personId)]);
+  const [view, club] = await Promise.all([onYouRead().catch(logged('counters: on you', null)), barClub(viewer.personId)]);
   return view || going.length || club ? <OnYouPanel view={view ?? { count: 0, items: [], more: 0, claims: [], groups: [], mine: [] }} going={going} club={club} /> : null;
 }

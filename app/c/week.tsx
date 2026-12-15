@@ -17,6 +17,7 @@ import { OnYou, startOnYou } from './on-you';
 import { barDoor } from './site-bar';
 import { BarCodePill } from './bar-code';
 import { passesOf } from '@/lib/deal/account';
+import { logged } from '@/lib/errors/logged';
 
 /**
  * "This week" for one campus, as the person looking may see it. A signed-in person belongs to one school: another
@@ -39,7 +40,7 @@ export async function Week({ campus, back, link, post }: { campus: Campus; back:
     // Wants and what the viewer is asked on them (openspec conditional-intents). Nothing until that migration has run.
     wantsOf(),
     // The bar codes of deals this account said I'm in to, under any of its addresses, until each deal is over.
-    viewer ? passesOf(db(), viewer.personId, viewer.principal.verifiedEmail).catch(() => []) : []]);
+    viewer ? passesOf(db(), viewer.personId, viewer.principal.verifiedEmail).catch(logged('c/week: passesOf', [])) : []]);
   // The campuses of this school, when it has more than one: what the swap on the map offers. Counted after the screen, whose first read of the day makes the deals' listings.
   const parts = campuses.filter(each => schoolOf(each.slug) === schoolOf(campus.slug) && SWAP_TICKET[each.slug]);
   const swap = parts.length < 2 ? [] : await Promise.all(parts.map(async each => ({ slug: each.slug, ...SWAP_TICKET[each.slug], count: (await weekListings(db(), each)).length, home: !!viewer && !viewer.admin && viewer.campus?.id === each.id, here: each.id === campus.id })));

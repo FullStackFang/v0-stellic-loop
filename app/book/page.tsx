@@ -6,6 +6,7 @@ import { whenText } from '@/lib/booking/words';
 import { signInHref } from '@/lib/campus/session';
 import { getSignedInPrincipal } from '@/lib/emba/portal-session';
 import { Panel, Ticket } from '../when/parts';
+import { logged } from '@/lib/errors/logged';
 
 export const metadata: Metadata = { title: 'Your outings · Loopd', robots: { index: false } };
 
@@ -14,7 +15,7 @@ export default async function BookingsPage() {
   const who = await getSignedInPrincipal();
   const head = <Ticket stub={<Link className="cs-btn go sm" href="/book/new">Book a group</Link>}><h1 className="xl">Your <em>outings</em></h1></Ticket>;
   if (!who) return <main className="wn">{head}<Link className="cs-btn go wn-big" href={signInHref('/book')}>Sign in</Link></main>;
-  if (!await bookingReady(db()).catch(() => false)) return <main className="wn">{head}<p className="wn-note">Group booking is not set up on this site yet.</p></main>;
+  if (!await bookingReady(db()).catch(logged('book: bookingReady', false))) return <main className="wn">{head}<p className="wn-note">Group booking is not set up on this site yet.</p></main>;
   const list = await myBookings(db(), who);
   return <main className="wn">{head}
     <Panel tab="Outings">{list.length ? <ul className="bk-rows">{list.map(each => <li key={each.id}><div><b><Link href={`/book/${each.id}`}>{each.title}</Link></b><small>{whenText(each.startsAt, each.tz)} · {each.venue}</small></div>

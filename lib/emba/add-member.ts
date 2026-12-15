@@ -4,6 +4,7 @@ import { authenticate, type Principal } from './access';
 import { clerkAccountFor, clerkIssuer, clerkPortalConfigured, enrolClerkAccount } from './clerk-identity';
 import { acceptInvitationById, issueInvitation, revokeInvitation } from './invitations';
 import { cleanName } from './member-name';
+import { logged } from '@/lib/errors/logged';
 
 export type AddMemberInput = { orgId: string; loopId: string; email: string; name?: string | null; role: 'owner' | 'organizer' | 'member' | 'follower' };
 
@@ -29,7 +30,7 @@ export async function addMemberNow(db: Db, principal: Principal | null, input: A
     if (!added) throw new Error('That person cannot be added.');
     await acceptInvitationById(db, added, invitation.id);
   } catch (error) {
-    await revokeInvitation(db, principal, invitation.id).catch(() => undefined);
+    await revokeInvitation(db, principal, invitation.id).catch(logged('lib/emba/add-member: revokeInvitation', undefined));
     throw error;
   }
   // Earlier invitations to the same address are answered by this: the person is in.

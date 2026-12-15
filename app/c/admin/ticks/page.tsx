@@ -9,6 +9,7 @@ import { pactReady } from '@/lib/campus/pact';
 import { pactCounts, ticksOf } from '@/lib/campus/pact-ticks';
 import { siteBar } from '../../site-bar';
 import { tickAction } from './actions';
+import { logged } from '@/lib/errors/logged';
 import './ticks.css';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +22,7 @@ export default async function TicksPage({ searchParams }: { searchParams: Promis
   if (!viewer.admin) notFound();
   const { deal: asked } = await searchParams, slug = asked && DEALS[asked] ? asked : 'granny-annies';
   const campus = viewer.campus ?? await findCampus(db(), DEFAULT_CAMPUS);
-  if (!campus || !await pactReady(db()).catch(() => false)) notFound();
+  if (!campus || !await pactReady(db()).catch(logged('c/admin/ticks: pactReady', false))) notFound();
   const [rows, counts] = await Promise.all([ticksOf(db(), slug), pactCounts(db(), slug)]);
   const { bar, foot } = await siteBar({ campus, viewer, back: '/c/admin/ticks' });
   const said = { in: 'I’m in', maybe: 'Maybe', cant: 'Can’t' } as const;

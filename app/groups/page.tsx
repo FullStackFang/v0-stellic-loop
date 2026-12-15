@@ -15,6 +15,7 @@ import { InvitationPaste } from './invitation-paste';
 import { Arrow, Rings } from '@/components/LoopGlyphs';
 import { mayStartTopLevel } from '@/lib/emba/workspaces';
 import { groupPictureMap } from '@/lib/emba/group-picture';
+import { logged } from '@/lib/errors/logged';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +42,7 @@ export default async function GroupsPage() {
   const ownerAllowed = mayStartTopLevel(principal), pictures = await groupPictureMap(db(), groups.map(group => group.loopId));
   const [invite, ...moreInvites] = invitations;
   // The archived groups this person may restore. Read only for someone who runs a group; a failure leaves the page without the list.
-  const archived: ArchivedGroup[] = ownerAllowed || groups.some(group => group.canStart) ? await listArchivedGroups(db(), principal).catch(() => []) : [];
+  const archived: ArchivedGroup[] = ownerAllowed || groups.some(group => group.canStart) ? await listArchivedGroups(db(), principal).catch(logged('groups: listArchivedGroups', [])) : [];
   // One way to start a group, for anyone with a verified email or an owner or organizer of any group: the start page.
   const create = (ownerAllowed || groups.some(group => group.canStart)) && <Link className="lp-btn lp-create" href="/groups/new">Start a group<Arrow /></Link>;
   // Someone who may start a group and has none yet: starting one is the page, not a link at the bottom of it.

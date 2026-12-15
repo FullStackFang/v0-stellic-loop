@@ -6,6 +6,7 @@ import { groupPictureSrc } from '../emba/group-picture-src';
 import { isOfficial } from '../clubs/official';
 import { ROOT_SLUG, groupPath } from '../emba/group-path';
 import { iso } from './polls';
+import { logged } from '@/lib/errors/logged';
 
 // Loopd When: a poll started from a group belongs to it (supabase/migrations/20261123010000_when_group.sql).
 // Anyone with the poll's address can still answer. The group's page lists its polls to those who can read the group.
@@ -72,7 +73,7 @@ export async function pollClub(db: Db, pollId: string): Promise<PollFrom | null>
       if (!scope || !await isOfficial(q, scope)) return null;
       const group = await named(q, scope);
       if (!group) return null;
-      const token = (await groupPictures(q, [scope.loopId]).catch(() => new Map<string, string>())).get(scope.loopId);
+      const token = (await groupPictures(q, [scope.loopId]).catch(logged('lib/when/groups: groupPictures', new Map<string, string>()))).get(scope.loopId);
       return { name: group.name, href: group.href, picture: token ? groupPictureSrc(token) : null };
     });
   } catch (error) { if (absent(error)) return null; throw error; }

@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
 import type { BarClub, BarClubItem } from '@/components/campus/club';
 import { CLUB_COOKIE, myClubs, shortName, type Club } from './official';
+import { report } from '@/lib/errors/logged';
 
 /** Where a club's pill leads: its Games page. */
 export const gamesHref = (namespace: string) => `/groups/${namespace}/games`;
@@ -18,5 +19,5 @@ export async function barClub(personId: string | null | undefined): Promise<BarC
   try {
     const last = (await cookies()).get(CLUB_COOKIE)?.value ?? null;
     return toBarClub(await myClubs(db(), personId, last));
-  } catch { return null; }
+  } catch (error) { report('bar club', error); return null; }
 }

@@ -2,6 +2,7 @@
 // with real transactions so every state change and its event commit together.
 import "server-only";
 import pg from "pg";
+import { attachDatabasePool } from "@vercel/functions";
 
 export type Q = {
   query<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<{ rows: T[] }>;
@@ -69,6 +70,13 @@ export function fromPool(url: string | undefined): Db {
         PARSERS[oid] ?? pg.types.getTypeParser(oid, format as "text")) as typeof pg.types.getTypeParser,
     },
   });
+  // On Vercel a server is paused between requests. A connection left idle in the pool is closed by the pooler while the
+  // server sleeps, and the next read that is handed it fails ("Connection terminated"), or a connection being opened as
+  // the server is paused times out when it wakes. This keeps the server awake until its idle connections are closed.
+  // Off Vercel it does nothing.
+  attachDatabasePool(pool);
+  // A connection the pooler closed while it sat idle says so here. Unheard, that would stop the server.
+  pool.on("error", (error) => console.error("database connection lost while idle", error.message));
   return {
     query: (text, params) => pool.query(text, params as unknown[]) as never,
     async tx(fn) {

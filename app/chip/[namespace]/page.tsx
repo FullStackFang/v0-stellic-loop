@@ -10,6 +10,7 @@ import { dollars } from '@/lib/dues/dues';
 import { payApi } from '@/lib/pay/api';
 import { chipPage, chipThanks } from '@/lib/chip/chip';
 import { ChipWindow } from '../window';
+import { logged } from '@/lib/errors/logged';
 
 // A group's open Chip in page (openspec chip-in; public/demo/mockups-chip-in.html): who the group is, one Chip in
 // button, and who has given. Giving happens in a window on this page, the card form included: nobody is sent to
@@ -17,8 +18,8 @@ import { ChipWindow } from '../window';
 
 export const dynamic = 'force-dynamic';
 type Props = { params: Promise<GroupRoute>; searchParams?: Promise<{ paid?: string | string[] }> };
-const scopeOf = cache((namespace: string, slug: string) => addressedScope(db(), namespace, slug).catch(() => null));
-const pageOf = cache(async (namespace: string, slug: string) => { const scope = await scopeOf(namespace, slug); return scope && chipPage(db(), scope).catch(() => null); });
+const scopeOf = cache((namespace: string, slug: string) => addressedScope(db(), namespace, slug).catch(logged('chip/[namespace]: addressedScope', null)));
+const pageOf = cache(async (namespace: string, slug: string) => { const scope = await scopeOf(namespace, slug); return scope && chipPage(db(), scope).catch(logged('chip/[namespace]: chipPage', null)); });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const route = await params, page = await pageOf(route.namespace, route.slug ?? ROOT_SLUG);
@@ -31,7 +32,7 @@ export default async function ChipPage({ params, searchParams }: Props) {
   const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '';
   // Back from a bank's own page with the checkout's id: Stripe is asked about it before the page is read.
   const paid = (await searchParams)?.paid, checkout = typeof paid === 'string' ? paid : null;
-  const thanks = checkout ? await chipThanks(db(), scope, checkout, payApi()).catch(() => null) : null;
+  const thanks = checkout ? await chipThanks(db(), scope, checkout, payApi()).catch(logged('chip/[namespace]: chipThanks', null)) : null;
   const page = await pageOf(route.namespace, slug);
   if (!page || !key) notFound();
   const path = slug === ROOT_SLUG ? `/chip/${route.namespace}` : `/chip/${route.namespace}/in/${slug}`;

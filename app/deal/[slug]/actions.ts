@@ -10,6 +10,7 @@ import { cantFor, emailsOf, inFor, mineOn, nameThem, release, removeFor } from '
 import { fromOf } from '@/lib/campus/pact-send';
 import { accountPledge, inAs } from '@/lib/deal/account';
 import { OWN_LINK, classEmails, classmateOf, classmateParty, classmatesOf, hasOwnLink, logPrompt, youCookie, type Classmate } from '@/lib/deal/classmates';
+import { logged } from '@/lib/errors/logged';
 
 // The presses of a deal page: I'm in with a typed Cornell email, and "Not you?" to forget it on this phone. On a deal
 // with the people sheet (openspec im-in-if): I'm in, Maybe with its picks, Bring someone, Can't and Go anyway.
@@ -48,21 +49,21 @@ export async function forgetAction(slug: string): Promise<void> {
 
 const remember = async (slug: string, email: string) =>
   (await cookies()).set(cookieName(slug), email, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 86400 });
-const signedInEmail = async () => (await campusViewer().catch(() => null))?.principal?.verifiedEmail ?? null;
+const signedInEmail = async () => (await campusViewer().catch(logged('deal/[slug]/actions: campusViewer', null)))?.principal?.verifiedEmail ?? null;
 /** The signed-in account, for finding the I'm in it already has. */
-const account = async () => { const viewer = await campusViewer().catch(() => null); return viewer ? { personId: viewer.personId, email: viewer.principal.verifiedEmail } : null; };
+const account = async () => { const viewer = await campusViewer().catch(logged('deal/[slug]/actions: campusViewer', null)); return viewer ? { personId: viewer.personId, email: viewer.principal.verifiedEmail } : null; };
 /** Who this phone is: its cookie's address, else the signed-in account's own I'm in, else the account's address. */
 const known = async (slug: string) => {
   const kept = (await cookies()).get(cookieName(slug))?.value, me = kept === undefined ? await account() : null;
-  return (me ? await accountPledge(db(), slug, me.personId, me.email).catch(() => null) : null) ?? knownEmail(slug, kept, await signedInEmail());
+  return (me ? await accountPledge(db(), slug, me.personId, me.email).catch(logged('deal/[slug]/actions: accountPledge', null)) : null) ?? knownEmail(slug, kept, await signedInEmail());
 };
 const firstName = (typed: unknown) => String(typed ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || null;
 /** A deal open to anyone takes any email; the others, a Cornell one. */
 const badEmail = (slug: string) => ({ error: DEALS[slug]?.anyone ? 'That doesn’t look like an email address.' : 'Use your Cornell email (ending in cornell.edu).' });
 /** The classmate this phone is, from their personal link (openspec deal-people-from-the-class D2), or null. */
-const classmate = async (slug: string): Promise<Classmate | null> => classmateOf(db(), slug, (await cookies()).get(youCookie(slug))?.value).catch(() => null);
+const classmate = async (slug: string): Promise<Classmate | null> => classmateOf(db(), slug, (await cookies()).get(youCookie(slug))?.value).catch(logged('deal/[slug]/actions: classmateOf', null));
 /** A typed address is never a classmate: one that has its own link is refused. */
-const ownLink = async (slug: string, email: string) => hasOwnLink(db(), slug, email).catch(() => false);
+const ownLink = async (slug: string, email: string) => hasOwnLink(db(), slug, email).catch(logged('deal/[slug]/actions: hasOwnLink', false));
 
 async function run(slug: string, work: () => Promise<void>): Promise<Said> {
   if (!DEALS[slug]?.pact) return { error: 'This deal is gone.' };
@@ -158,7 +159,7 @@ export async function promptAction(slug: string, handle: string, what: 'shown' |
 
 /** The admin takes someone off the list (Names, on the deal page). They leave the count; the log keeps the record. */
 export async function removeAction(slug: string, email: string): Promise<void> {
-  const viewer = await campusViewer().catch(() => null);
+  const viewer = await campusViewer().catch(logged('deal/[slug]/actions: campusViewer', null));
   if (!viewer?.admin || !DEALS[slug]) return;
   await removeFor(db(), slug, email, viewer.principal.verifiedEmail ?? viewer.personId);
   revalidatePath(`/deal/${slug}`);

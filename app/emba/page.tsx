@@ -21,6 +21,7 @@ import { canAccessLoop } from '@/lib/emba/access';
 import { requireFirstParty } from '@/lib/emba/consent';
 import {clerkPortalConfigured} from '@/lib/emba/clerk-identity';
 import {GroupMemoryPanel} from './group-memory-panel';
+import { logged } from '@/lib/errors/logged';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,14 +32,14 @@ export default async function MemberPortal({ searchParams }: { searchParams: Pro
   try { data = await readPortalData(principal); }
   catch { return <section className="lt-editor"><h1>Member space unavailable</h1><p role="alert">Your session or access may have expired or been revoked, or the service may be temporarily unavailable. No private data is shown.</p><a href="/emba">Try again</a></section>; }
   const params = await searchParams;
-  let loops = await listMyLoops(db(), principal).catch(() => []);
+  let loops = await listMyLoops(db(), principal).catch(logged('emba: listMyLoops', []));
   const selected = loops.find(loop => `${loop.orgId}:${loop.loopId}` === params.scope || (loop.orgId === params.orgId && loop.loopId === params.loopId)) ?? loops[0];
   const orgId = selected?.orgId ?? '';
   const loopId = selected?.loopId ?? '';
-  let invitations = orgId && loopId ? await readOrganizerInvitations(principal,orgId,loopId).catch(() => null) : null;
-  let scopedRoles = orgId && loopId ? await listScopedRoles(db(),principal,orgId,loopId).catch(() => null) : null;
-  let organizationMembers = selected && !selected.path.includes('/') && scopedRoles ? await listOrganizationMembers(db(),principal,orgId,loopId).catch(() => null) : null;
-  const contextMemory = selected ? await readScopedMemory(principal,orgId,loopId).catch(() => null) : null;
+  let invitations = orgId && loopId ? await readOrganizerInvitations(principal,orgId,loopId).catch(logged('emba: readOrganizerInvitations', null)) : null;
+  let scopedRoles = orgId && loopId ? await listScopedRoles(db(),principal,orgId,loopId).catch(logged('emba: listScopedRoles', null)) : null;
+  let organizationMembers = selected && !selected.path.includes('/') && scopedRoles ? await listOrganizationMembers(db(),principal,orgId,loopId).catch(logged('emba: listOrganizationMembers', null)) : null;
+  const contextMemory = selected ? await readScopedMemory(principal,orgId,loopId).catch(logged('emba: readScopedMemory', null)) : null;
   // Later asynchronous reads must not release organizer data loaded under a
   // grant that has since been removed. Mutations still authorize independently.
   try {

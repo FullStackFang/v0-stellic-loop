@@ -5,6 +5,7 @@ import { renderWhenEmail } from './emails';
 import type { MessageKind } from './notify';
 import { logEvent, markReady, pollRow, pollView } from './polls';
 import { pollIcs } from './send';
+import { logged } from '@/lib/errors/logged';
 
 // Loopd When's scheduled run (app/api/cron/when, every 15 minutes), and the same run for one poll straight after its
 // organizer presses send. It tells organizers whose deadline has passed, queues reminders, and sends what is queued.
@@ -80,7 +81,7 @@ export async function drainWhen(db: Db, carrier: Carrier, o: { now?: Date; pollI
     const address = from.replace(/^.*<([^>]+)>\s*$/, '$1').trim();
     const mail: Mail = { id, from: `"${cleanName(email.fromName)}" <${address}>`, to, subject: email.subject, text: email.text, html: email.html, unsubscribeUrl: stopUrl };
     if (row.kind === 'invite') {
-      const reply = await carrier.address(view.organizer.personId).catch(() => null), content = pollIcs(view, { to, from: address }, now);
+      const reply = await carrier.address(view.organizer.personId).catch(logged('lib/when/outbox: address', null)), content = pollIcs(view, { to, from: address }, now);
       if (reply) mail.replyTo = reply;
       // The file lands on a calendar as accepted, so it goes only to those who can make the time.
       if (content && (row.personId === view.organizer.personId || view.chosen!.in.some(each => each.personId === row.personId))) mail.calendar = { method: 'REQUEST', content };

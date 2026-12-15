@@ -6,6 +6,7 @@ import { pollView } from '@/lib/when/polls';
 import { pollClub } from '@/lib/when/groups';
 import { dayText, meetingSpan } from '@/lib/when/send';
 import { lengthText } from '@/lib/when/slots';
+import { logged } from '@/lib/errors/logged';
 
 export const alt = 'A Loopd poll: when can you make it?';
 export const size = { width: 1200, height: 630 };
@@ -22,9 +23,9 @@ const black = readFile(join(process.cwd(), 'public/fonts/Archivo-Black.ttf'));
  * show to anyone who has the link.
  */
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
-  const view = await pollView(db(), null, (await params).id).catch(() => null), zone = view?.frame.timezone ?? 'UTC';
+  const view = await pollView(db(), null, (await params).id).catch(logged('when/[id]/opengraph-image: pollView', null)), zone = view?.frame.timezone ?? 'UTC';
   const title = view?.title ?? 'Find a time that works for everyone', long = title.length;
-  const club = view ? await pollClub(db(), view.id).catch(() => null) : null;
+  const club = view ? await pollClub(db(), view.id).catch(logged('when/[id]/opengraph-image: pollClub', null)) : null;
   const asked = view ? `${club ? `${club.name} · ` : ''}${view.organizer.name.split(' ')[0]} asked for ${lengthText(view.minutes)}` : 'One link. Everyone adds the times they can make.';
   const [say, pill] = !view ? ['When can you make it?', 'Loopd When']
     : view.chosen ? ['It’s on.', `${dayText(view.chosen.at, zone)}, ${meetingSpan(view.chosen, zone)}`]

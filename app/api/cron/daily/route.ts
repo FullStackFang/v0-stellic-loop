@@ -7,6 +7,7 @@ import { rereadLinkedEvents } from "@/lib/emba/team-event-links";
 import { rebuildTies } from "@/lib/campus/agent";
 import { suggestGroups } from "@/lib/campus/suggest-groups";
 import { deriveAll } from "@/lib/people/group-profile";
+import { report } from '@/lib/errors/logged';
 
 // The re-read of linked events fetches one page per event.
 export const maxDuration = 300;
@@ -44,15 +45,15 @@ export async function GET(req: Request) {
   // Linked events are read again once a day (loop-group-event-links, design D6). The work above is done and is reported whatever happens here.
   try {
     await rereadLinkedEvents(q);
-  } catch {}
+  } catch (error) { report('cron daily: linked events', error); }
   // Ties age a little each day, and groups are found from them (openspec browser-agent-cross-service, design D8, D10).
   try {
     await rebuildTies(q);
     await suggestGroups(q);
-  } catch {}
+  } catch (error) { report('cron daily: ties and groups', error); }
   // Group profiles are worked out again from what each group did (openspec people-graph, D4).
   try {
     await deriveAll(q);
-  } catch {}
+  } catch (error) { report('cron daily: group profiles', error); }
   return Response.json({ idled });
 }

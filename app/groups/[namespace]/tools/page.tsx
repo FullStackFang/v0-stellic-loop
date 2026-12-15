@@ -14,6 +14,7 @@ import { isOfficial } from '@/lib/clubs/official';
 import { checkRoster, confirmRoster, connectDiscordChannel, disconnectDiscordChannel, makeInvite, makeSheet, stopSheet } from '@/app/groups/tools-actions';
 import { newCalendarAddress } from '@/app/groups/trip-actions';
 import { CalendarPanel, CampusGroupsPanel, DiscordPanel, SheetPanel, WhatsAppPanel } from './tool-panels';
+import { logged } from '@/lib/errors/logged';
 import '@/app/groups/tools.css';
 
 export const dynamic = 'force-dynamic';
@@ -34,9 +35,9 @@ export default async function ToolsPage({ params, searchParams }: { params: Prom
     // Refused to anyone who does not run the group, and so is this page.
     await runsGroup(db(), principal, scope);
     const [facts, money, tile, feed, sheet, link, next] = await Promise.all([shelfFacts(db(), scope), duesReady(db()), groupTile(db(), principal, scope),
-      feedAddress(db(), principal, scope).catch(() => null), sheetAddress(db(), scope), inviteLink(db(), scope), nextEvent(db(), scope)]);
+      feedAddress(db(), principal, scope).catch(logged('groups/[namespace]/tools: feedAddress', null)), sheetAddress(db(), scope), inviteLink(db(), scope), nextEvent(db(), scope)]);
     return { facts, money, tile, feed, sheet, link, next };
-  }).catch(() => null);
+  }).catch(logged('groups/[namespace]/tools: openGroup', null));
   if (!opened) return unavailable;
   const { group, scope, data: { facts, money, tile, feed, sheet, link, next } } = opened;
   const shelf = tiles(facts, base);
@@ -44,7 +45,7 @@ export default async function ToolsPage({ params, searchParams }: { params: Prom
   const open = shelf.find(item => item.key === asked && PANELS.includes(item.key) && item.pill.href !== null)?.key as ToolKey | undefined;
   return <div className="gt gt-people">
     {group.trail.length > 1 && <Crumbs trail={group.trail} here="Tools" />}
-    <SuiteHead official={await isOfficial(db(), scope).catch(() => false)} group={group} base={base} here="tools" manager money={money} tile={tile} />
+    <SuiteHead official={await isOfficial(db(), scope).catch(logged('groups/[namespace]/tools: isOfficial', false))} group={group} base={base} here="tools" manager money={money} tile={tile} />
     <section className="tl-shelf" aria-label="Tools">
       {shelf.map(item => <article className="tl-tile" key={item.key} data-tool={item.key} data-open={item.key === open || undefined} aria-label={item.name}>
         <div className="tl-top"><span className="tl-logo" aria-hidden="true">{item.letter}</span><h2>{item.name}</h2></div>

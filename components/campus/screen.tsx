@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { SignInHere, type Door } from './sign-in-here';
 import { QrCode } from './qr';
 import { PrintStillMap } from './print-still-map';
-import { LIVE } from '@/lib/qr';
+import { LIVE } from '@/lib/live';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { cantGoWithAction, changeCampusAction, starAction, checkInAction, faceAction, cancelPlanAction, goWithAction, imInAction, inviteAction, pickTimeAction, setTimeAction, joinAction, leaveAction, ownFaceAction, useCouponAction as markCouponUsed, useRewardAction as markRewardUsed, type ActResult } from '@/app/c/actions';

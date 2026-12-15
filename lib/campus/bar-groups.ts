@@ -1,6 +1,7 @@
 import type { Principal } from '@/lib/emba/access';
 import { groupHandle, treeOrder } from '@/lib/emba/group-path';
 import { portalGroupTree } from '@/lib/emba/portal-session';
+import { report } from '@/lib/errors/logged';
 
 /** A group in the top bar, in tree order: `depth` is how many groups it sits inside that the person can open. */
 export type BarGroup = { id: string; parent: string | null; namespace: string; slug: string; name: string; handle: string; depth: number };
@@ -9,5 +10,5 @@ export type BarGroup = { id: string; parent: string | null; namespace: string; s
 export async function barGroups(principal: Principal): Promise<BarGroup[]> {
   try {
     return treeOrder(await portalGroupTree(principal)).map(group => ({ id: group.loopId, parent: group.parentLoopId, namespace: group.namespace, slug: group.slug, name: group.orgName, handle: groupHandle(group), depth: group.depth }));
-  } catch { return []; }
+  } catch (error) { report('bar groups', error); return []; }
 }

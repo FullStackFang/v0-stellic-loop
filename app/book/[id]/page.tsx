@@ -12,12 +12,13 @@ import { Face, Panel, Seats, Ticket, Tile } from '../../when/parts';
 import { Copy } from '../../when/[id]/pick';
 import * as act from '../actions';
 import { Act, Press } from '../act';
+import { logged } from '@/lib/errors/logged';
 
 type Props = { params: Promise<{ id: string }>; searchParams?: Promise<{ sign?: string }> };
 const WAY = { venmo: 'Venmo', zelle: 'Zelle', cash: 'cash' } as const;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const view = await bookingView(db(), null, (await params).id).catch(() => null);
+  const view = await bookingView(db(), null, (await params).id).catch(logged('book/[id]: bookingView', null));
   if (!view) return { title: 'Loopd', robots: { index: false } };
   const title = `${view.title} · ${whenText(view.startsAt, view.tz)}`;
   const description = view.bookedAt ? `Booked for ${view.count}. Tap in for your ticket.` : view.on ? `Going ahead: ${view.count} in, ${money(view.priceCents)} each.` : `${view.count} of ${view.need} in. ${view.need - view.count} more and it's ${money(view.priceCents)} each.`;
@@ -156,7 +157,7 @@ function Desk({ view, id }: { view: BookingView; id: string }) {
 // organizer the desk beside it.
 export default async function BookingPage({ params, searchParams }: Props) {
   const { id } = await params, query = await searchParams ?? {}, who = await getSignedInPrincipal(), here = `/book/${id}`;
-  if (!await bookingReady(db()).catch(() => false)) notFound();
+  if (!await bookingReady(db()).catch(logged('book/[id]: bookingReady', false))) notFound();
   const view = await bookingView(db(), who, id);
   if (!view) notFound();
   const mine = view.mine, me = mine ? view.holders.find(each => each.personId === who?.personId) : undefined, day = tile(view.startsAt, view.tz);

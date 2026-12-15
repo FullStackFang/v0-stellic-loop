@@ -7,6 +7,7 @@ import { intentsReady } from '../campus/want-plans';
 import { canAccessLoop, type Principal } from '../emba/access';
 import { posts } from '../emba/team-core';
 import { FLOOR, type Scope } from './home';
+import { logged } from '@/lib/errors/logged';
 
 // Where a group's members go (public/demo/mockups-organizer-optics.html, A): on the group's Home, for its owners and
 // organizers only. The events in the next 30 days the group's members are going to or interested in, from Luma and the
@@ -34,7 +35,7 @@ export async function membersGo(db: Db, principal: Principal, input: unknown, no
     const reading = agent && ids.length ? (await q.query<{ n: number }>('select count(*)::int as n from campus_consent where person_id=any($1::uuid[]) and withdrawn_at is null', [ids])).rows[0].n : 0;
     const empty: MembersGo = { members: ids.length, reading, events: [], topics: [], hosts: [] };
     if (ids.length < FLOOR) return empty;
-    const rows = await eventsOf(q, ids, now, agent, await intentsReady(q).catch(() => false));
+    const rows = await eventsOf(q, ids, now, agent, await intentsReady(q).catch(logged('lib/home/members-go: intentsReady', false)));
     // An event that came only from a service is the organizer's to see only as it is anyone's (design D6).
     const known = rows.some(row => row.origin === 'service') ? await knownTo(q, principal.personId) : new Map<string, string>();
     const visible = rows.filter(row => row.origin !== 'service' || row.going.some(id => id === principal.personId || known.has(id)));

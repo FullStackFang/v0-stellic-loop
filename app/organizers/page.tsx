@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: 'For organizers · Loopd', descriptio
  * signed-out visitors. Its form is kept by ./ask/route.ts.
  */
 export default async function OrganizersPage() {
-  const viewer = await campusViewer(), campus = await lookingAt() ?? viewer?.campus ?? await findCampus(db(), DEFAULT_CAMPUS);
+  const [viewer, at] = await Promise.all([campusViewer(), lookingAt()]), campus = at ?? viewer?.campus ?? await findCampus(db(), DEFAULT_CAMPUS);
   if (!campus) notFound();
   const { bar, foot } = await siteBar({ campus, viewer, back: IMPRINT_PAGE, on: 'organizers' });
   return <>

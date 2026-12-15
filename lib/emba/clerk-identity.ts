@@ -73,6 +73,38 @@ export async function clerkEmailsOf(database:Db,personIds:string[]):Promise<Reco
  }
  return found;
 }
+/**
+ * What the sign-in provider says of a session: that it is live, whose it is, and their verified address and name. Asking
+ * is two calls to the provider over the network, and every page view and every action asked them: about a fifth of a
+ * second before anything else could start. The answer is kept here for half a minute, per session, in this server's memory.
+ * The session token a browser sends is itself good for a minute after the provider signed it, so a session that was ended,
+ * or an account that was banned, is still refused within the same minute or so as before. Only a good answer is kept: a
+ * refusal is asked again. Two parts of one page that ask together share the one question.
+ */
+const KEPT_MS=30_000;
+type Said={email:string;name:string|null;expireAt:number};
+const said=new Map<string,{until:number;answer:Promise<Said|null>}>();
+/** Forgets what the provider said, so the next sign-in asks it again. For tests, which change the answer between two sign-ins. */
+export function forgetProviderAnswers() {said.clear();}
+async function askProvider(userId:string,sessionId:string):Promise<Said|null> {
+ const client=await clerkClient();
+ const [user,active]=await Promise.all([currentUser(),client.sessions.getSession(sessionId)]);
+ if(!user||user.id!==userId||user.banned||user.locked||active.id!==sessionId||active.userId!==user.id||active.status!=='active'||active.actor||active.expireAt<=Date.now()) return null;
+ const email=user.emailAddresses.find(email=>email.id===user.primaryEmailAddressId&&email.verification?.status==='verified')?.emailAddress.trim().toLowerCase();
+ if(!email) return null;
+ return {email,name:cleanName([user.firstName,user.lastName].filter(Boolean).join(' ')),expireAt:active.expireAt};
+}
+async function providerSays(userId:string,sessionId:string):Promise<Said|null> {
+ const key=`${sessionId}:${userId}`,kept=said.get(key);
+ if(kept&&kept.until>Date.now()) return kept.answer;
+ if(said.size>2000) said.clear();
+ const answer=askProvider(userId,sessionId);
+ const entry={until:Date.now()+KEPT_MS,answer};
+ said.set(key,entry);
+ // A refusal, or a provider that could not be asked, is not kept.
+ answer.then(found=>{if(!found&&said.get(key)===entry)said.delete(key);},()=>{if(said.get(key)===entry)said.delete(key);});
+ return answer;
+}
 export async function getClerkPortalPrincipal(database:Db):Promise<Principal|null> {
  return (await clerkSignIn(database))?.principal??null;
 }
@@ -89,20 +121,17 @@ export async function clerkSignIn(database:Db):Promise<{principal:Principal;inAG
  if(!session.isAuthenticated||session.tokenType!=='session_token'||!session.userId||!session.sessionId||session.actor) return null;
  const claims=session.sessionClaims;
  if(claims.iss!==issuer||claims.sub!==session.userId||!Number.isFinite(claims.exp)||claims.exp*1000<=Date.now()) return null;
- const client=await clerkClient();
- const [user,active]=await Promise.all([currentUser(),client.sessions.getSession(session.sessionId)]);
- if(!user||user.id!==session.userId||user.banned||user.locked||active.id!==session.sessionId||active.userId!==user.id||active.status!=='active'||active.actor||active.expireAt<=Date.now()) return null;
- const email=user.emailAddresses.find(email=>email.id===user.primaryEmailAddressId&&email.verification?.status==='verified')?.emailAddress.trim().toLowerCase();
- if(!email) return null;
- const name=cleanName([user.firstName,user.lastName].filter(Boolean).join(' '));
- const verified=async()=>({issuer,subject:user.id,expiresAt:Math.min(claims.exp*1000,active.expireAt),authenticatedAt:verifiedAt(claims),verifiedEmail:email});
+ const userId=session.userId,found=await providerSays(userId,session.sessionId);
+ if(!found||found.expireAt<=Date.now()) return null;
+ const {email,name}=found;
+ const verified=async()=>({issuer,subject:userId,expiresAt:Math.min(claims.exp*1000,found.expireAt),authenticatedAt:verifiedAt(claims),verifiedEmail:email});
  // The same identity authenticate reads, with its person's name and whether they hold a live role in a group.
  const {rows:[known]}=await database.query<{person_id:string;name:string;inAGroup:boolean}>(
   `select i.person_id,p.name,exists(select 1 from emba_role r join emba_membership m on m.org_id=r.org_id and m.person_id=r.person_id
     where r.person_id=i.person_id and r.revoked_at is null and m.revoked_at is null) as "inAGroup"
    from emba_identity i join person p on p.id=i.person_id
    where i.issuer=$1 and i.subject=$2 and i.revoked_at is null and not exists(select 1 from emba_deletion_tombstone t where t.person_id=i.person_id)`,
-  [issuer,user.id]);
+  [issuer,userId]);
  if(known&&!(known.name===UNNAMED&&name&&name!==UNNAMED)) {
   // authenticate asks for that row again; it is answered with the row just read, so no second statement is made.
   const read:Q={query:async()=>({rows:[{person_id:known.person_id}]}) as never};
@@ -110,7 +139,7 @@ export async function clerkSignIn(database:Db):Promise<{principal:Principal;inAG
   return principal&&{principal,inAGroup:known.inAGroup};
  }
  const principal=await database.tx(async q=>{
-  if(!await enrolClerkAccount(q,issuer,user.id,name)) return null;
+  if(!await enrolClerkAccount(q,issuer,userId,name)) return null;
   return authenticate(q,'verified-clerk-session',verified);
  });
  return principal&&{principal,inAGroup:null};

@@ -40,6 +40,7 @@ import { Wants, type WantsData } from '@/components/campus/wants';
 import { intentsOn, intentsReady } from '@/lib/campus/intents';
 import { campusOf } from '@/lib/campus/people';
 import { addResource, removeResource, removeTeamLink, retryResource } from '../../resource-actions';
+import { logged } from '@/lib/errors/logged';
 
 export const dynamic = 'force-dynamic';
 // Drawing a group's picture, from the card on the group's tile, can take a minute.
@@ -86,7 +87,7 @@ async function load(principal: Signed, route: GroupRoute, tab: Tab) {
     // Loopd When: the group's open polls, and the ones whose time is set. Read on every tab, for the count on the Polls pill.
     groupPolls(db(), principal, scope),
     // Whether dues are set up on this server (openspec group-dues): without them there is no Money page to link.
-    duesReady(db()).catch(() => false)]);
+    duesReady(db()).catch(logged('groups/[namespace]/team: duesReady', false))]);
   });
   if (!opened) return null;
   const { group, scope, data: [state, brief, events, manager, upcoming, archived, asks, canPost, on, feed, travel, history, mine, resources, near, feeds, tile, polls, money] } = opened;
@@ -128,7 +129,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   const planName = typeof named === 'string' ? named.trim().slice(0, 80) : '', planTag = planName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
   const asked = typeof requested === 'string' ? WAS[requested] ?? requested : requested;
   const tab: Tab = TABS.find(([key]) => key === asked)?.[0] ?? 'all';
-  const data = await load(principal, route, tab).catch(() => null);
+  const data = await load(principal, route, tab).catch(logged('groups/[namespace]/team: load', null));
   if (!data) return await clubDoor(principal, route, 'team') ?? <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, state, brief, events, manager, mine, history, upcoming, canPost, archived, asks, on, feed, travel, resources, near, feeds, polls, money } = data;
   const href = (to: Tab, record?: number) => `${base}/team?tab=${to}${record ? `#r${record}` : ''}`;
@@ -257,7 +258,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   return <div className="gt">
     {group.trail.length > 1 && <Crumbs trail={group.trail} />}
 
-    <SuiteHead official={await isOfficial(db(), scope).catch(() => false)} group={group} base={base} here="team" manager={manager} money={money && canPost} tile={data.tile}
+    <SuiteHead official={await isOfficial(db(), scope).catch(logged('groups/[namespace]/team: isOfficial', false))} group={group} base={base} here="team" manager={manager} money={money && canPost} tile={data.tile}
       note={daysLeft === null ? null : daysLeft > 0 ? `${plural(daysLeft, 'day')} left` : daysLeft === 0 ? 'Due today' : `${plural(-daysLeft, 'day')} past`} />
 
     <Inside group={group} pictures={data.inside} />

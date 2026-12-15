@@ -9,6 +9,7 @@ import { reviewReady } from './listings';
 import { campusPlaces, matchPlace } from './places';
 import { zoned } from './time';
 import { goodFor } from './words';
+import { report } from '@/lib/errors/logged';
 
 // Reading calendar feeds (design D12). Every feed that is on is read each hour: an item in the next 30 days becomes an
 // event, matched by feed and item id; an item that changed updates its event; an item gone from the feed hides its event.
@@ -120,7 +121,7 @@ export async function readFeeds(db: Db, options: { fetch?: Fetcher; now?: Date; 
         return inWindow;
       });
       // The reader runs after the read, once per new or changed event; its failure leaves the feed read and the events waiting.
-      await readFeedEvents(db, feed.id, now, options.read).catch(() => {});
+      await readFeedEvents(db, feed.id, now, options.read).catch(error => report('feed events reader', error));
       // Then the pictures of new Luma, Posh and Eventbrite events; a page that fails leaves its event without one.
       if (options.page || !options.fetch) await readFeedPhotos(db, feed.id, now, options.page).catch(() => 0);
       await db.query('update campus_feed set last_read_at=$2,last_ok=true,last_result=$3 where id=$1', [feed.id, now.toISOString(), `Read ${items.length} ${items.length === 1 ? 'event' : 'events'}, ${soon} in the next 30 days`]);

@@ -17,6 +17,7 @@ import { postAnnouncement } from './team-records';
 import { addLink } from './team-resources';
 import { singleLine } from './team-text';
 import { createWorkspace } from './workspaces';
+import { logged } from '@/lib/errors/logged';
 
 const INVITATION_DAYS = 14;
 const startSchema = z.strictObject({
@@ -64,7 +65,7 @@ export async function startGroup(db: Db, p: Principal, input: StartInput): Promi
     const document = await uploadDocument(db, p, { ...scope, operationId: randomUUID(), ...await parseResourceFile(file) });
     report.added.files.push(file.name);
     // Reading the text can be retried from the Resources tab; the file is already kept.
-    await processDocument(db, p, document.id, document.version).catch(() => undefined);
+    await processDocument(db, p, document.id, document.version).catch(logged('lib/emba/group-start: processDocument', undefined));
   });
 
   // A link dropped into the box is kept as one of the group's links (the Resources tab), not filed as an output.

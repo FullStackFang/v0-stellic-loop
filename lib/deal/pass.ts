@@ -2,7 +2,7 @@ import 'server-only';
 import type { Q } from '@/lib/db';
 import { readSigned, signed } from '@/lib/campus/intent-mail';
 import { dealKey, faceOf, mineOn, partyById } from '@/lib/campus/pact';
-import { LIVE } from '@/lib/qr';
+import { LIVE } from '@/lib/live';
 import { DEALS, placeOf } from './pledge';
 
 // The code a person shows at the bar once they are in (public/demo/mockups-bar-code.html, "A, with B's card"). It is a

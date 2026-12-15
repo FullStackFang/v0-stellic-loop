@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: 'Ink · Loopd' };
  * names the same groups and shows the same face.
  */
 export default async function InkPage() {
-  const viewer = await campusViewer(), campus = await lookingAt() ?? viewer?.campus ?? await findCampus(db(), DEFAULT_CAMPUS);
+  const [viewer, at] = await Promise.all([campusViewer(), lookingAt()]), campus = at ?? viewer?.campus ?? await findCampus(db(), DEFAULT_CAMPUS);
   if (!campus) notFound();
   const { bar, foot } = await siteBar({ campus, viewer, back: INK_PAGE, on: 'ink' });
   // The bar and the mockup fill the window; the foot is just below it, as on every page.
