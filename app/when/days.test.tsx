@@ -152,3 +152,21 @@ it('lets the organizer start a quarter past and say how long it runs', () => {
   expect(screen.getByRole('heading', { name: 'The meeting Tue 1 Dec, 8:15 to 9 pm' })).toBeInTheDocument();
   expect(screen.getByRole('radio', { name: '8:15' })).toBeChecked();
 });
+
+it('fills every day between two clicks, and lets any of them be taken out again', () => {
+  render(<CreateForm signIn={null} today="2026-11-22" head={null}
+    first={{ title: '', startDate: '2026-11-25', endDate: '2026-11-25', hourStart: '17', hourEnd: '22', expectedSize: '2', by: '2026-11-24', threshold: 'two_thirds', weekends: '1', duration: '60' }} />);
+  fireEvent.click(day('Wed 25 Nov'));
+  fireEvent.click(day('Mon 30 Nov'));
+  expect(screen.getByRole('status')).toHaveTextContent('Click the last day to fill between');
+  fireEvent.click(day('Fri 4 Dec'));
+  // every day from the first click to the second
+  expect(field('days')).toBe('2026-11-30,2026-12-01,2026-12-02,2026-12-03,2026-12-04');
+  fireEvent.click(day('Wed 2 Dec'));
+  expect(field('days')).toBe('2026-11-30,2026-12-01,2026-12-03,2026-12-04');
+  // the run is done: the next day clicked is put in on its own, and starts the next run, which can go backwards
+  fireEvent.click(day('Wed 9 Dec'));
+  expect(field('days')).toBe('2026-11-30,2026-12-01,2026-12-03,2026-12-04,2026-12-09');
+  fireEvent.click(day('Mon 7 Dec'));
+  expect(field('days')).toBe('2026-11-30,2026-12-01,2026-12-03,2026-12-04,2026-12-07,2026-12-08,2026-12-09');
+});
