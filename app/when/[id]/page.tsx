@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { db } from '@/lib/db';
 import { getSignedInPrincipal } from '@/lib/emba/portal-session';
 import { clerkPortalConfigured } from '@/lib/emba/clerk-identity';
@@ -25,15 +26,21 @@ type Props = { params: Promise<{ id: string }>; searchParams?: Promise<{ edit?: 
 const REACHED: Record<Threshold, string> = { majority: 'majority reached', two_thirds: 'two thirds reached', everyone: 'everyone can' };
 const zoneName = (zone: string) => new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortGeneric' }).formatToParts(new Date()).find(part => part.type === 'timeZoneName')?.value ?? zone;
 
+/** The club a poll is from, read once for the page and the words about it. */
+const clubOf = cache((id: string) => pollClub(db(), id).catch(() => null));
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const view = await pollView(db(), null, (await params).id).catch(() => null);
   // The address is the key to the poll, so it is kept out of search.
   // What a chat app writes beside the poll's picture (opengraph-image.tsx) when the link is pasted.
   const title = view ? `${view.title} · Loopd` : 'Loopd', zone = view?.frame.timezone ?? 'UTC';
-  const club = view ? await pollClub(db(), view.id).catch(() => null) : null, asker = view ? `${view.organizer.name}${club ? ` of ${club.name}` : ''}` : '';
+  const club = view ? await clubOf(view.id) : null, asker = view ? `${view.organizer.name}${club ? ` of ${club.name}` : ''}` : '';
   const description = !view ? undefined : view.chosen ? `It is on: ${dayText(view.chosen.at, zone)}, ${meetingSpan(view.chosen, zone)}. Add it to your calendar.` : `${asker} asks when you can make it. Add your times by ${dayText(view.deadline, zone)}.`;
   return { title, description, robots: { index: false }, openGraph: { title: view?.title ?? 'Loopd', description, siteName: 'Loopd', type: 'website' }, twitter: { card: 'summary_large_image', title: view?.title ?? 'Loopd', description } };
 }
+
+/** A poll's name for its ticket: a word with a hyphen in it ("Dan-o-palooza") stays whole and goes to the next line, unless it is too long to. */
+const whole = (title: string) => title.split(/(\S*-\S*)/).map((part, n) => n % 2 && part.length <= 22 ? <span key={n} style={{ whiteSpace: 'nowrap' }}>{part}</span> : part);
 
 /** The words to pass on by hand, with a way to send them and a way to copy them. */
 function PassOn({ tab, view }: { tab: string; view: PollView }) {
@@ -51,20 +58,26 @@ export default async function WhenPage({ params, searchParams }: Props) {
   const guest = who ? null : await guestOf(db(), key).catch(() => null), viewer = who ?? guest;
   const view = await pollView(db(), viewer, id);
   if (!view) notFound();
-  // Until the guest table is there (supabase/migrations/20261122020000_when_guest.sql) there are no guests, and the page still opens.
-  const guests = await guestsOn(db(), view.id).catch(() => new Map<string, { email: string | null }>());
-  const zone = view.frame.timezone, here = `/when/${view.id}`, faces = await facesOf(db(), [...view.answered.map(each => each.personId), view.organizer.personId, ...(who ? [who.personId] : [])]);
+  // Everything else the page shows waits only on the poll, so it is read together and not one after the other.
+  const [guests, faces, spot, group, club, campuses] = await Promise.all([
+    // Until the guest table is there (supabase/migrations/20261122020000_when_guest.sql) there are no guests, and the page still opens.
+    guestsOn(db(), view.id).catch(() => new Map<string, { email: string | null }>()),
+    facesOf(db(), [...view.answered.map(each => each.personId), view.organizer.personId, ...(who ? [who.personId] : [])]),
+    // A place the campus list knows opens at its own spot, under the name the list has for it; any other is searched for by the words typed.
+    view.place ? placeSpot(db(), view.organizer.personId, view.place).catch(() => null) : null,
+    pollGroup(db(), who, view.id), clubOf(view.id),
+    // For the sign-in card beside the poll's ticket at ?in=1.
+    who ? [] : listCampuses(db())]);
+  const zone = view.frame.timezone, here = `/when/${view.id}`;
   const shown = (each: Person): Shown => ({ ...each, face: guests.has(each.personId) ? '' : faces.get(each.personId) ?? '/animals/01.webp' }), answered = view.answered.map(shown);
   const count = <span><b>{view.answered.length} of {view.size}</b> have answered</span>;
   const top = view.best[0]?.people.length ?? 0, met = top >= view.needed;
 
   // The result: the time is set.
   // Where it is, as a pill that opens the place on a map.
-  // A place the campus list knows opens at its own spot, under the name the list has for it; any other is searched for by the words typed.
-  const spot = view.place ? await placeSpot(db(), view.organizer.personId, view.place).catch(() => null) : null;
   const place = view.place && <a className="cs-pill wn-place" href={spot ? mapUrl(spot.name, spot) : mapUrl(view.place)} target="_blank" rel="noreferrer">{view.place}</a>;
   // Who it is from, on the ticket: an official club to anyone with the link, any other group to its own members.
-  const group = await pollGroup(db(), who, view.id), club = await pollClub(db(), view.id).catch(() => null), from = club ?? (group && { name: group.name, href: group.href, picture: null });
+  const from = club ?? (group && { name: group.name, href: group.href, picture: null });
   // eslint-disable-next-line @next/next/no-img-element -- a drawing served from the database at its own address
   const fromTag = from && <Link className={`wn-gtag${from.picture ? '' : ' plain'}`} href={from.href} aria-label={`From ${from.name}`}>{from.picture && <img src={from.picture} alt="" />}{from.name}</Link>;
   if (view.chosen && !query.edit) {
@@ -113,12 +126,12 @@ export default async function WhenPage({ params, searchParams }: Props) {
   const slots = slotsOf(view.frame), by = slotLabel(view.deadline, zone), set = view.chosen && slotLabel(view.chosen.at, zone);
   const free = Object.fromEntries(Object.entries(view.free).map(([at, people]) => [at, people.filter(each => each.personId !== viewer?.personId).map(shown)]));
   const tile = <Face of={shown(view.organizer)} />;
-  const title = <><h1>{view.title}</h1>
+  const title = <><h1>{whole(view.title)}</h1>
     <p>{fromTag}{view.organizer.name} asked for {lengthText(view.minutes)}{place && <> at {place}</>} · {view.answered.length} of {view.size} answered{group && group.guests > 0 ? ` (${group.guests} from outside ${group.name})` : ''} · {set ? `set for ${set.dow} ${set.time}` : `by ${by.dow} ${by.date} ${by.month}`}</p></>;
   const best = view.best.map(slot => { const label = slotLabel(slot.at, zone); return { at: slot.at, dow: label.dow, date: `${label.date} ${label.month}`, time: label.time, line: `${slot.people.length} of ${view.size} can make it`, people: slot.people.map(shown) }; });
   const mine = view.isOrganizer && !view.chosen;
   // The sign-in card beside the poll's ticket at ?in=1. The usual way in is the bar's "Sign in", which opens over the poll.
-  const schools = who ? [] : (await listCampuses(db())).filter(campus => schoolOf(campus.slug) === campus.slug).map(({ slug, name, domains }) => ({ slug, name, domains }));
+  const schools = campuses.filter(campus => schoolOf(campus.slug) === campus.slug).map(({ slug, name, domains }) => ({ slug, name, domains }));
   const door = <DoorSignIn schools={schools} routing="hash" configured={clerkPortalConfigured()} back={here} />;
   const tail = <CopyLink />;
   // Under both columns, on one line on a laptop: the message to pass on, then the other places to go.

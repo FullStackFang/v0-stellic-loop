@@ -71,7 +71,7 @@ export async function lookingAt(): Promise<Campus | null> {
   let slug: string | undefined;
   try { slug = (await cookies()).get(AT_COOKIE)?.value; } catch { return null; }
   if (!slug || !/^[a-z0-9-]{1,64}$/.test(slug)) return null;
-  const [viewer, campus] = [await campusViewer(), await findCampus(db(), slug)];
+  const [viewer, campus] = await Promise.all([campusViewer(), findCampus(db(), slug)]);
   return campus && (!viewer || mayUse(viewer, campus)) ? campus : null;
 }
 

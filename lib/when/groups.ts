@@ -1,5 +1,5 @@
 import type { Db, Q } from '../db';
-import { canAccessLoop, type Principal } from '../emba/access';
+import { canAccessLoop, loopsHeld, type Principal } from '../emba/access';
 import { addressedScope, listPortalGroups } from '../emba/groups';
 import { groupPictures } from '../emba/group-picture';
 import { groupPictureSrc } from '../emba/group-picture-src';
@@ -81,12 +81,10 @@ export async function pollClub(db: Db, pollId: string): Promise<PollFrom | null>
 /** The groups a person may start a poll for, as the form's "Who is it for" offers them: A to Z, twelve at most. */
 export async function myPollGroups(db: Db, p: Principal): Promise<{ ref: string; name: string }[]> {
   const groups = await listPortalGroups(db, p, 50);
-  return db.tx(async q => {
-    const mine: { ref: string; name: string }[] = [];
-    for (const group of groups) if (mine.length < 12 && await canAccessLoop(q, p, group.orgId, group.loopId, 'post'))
-      mine.push({ ref: group.slug === ROOT_SLUG ? group.namespace : `${group.namespace}/${group.slug}`, name: group.orgName });
-    return mine.sort((a, b) => a.name.localeCompare(b.name));
-  });
+  // Every group is checked in one go (loopsHeld), not one after the other: the same check, a fixed number of statements.
+  const held = await db.tx(q => loopsHeld(q, p, groups, 'post'));
+  return groups.filter(group => held?.has(`${group.orgId}/${group.loopId}`)).slice(0, 12)
+    .map(group => ({ ref: group.slug === ROOT_SLUG ? group.namespace : `${group.namespace}/${group.slug}`, name: group.orgName })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** A group's polls for its page: the open ones, and the ones whose time is set and not yet half a day past. The newest first. */

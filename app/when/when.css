@@ -7,7 +7,7 @@
 .wn-tk { overflow: hidden; margin-right: 6px; border-radius: var(--cs-r); background: var(--cs-paper); box-shadow: 0 0 0 1.5px var(--cs-ink), 6px 6px 0 var(--cs-field-shadow); }
 .wn-tk-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 18px; }
 .wn-tk-top.solo { grid-template-columns: minmax(0, 1fr); }
-.wn-tk h1 { font-size: 23px; font-weight: 700; font-stretch: 108%; letter-spacing: -0.035em; line-height: 1.08; text-wrap: balance; overflow-wrap: anywhere; }
+.wn-tk h1 { font-size: 23px; font-weight: 700; font-stretch: 108%; letter-spacing: -0.035em; line-height: 1.08; text-wrap: balance; overflow-wrap: break-word; }
 .wn-tk h1.xl { font-size: 27px; font-weight: 740; font-stretch: 112%; letter-spacing: -0.045em; line-height: 1.02; }
 .wn-tk h1 em { font-style: normal; display: inline-block; padding: 0 7px 2px; margin: 3px 0 0 -3px; background: var(--cs-field); box-shadow: 3px 3px 0 var(--cs-ink); rotate: -2deg; white-space: nowrap; }
 .wn-tk-top p { margin-top: 4px; font-size: 14px; color: var(--cs-mute); }

@@ -144,7 +144,7 @@ export async function waiting(db:Db,p:Principal,input:unknown={},
 // What is on one member, for the site (openspec loop-on-you, on-you-page). The same things as above that have a day: asks to
 // answer, things to do, events to say yes or no to, ideas that need them. Mentions and announcements are told, not done, so they
 // stay with the assistant's read, and nothing here marks one as shown.
-export const ON_YOU={rows:30,claims:10,together:3} as const;
+export const ON_YOU={rows:30,claims:10,together:6} as const;
 export type OnYouRow=(
  |{kind:'ask';ask:Unanswered}
  /** Something to do that passed without the caller, in the last 7 days. It can no longer be done unless it is given a new time. */

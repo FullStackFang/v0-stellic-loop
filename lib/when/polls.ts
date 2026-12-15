@@ -190,9 +190,10 @@ export async function myPolls(q: Q, who: Who): Promise<PollLine[]> {
 /** A poll as one viewer sees it, or null when there is no such poll. Anyone with the address may read it. */
 export async function pollView(db: Db, who: Who | null, id: string): Promise<PollView | null> {
   if (!POLL_ID.test(id)) return null;
-  const poll = await pollRow(db, id);
+  // The poll and its answers wait on nothing but the address: read together.
+  const [poll, all] = await Promise.all([pollRow(db, id), answersOf(db, id)]);
   if (!poll) return null;
-  const all = await answersOf(db, id), counted = all.filter(answer => !answer.draft), own = who && all.find(answer => answer.personId === who.personId);
+  const counted = all.filter(answer => !answer.draft), own = who && all.find(answer => answer.personId === who.personId);
   const person = (each: Person): Person => ({ personId: each.personId, name: each.name }), named = new Map(counted.map(each => [each.personId, person(each)]));
   const counts: Record<string, number> = {};
   const free: Record<string, Person[]> = {};
