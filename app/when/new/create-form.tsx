@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useActionState, useEffect, useState, type ReactNode } from 'react';
 import { addDays, dayNum, dow, mon, windowDays } from '@/lib/days';
-import { DURATIONS, hourText, isWeekend, lengthText, stepOf } from '@/lib/when/slots';
+import { DURATIONS, MAX_DAYS, hourText, isWeekend, lengthText, stepOf } from '@/lib/when/slots';
 import { createPollAction, updatePollAction } from '../actions';
 import { Panel } from '../parts';
 import { usePressWait } from '@/components/loading/press-wait';
@@ -30,7 +30,7 @@ const Arrow = ({ d }: { d: string }) => <svg viewBox="0 0 16 16" fill="none" str
 export function CreateForm({ signIn, first, today, head, edit, group, places = [] }: { /** Names to offer as the place is typed: the person's own, then their campus's (lib/when/places.ts). */ places?: string[]; /** The group the poll is for, when it was started from one. */ group?: { ref: string; name: string; size: number; href: string }; /** Where a signed-out person signs in; null when signed in. */ signIn: string | null; first: Plan; today: string; /** What leads the first column. */ head: ReactNode; /** The poll being changed. */ edit?: string }) {
   const [plan, setPlan] = useState(first), [state, submit, pending] = useActionState(edit ? updatePollAction : createPollAction, null);
   usePressWait(pending);
-  const [mode, setMode] = useState<'days' | 'by'>('days'), [half, setHalf] = useState(false), [from, setFrom] = useState(() => monday(today));
+  const [mode, setMode] = useState<'days' | 'by'>('days'), [half, setHalf] = useState(false), [far, setFar] = useState(false), [from, setFrom] = useState(() => monday(today));
   // After the first paint, so the page the server drew and the one the browser draws start the same.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the tab's own storage
   useEffect(() => { if (edit || group) return; try { const kept = sessionStorage.getItem(KEPT); if (kept) setPlan(now => { const { title, startDate, endDate, hourStart, hourEnd, weekends } = { ...now, ...JSON.parse(kept) as Partial<Plan> }; return { ...now, title, startDate, endDate, hourStart, hourEnd, weekends, by: later(today, addDays(startDate, -1)) }; }); } catch {} }, [edit, group, today]);
@@ -46,8 +46,10 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
     if (closed(day)) return;
     if (mode === 'by') { setMode('days'); return change({ by: day }); }
     // The first tap starts the run of days; the second fills every day between the two, whichever was tapped first,
-    // if that is within two weeks. A tap after that starts over.
-    const one = plan.startDate, ends = half && windowDays(day < one ? day : one, later(day, one)).length <= 14;
+    // up to three months. A second tap further off than that changes nothing and says so. A tap after the run starts over.
+    const one = plan.startDate, long = half && windowDays(day < one ? day : one, later(day, one)).length > MAX_DAYS, ends = half && !long;
+    setFar(long);
+    if (long) return;
     const startDate = ends && one < day ? one : day, endDate = ends ? later(day, one) : day;
     setHalf(!ends);
     change({ startDate, endDate, by: edit && plan.by <= endDate ? plan.by : later(today, addDays(startDate, -1)) });
@@ -83,7 +85,7 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
     <Panel tab="The days"><div className="wn-fields">
       <div className="wn-line">
         <div className="wn-modes" style={{ '--n': edit ? 2 : 1 } as React.CSSProperties}>
-          <button type="button" aria-label={`The days: ${range}`} aria-pressed={mode === 'days'} onClick={() => { setMode('days'); setHalf(false); }}><small role={mode === 'days' ? 'status' : undefined}>{mode !== 'days' ? 'The days' : half ? 'Now tap the last day' : 'Tap first day, then last'}</small><b>{range}</b></button>
+          <button type="button" aria-label={`The days: ${range}`} aria-pressed={mode === 'days'} onClick={() => { setMode('days'); setHalf(false); }}><small role={mode === 'days' ? 'status' : undefined}>{mode !== 'days' ? 'The days' : far ? 'Three months at most' : half ? 'Now tap the last day' : 'Tap first day, then last'}</small><b>{range}</b></button>
           {edit && <button type="button" className="by" aria-label={`Answer by ${full(plan.by)}`} aria-pressed={mode === 'by'} onClick={() => { setMode('by'); setHalf(false); }}><small role={mode === 'by' ? 'status' : undefined}>{mode === 'by' ? 'Tap the last day to answer' : 'Answer by'}</small><b>{full(plan.by)}</b></button>}
         </div>
         <button type="button" className="wn-cal-nav" aria-label="Earlier" disabled={from <= monday(today)} onClick={() => setFrom(later(monday(today), addDays(from, -STEP)))}><Arrow d={LEFT} /></button>

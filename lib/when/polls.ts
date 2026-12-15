@@ -4,12 +4,12 @@ import type { Db, Q } from '../db';
 import { isValidDay } from '../days';
 import { notify } from './notify';
 import { there } from '../campus/there';
-import { DURATIONS, bestSlots, needed, readiness, restep, sizeOf, slotsOf, stepOf, validZone, type Frame, type Threshold } from './slots';
+import { DURATIONS, MAX_DAYS, MAX_SLOTS, bestSlots, needed, readiness, restep, sizeOf, slotsOf, stepOf, validZone, type Frame, type Threshold } from './slots';
 
 // Loopd When: making a poll, answering it, and reading it (docs/superpowers/specs/2026-11-22-loopd-when-design.md).
 
 export class WhenError extends Error {
-  constructor(public readonly code: 'invalid' | 'not_found' | 'forbidden' | 'limit' | 'sent' | 'full') { super(code); }
+  constructor(public readonly code: 'invalid' | 'not_found' | 'forbidden' | 'limit' | 'sent' | 'full' | 'long') { super(code); }
 }
 /** Who is acting: a signed-in person (a Principal is one), or a guest who answered with only a name (lib/when/guests.ts). */
 export type Who = { personId: string };
@@ -54,12 +54,12 @@ const NewPoll = z.object({
 });
 /** A change to a poll. Its clock stays the one it was made on. */
 const EditPoll = NewPoll.omit({ timezone: true }).extend({ pollId: z.string().regex(/^[A-Za-z0-9_-]{12}$/) });
-/** Whether a plan makes sense: at most two weeks of days, hours in order, a deadline within a year, and at least one hour to offer. */
+/** Whether a plan makes sense: at most three months of days, hours in order, a deadline within a year, and at least one hour to offer. */
 function sound(plan: Frame & { deadline: string }, now: Date): boolean {
   const days = (Date.parse(plan.endDate) - Date.parse(plan.startDate)) / DAY_MS, until = Date.parse(plan.deadline) - now.getTime();
-  return days >= 0 && days <= 13 && plan.hourEnd > plan.hourStart && until > 0 && until <= 366 * DAY_MS && slotsOf(plan).length > 0;
+  return days >= 0 && days < MAX_DAYS && plan.hourEnd > plan.hourStart && until > 0 && until <= 366 * DAY_MS && slotsOf(plan).length > 0;
 }
-const NewAnswer = z.object({ pollId: z.string().regex(POLL_ID), slots: z.array(instant).max(1344) });
+const NewAnswer = z.object({ pollId: z.string().regex(POLL_ID), slots: z.array(instant).max(MAX_SLOTS) });
 export function read<T>(schema: z.ZodType<T>, input: unknown): T {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw new WhenError('invalid');
@@ -77,6 +77,7 @@ export async function logEvent(q: Q, kind: string, poll: { id: string; seriesId:
 export async function createPoll(db: Db, who: Who, input: unknown, now = new Date(), group?: { orgId: string; loopId: string }): Promise<{ id: string }> {
   const poll = read(NewPoll, input);
   if (!sound(poll, now)) throw new WhenError('invalid');
+  if (slotsOf({ ...poll, step: stepOf(poll.duration) }).length > MAX_SLOTS) throw new WhenError('long');
   return db.tx(async q => {
     const { rows: [made] } = await q.query<{ n: number }>('select count(*)::int as n from when_poll where organizer_id=$1 and created_at>$2', [who.personId, new Date(now.getTime() - DAY_MS).toISOString()]);
     if (made.n >= PER_DAY) throw new WhenError('limit');
@@ -160,6 +161,7 @@ export async function updatePoll(db: Db, who: Who, input: unknown, now = new Dat
     if (poll.status !== 'open') throw new WhenError('sent');
     const fine = await steps(q), step = fine ? stepOf(next.duration) : 60, plan = { ...next, timezone: poll.timezone, step };
     if (!sound(plan, now)) throw new WhenError('invalid');
+    if (slotsOf(plan).length > MAX_SLOTS) throw new WhenError('long');
     await q.query('update when_poll set title=$2,start_date=$3,end_date=$4,hour_start=$5,hour_end=$6,expected_size=$7,deadline=$8,threshold=$9,weekends=$10,duration_min=$11 where id=$1',
       [poll.id, next.title, next.startDate, next.endDate, next.hourStart, next.hourEnd, next.expectedSize, next.deadline, next.threshold, next.weekends, next.duration]);
     if (fine) await q.query('update when_poll set step_min=$2 where id=$1', [poll.id, step]);

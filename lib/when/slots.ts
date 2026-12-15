@@ -36,6 +36,8 @@ function instantOf(day: string, hour: number, tz: string, minute = 0): number | 
   return null;
 }
 
+/** The longest run of days a poll can have, and the most times it can ask about: what one answer can hold. */
+export const MAX_DAYS = 92, MAX_SLOTS = 1344;
 export const isWeekend = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() % 6 === 0;
 /** Every square of every day of the poll, in day then time order: one an hour, or one each half or quarter of an hour. */
 export function slotsOf(frame: Frame): Slot[] {

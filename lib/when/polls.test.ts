@@ -29,9 +29,15 @@ it('makes a poll with a 12 character address, and shows it to its maker and to a
 
 it('refuses a poll that makes no sense', async () => {
   const maya = await who('Maya');
-  for (const bad of [{ title: '   ' }, { timezone: 'Mars/Olympus' }, { hourEnd: 17 }, { endDate: '2026-12-14' }, { endDate: '2026-11-29' }, { deadline: '2026-11-21T00:00:00.000Z' }, { deadline: 'soon' }, { deadline: '2027-12-01T00:00:00.000Z' }, { expectedSize: 1 }, { threshold: 'most' }, { startDate: '2026-13-01' }])
+  for (const bad of [{ title: '   ' }, { timezone: 'Mars/Olympus' }, { hourEnd: 17 }, { endDate: '2027-03-02' }, { endDate: '2026-11-29' }, { deadline: '2026-11-21T00:00:00.000Z' }, { deadline: 'soon' }, { deadline: '2027-12-01T00:00:00.000Z' }, { expectedSize: 1 }, { threshold: 'most' }, { startDate: '2026-13-01' }])
     await expect(poll(maya, bad)).rejects.toMatchObject({ code: 'invalid' });
   expect(await count('when_poll')).toBe(0);
+});
+
+it('takes a run of up to three months, and refuses more times than one answer can hold', async () => {
+  const maya = await who('Maya'), id = await poll(maya, { endDate: '2027-03-01' });
+  expect((await pollView(t.db, maya, id))!.frame).toMatchObject({ startDate: '2026-11-30', endDate: '2027-03-01' });
+  await expect(poll(maya, { endDate: '2027-02-28', hourStart: 0, hourEnd: 24 })).rejects.toMatchObject({ code: 'long' });
 });
 
 it('takes a last day to answer up to a year away', async () => {

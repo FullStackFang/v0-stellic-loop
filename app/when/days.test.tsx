@@ -28,9 +28,9 @@ it('picks the days and the last day to answer on one calendar, with weekends lef
   // the second tap may be the earlier day: the days between fill in all the same
   fireEvent.click(day('Fri 4 Dec')); fireEvent.click(day('Wed 2 Dec'));
   expect([field('startDate'), field('endDate')]).toEqual(['2026-12-02', '2026-12-04']);
-  // more than two weeks on from the first day starts over
+  // a run can be longer than two weeks
   fireEvent.click(day('Mon 30 Nov')); fireEvent.click(day('Wed 16 Dec'));
-  expect([field('startDate'), field('endDate')]).toEqual(['2026-12-16', '2026-12-16']);
+  expect([field('startDate'), field('endDate')]).toEqual(['2026-11-30', '2026-12-16']);
   fireEvent.click(day('Mon 30 Nov')); fireEvent.click(day('Fri 4 Dec'));
   fireEvent.click(screen.getByRole('button', { name: 'Weekends: left out' }));
   expect(day('Sat 28 Nov')).toBeEnabled();
@@ -41,6 +41,23 @@ it('picks the days and the last day to answer on one calendar, with weekends lef
   expect(day('Sat 5 Dec')).toBeDisabled();
   fireEvent.click(day('Thu 26 Nov'));
   expect(screen.getByRole('button', { name: /Answer by/ })).toHaveTextContent('Thu 26 Nov');
+});
+
+it('fills a run of weeks, up to three months, and says so past that', () => {
+  render(<CreateForm signIn={null} today="2026-11-22" head={null}
+    first={{ title: '', startDate: '2026-11-25', endDate: '2026-11-27', hourStart: '17', hourEnd: '22', expectedSize: '2', by: '2026-11-24', threshold: 'two_thirds', weekends: '0', duration: '60' }} />);
+  const on = screen.getByRole('button', { name: 'Later' });
+  fireEvent.click(day('Wed 16 Dec'));
+  for (let press = 0; press < 3; press++) fireEvent.click(on);
+  fireEvent.click(day('Mon 1 Feb'));
+  expect([field('startDate'), field('endDate')]).toEqual(['2026-12-16', '2027-02-01']);
+  fireEvent.click(day('Mon 1 Feb'));
+  for (let press = 0; press < 5; press++) fireEvent.click(on);
+  fireEvent.click(day('Mon 10 May'));
+  expect(screen.getByText('Three months at most')).toBeInTheDocument();
+  expect([field('startDate'), field('endDate')]).toEqual(['2027-02-01', '2027-02-01']);
+  fireEvent.click(day('Mon 3 May'));
+  expect([field('startDate'), field('endDate')]).toEqual(['2027-02-01', '2027-05-03']);
 });
 
 it('reaches a year ahead, and no further', () => {

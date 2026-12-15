@@ -27,6 +27,7 @@ const WORDS: Record<WhenError['code'], string> = {
   forbidden: 'Only the person who asked can do that.',
   sent: 'The time is already set, so the poll cannot change.',
   full: 'This poll has all the answers it can take.',
+  long: 'That is too many times for one poll. Pick fewer days or fewer hours.',
 };
 const said = (error: unknown): { error: string } => {
   if (error instanceof WhenError) return { error: WORDS[error.code] };
