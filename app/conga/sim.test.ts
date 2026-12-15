@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { addLine, BIG, clumsy, createWorld, FULL, heatOf, POWERS, round, steer, step, WHISTLE_TURN } from '@/public/conga/sim.js';
+import { addLine, BIG, clumsy, createWorld, FULL, heatOf, POWERS, removeLine, round, steer, step, WHISTLE_TURN } from '@/public/conga/sim.js';
 
 // The same game every run.
 function seeded(seed: number) {
@@ -310,3 +310,39 @@ it('raises the level with the longest line a person has walked, brings a rival f
   step(world as never, 1 / 30);
   expect(far[0]()).toBeGreaterThan(far[1]() * 1.1);
 });
+
+// Where a line is put down, at the start and each time a bot comes back (founder, 2026-12-15: bots came back inside a
+// player's circles, with twenty or more animals already behind them, and fell at once). It is put away from every
+// animal of every line, never inside a loop of one, and out of a person's sight. A bot comes back alone.
+it('never puts a line down inside a loop of another line, near its animals, or in a person\'s sight', () => {
+  const world = createWorld(seeded(5), round(), []) as never as { lines: Line[] };
+  // A line standing in a ring 600 across its middle, round the middle of the ground: the middle is far from every
+  // animal of it, and shut in all the same.
+  const ring = addLine(world as never, { id: 'ring', face: 1, name: 'Ring', bot: { skill: 1, aggro: 0 } as never, start: 114 }) as Line;
+  (ring.tail as { x: number; y: number }[]).forEach((f, i) => { const a = (i + 1) * Math.PI * 2 / 115; Object.assign(f, { x: Math.cos(a) * 600, y: Math.sin(a) * 600 }); });
+  Object.assign(ring, { x: 600, y: 0 });
+  // A person walking alone, off to one side.
+  const me = addLine(world as never, { id: 'me', face: 2, name: 'You' }) as Line;
+  Object.assign(me, { x: 0, y: -1250 });
+  for (let n = 0; n < 60; n++) {
+    const bot = addLine(world as never, { id: `bot ${n}`, face: 3, name: 'Bot', bot: { skill: 1, aggro: 0 } as never }) as Line;
+    expect(Math.hypot(bot.x, bot.y)).toBeGreaterThan(600 + 379); // outside the ring, and clear of its animals
+    expect(Math.hypot(bot.x - me.x, bot.y - me.y)).toBeGreaterThan(699);
+    removeLine(world as never, bot.id as never);
+  }
+});
+
+it('brings a scattered bot back alone, whatever the level', () => {
+  const world = createWorld(seeded(6), round(), []) as never as { heat: number; strays: unknown[]; feed: number; lines: (Line & { dead: number; bot: { rival?: boolean } | null })[] };
+  world.strays.length = 0; world.feed = 0; // nobody on the ground for it to gather in the step it comes back
+  addLine(world as never, { id: 'me', face: 1, name: 'You', start: 400 });
+  const bot = addLine(world as never, { id: 'bot', face: 2, name: 'Bot', bot: { skill: 1, aggro: 0 } as never, start: 12 }) as Line & { dead: number };
+  step(world as never, 1 / 30);
+  expect(world.heat).toBe(3);
+  expect(world.lines.filter(line => line.bot?.rival).every(rival => rival.tail.length > 50)).toBe(true); // a rival turns up with a line, the once
+  for (const line of world.lines) if (line.bot) Object.assign(line, { tail: [], dead: 0.01 }); // every bot scattered, the rivals too
+  step(world as never, 1 / 30);
+  expect(bot.dead).toBe(0);
+  expect(world.lines.filter(line => line.bot).map(line => line.tail.length)).toEqual([0, 0, 0, 0]);
+});
+

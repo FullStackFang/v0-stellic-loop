@@ -60,12 +60,15 @@ const MOB_LEAK = 3; // animals a second it loses after that, as strays
 // Nobody loses animals to these rules: a round still ends only by walking into a line. What changes is the odds.
 // Heat is the level of the ground, from the longest line a person has walked this round, so it never drops: 1 at
 // HEAT_FROM, one more each time that doubles. With heat the bots see further and daze less, walk faster and turn sharper,
-// come back from a scatter with a line already behind them, and the first `heat` of them hunt the longest line. Each new
-// level also brings a rival: one more bot, long, sharp, that hunts for good. A person's line, for its part, turns wider
-// the longer it is. The bots' lines do not.
+// and the first `heat` of them hunt the longest line. Each new level also brings a rival: one more bot, long, sharp, that
+// hunts for good. A person's line, for its part, turns wider the longer it is. The bots' lines do not.
+// A bot that was scattered comes back alone, as a person starts (founder, 2026-12-15): for a day it came back with a line
+// behind it, and three quarters of what a long line gathered was then sacks of bots that had fallen on it, a third of
+// them within 8 seconds of coming back. Only a rival turns up with a line, and only the once.
 const QUICK = 0.05, QUICKEST = 1.35; // how much faster a bot walks for each level, and the most
 const NIMBLE = 0.1, NIMBLEST = 1.6; // the same for how sharp it turns
 const FAR = 30, FARTHEST = 180; // how much further ahead it looks for trouble for each level, and the most
+const AHEAD = 3; // how many steps of 50 ahead of another head a bot minds, one more for each level, at the most
 const HEAT_FROM = 100;
 const CLUMSY = 530; // a line this long turns half as sharp; no line turns less than CLUMSIEST as sharp as a line of one
 const CLUMSIEST = 0.4;
@@ -74,8 +77,7 @@ export const heatOf = length => length < HEAT_FROM ? 0 : 1 + Math.floor(Math.log
 export const clumsy = length => Math.max(CLUMSIEST, 1 / (1 + length / CLUMSY));
 const plays = line => !line.bot || line.bot.plays; // a person's line (`plays`: a bot standing in for one, to measure the rules)
 const hunts = (world, bot) => (bot.rival || bot.n < world.heat) && !bot.plays;
-// How long a line a bot comes back with.
-const back = (world, line) => !world.heat ? 0 : line.bot.rival ? Math.min(200, 30 + 25 * world.heat) : Math.round(Math.min(80, 10 * world.heat * (0.5 + world.random())));
+const arrives = heat => Math.min(200, 30 + 25 * heat); // how long a line a rival turns up with
 
 /** How far from its middle a mob reaches: the sack is the same size however much it holds. */
 export const mobReach = () => 40;
@@ -168,12 +170,32 @@ export function createWorld(random = Math.random, rings = round(), holes = [], s
   return world;
 }
 
-/** Puts a line somewhere away from the other heads, alone or with `start` animals behind it. */
+const CLEAR = 380; // a line is put down at least this far from every animal of every other line
+const UNSEEN = 700; // and this far from a person's head, which is past the edge of what they see: nobody turns up in front of them
+const SHUT = 0.75; // a spot a line goes this much of the way round, or more, is shut in by it
+/** How many times a line goes round a point: one or more for a point inside a loop of it, next to nothing for one well outside. */
+function rounds(line, x, y) {
+  let sum = 0, was = Math.atan2(line.y - y, line.x - x);
+  for (let i = 0; i < line.tail.length; i += 4) { const now = Math.atan2(line.tail[i].y - y, line.tail[i].x - x); sum += wrap(now - was); was = now; }
+  return Math.abs(sum) / (Math.PI * 2);
+}
+/** Puts a line somewhere away from the other lines, alone or with `start` animals behind it. Never inside a loop of
+ * another line, where it could only fall (founder, 2026-12-15: bots came back inside a player's circles), and out of a
+ * person's sight. If the ground has no such spot left, the nearest thing to one: an open spot before a hidden one. */
 export function place(world, line, start = 0) {
-  let at = spot(world, 120);
-  for (let tries = 0; tries < 30; tries++) {
-    if (world.lines.every(other => other === line || other.dead || hyp(other.x - at.x, other.y - at.y) > 380)) break;
-    at = spot(world, 120);
+  let at = null, best = -Infinity;
+  for (let tries = 0; tries < 40 && best < CLEAR; tries++) {
+    const to = spot(world, 120);
+    let room = CLEAR, seen = false, shut = false;
+    for (const other of world.lines) {
+      if (other === line || other.dead) continue;
+      const far = hyp(other.x - to.x, other.y - to.y);
+      room = Math.min(room, far); seen ||= plays(other) && far < UNSEEN;
+      for (const f of other.tail) room = Math.min(room, hyp(f.x - to.x, f.y - to.y));
+      shut ||= other.tail.length >= 8 && rounds(other, to.x, to.y) >= SHUT;
+    }
+    const good = room - (seen ? CLEAR : 0) - (shut ? CLEAR * 2 : 0);
+    if (good > best) { best = good; at = to; }
   }
   const a = world.random() * Math.PI * 2;
   Object.assign(line, { ...at, a, want: a, dash: false, dead: 0, owed: [], owing: 0, safe: SAFE, dance: 0, drop: 0, wander: 0, powers: { megaphone: 0, coffee: 0, whistle: 0 }, top: 0, slack: 0, spared: 0, path: [{ ...at }] });
@@ -222,22 +244,21 @@ function follow(line, dt) {
 }
 
 const SECTORS = 12; // slices of the ring round a bot's head it checks for lines closing in
-const AROUND = new Uint8Array(SECTORS); // which slices are filled, for the bot thinking now: made once, cleared each time
+const AROUND = new Uint8Array(SECTORS), RING = new Uint8Array(SECTORS); // which slices are filled, for the bot thinking now: made once, cleared each time
 const SLIDE = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.5, -1.5]; // the headings a line tries at the edge of the ground, nearest first
 const WRAP = 260; // how far out it checks
-// A bot looks ahead for trouble first, then for a way out of a line circling it, then for a smaller line to cut off, then
+// A bot looks to stay on the ground first, then for a way out of a line circling it, then for trouble ahead, then for a smaller line to cut off, then
 // for the nearest stray.
 function think(world, line, dt) {
   const bot = line.bot, heat = world.heat, skill = Math.min(1, bot.skill + 0.12 * heat);
   bot.chase -= dt;
   if ((bot.wait -= dt) > 0) return;
   // Now and then a bot stops paying attention for a moment, which is what lets a long line be caught out.
-  bot.wait = world.random() < DAZE / (1 + heat) ? 0.7 : 0.07 + (1 - skill) * 0.2 * world.random();
+  bot.wait = world.random() < DAZE / (1 + heat) ** 2 ? 0.7 : 0.07 + (1 - skill) * 0.2 * world.random();
   const n = line.tail.length, dx = Math.cos(line.a), dy = Math.sin(line.a);
   line.dash = false;
 
   const clear = turn => [60, 150].every(far => inside(world, line.x + Math.cos(line.a + turn) * far, line.y + Math.sin(line.a + turn) * far));
-  if (!clear(0)) { line.want = line.a + (clear(1) ? 1 : clear(-1) ? -1 : 2.6); return; }
 
   const reach = 70 + skill * 120 + Math.min(FARTHEST, FAR * heat);
   let near = Infinity, side = 0;
@@ -249,24 +270,41 @@ function think(world, line, dt) {
   };
   // In the same pass, which way round it other lines stand close by, in SECTORS slices: a bot being circled (slither.io's
   // trap) sees most of them filled and makes for the widest gap left, dashing if it can. A less skilled bot notices later.
-  const around = AROUND.fill(0);
+  // With heat a bot knows a ring from a crowd: it counts the slices one line fills, not what all the lines near it fill
+  // together. Dashing out of a crowd that was no ring was how more than four bots in ten fell (measured 2026-12-15).
+  const around = AROUND.fill(0), ring = RING.fill(0);
+  let filled = 0;
   const mark = (x, y) => {
     const rx = x - line.x, ry = y - line.y;
     if (rx * rx + ry * ry < WRAP * WRAP) around[Math.floor((Math.atan2(ry, rx) + Math.PI) / (Math.PI * 2) * SECTORS) % SECTORS] = 1;
   };
   for (const other of world.lines) {
     if (other === line || other.dead) continue;
-    if (other.tail.length >= n) look(other.x, other.y);
+    if (other.tail.length >= n) {
+      look(other.x, other.y);
+      // With heat a bot also minds where a longer line's head is going, not only where it is: two heads meeting, on their
+      // way to the same stray or sack, was how four bots in ten fell (measured 2026-12-15).
+      for (let k = 1; k <= Math.min(heat, AHEAD); k++) look(other.x + Math.cos(other.a) * 50 * k, other.y + Math.sin(other.a) * 50 * k);
+    }
     mark(other.x, other.y);
     for (const f of other.tail) { look(f.x, f.y); mark(f.x, f.y); }
+    let count = 0;
+    for (let s = 0; s < SECTORS; s++) count += around[s];
+    if (count > filled) { filled = count; ring.set(around); }
+    if (heat) around.fill(0);
+  }
+  // At the edge of the ground it turns back onto it; with heat, away from a line that is ahead of it there if it can.
+  if (!clear(0)) {
+    const first = heat && near < Infinity ? -Math.sign(side || 1) : 1;
+    line.want = line.a + (clear(first) ? first : clear(-first) ? -first : 2.6);
+    return;
   }
   // A way out comes before turning from what is ahead: turning away inside a ring only keeps a bot going round in it.
-  const filled = around.reduce((sum, one) => sum + one, 0);
   if (filled < SECTORS && filled >= SECTORS * (0.45 + (1 - skill) * 0.3)) {
     // The middle of the longest run of empty slices, going round past the end.
     let best = 0, from = 0;
     for (let s = 0, run = 0; s < SECTORS * 2; s++) {
-      if (around[s % SECTORS]) { run = 0; continue; }
+      if (ring[s % SECTORS]) { run = 0; continue; }
       if (++run > best && run <= SECTORS) { best = run; from = s - run + 1; }
     }
     line.want = (from + best / 2) / SECTORS * Math.PI * 2 - Math.PI;
@@ -392,7 +430,7 @@ export function step(world, dt) {
     // A level reached for the first time brings its rival, for good.
     while (world.hot < world.heat) {
       world.hot++;
-      const rival = addLine(world, { id: 100 + world.hot, face: face(world), name: `Rival ${world.hot}`, bot: { skill: 1, aggro: 1, rival: true }, start: back(world, { bot: { rival: true } }) });
+      const rival = addLine(world, { id: 100 + world.hot, face: face(world), name: `Rival ${world.hot}`, bot: { skill: 1, aggro: 1, rival: true }, start: arrives(world.heat) });
       events.push({ type: 'heat', level: world.hot, name: rival.name });
     }
   }
@@ -400,7 +438,7 @@ export function step(world, dt) {
 
   for (const line of world.lines) {
     if (line.dead) {
-      if ((line.dead -= dt) <= 0) place(world, line, back(world, line));
+      if ((line.dead -= dt) <= 0) place(world, line);
       continue;
     }
     if (line.bot) think(world, line, dt);

@@ -1113,19 +1113,27 @@ function pickup(kind, x, y, t, size = 50) {
 // The rope a line holds, in the line's own colour so lines can be told apart, twisted like yarn on the felt mat.
 // Drawn as one smooth curve through the animals. With the whistle, a yellow band runs round it.
 // The curve is made of pieces: piece j (1 to n-1) bends round animal j from where piece j-1 ended to halfway to the next
-// animal; the last piece is straight to the last animal. Only the pieces in `box` (the view) are stroked, in runs, and each
-// run's twist starts as far along as the pieces skipped before it, so the rope looks as it would stroked whole.
+// animal; the last piece is straight to the last animal. Only the pieces in `box` (the view) are drawn, in runs.
 const ropeEnd = (p, j) => j < p.length - 1 ? { x: (p[j].x + p[j + 1].x) / 2, y: (p[j].y + p[j + 1].y) / 2 } : p[j];
 const ropeStart = (p, j) => j === 1 ? p[0] : ropeEnd(p, j - 1);
-function ropeLength(p, j) {
-  const s = ropeStart(p, j), e = ropeEnd(p, j);
-  if (j === p.length - 1) return hyp(e.x - s.x, e.y - s.y);
-  let length = 0, x = s.x, y = s.y; // the bend measured in four straight steps: close enough for where a dash falls
-  for (let k = 1; k <= 4; k++) {
-    const u = k / 4, v = 1 - u, nx = v * v * s.x + 2 * u * v * p[j].x + u * u * e.x, ny = v * v * s.y + 2 * u * v * p[j].y + u * u * e.y;
-    length += hyp(nx - x, ny - y); x = nx; y = ny;
+// The twist of the yarn is short strands of a darker and a lighter shade across the rope. It used to be stroked as dashes
+// along the curve, and on a long line coiled across the screen that alone took the game from 60 frames a second to 25
+// (4,000 animals, measured 2026-12-15). It is now a small picture, WINDS turns of the twist for each rope colour, laid along
+// each piece in two straight halves, a whole number of turns to each, so it runs on unbroken from piece to piece.
+const WIND = 8, WINDS = 4, THICK = 13, FINE = 4; // ground units to a turn; turns in the picture; the rope's width; picture dots to a unit
+const yarns = new Map();
+function yarn(colour) {
+  let got = yarns.get(colour);
+  if (got) return got;
+  // Kept as a finished picture where the browser can: drawing from a canvas took twice as long, measured.
+  const across = WIND * WINDS * FINE, high = THICK * FINE, made = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(across, high) : Object.assign(document.createElement('canvas'), { width: across, height: high });
+  const pen = made.getContext('2d'); pen.scale(FINE, FINE);
+  for (let n = 0; n < WINDS; n++) {
+    pen.globalAlpha = 0.55; pen.fillStyle = tone(colour, { light: -14 }); pen.fillRect(n * WIND + 0.5, 0, 3, THICK);
+    pen.globalAlpha = 0.5; pen.fillStyle = tone(colour, { light: 20, chroma: 0.6 }); pen.fillRect(n * WIND + 4.5, 3, 3, 7);
   }
-  return length;
+  yarns.set(colour, got = made.transferToImageBitmap?.() ?? made);
+  return got;
 }
 function rope(points, colour, band = false, box = null) {
   const low = 13, last = points.length - 1;
@@ -1135,25 +1143,37 @@ function rope(points, colour, band = false, box = null) {
     const a = points[j - 1], b = points[j], c = points[Math.min(j + 1, last)];
     return Math.max(a.x, b.x, c.x) > box.x0 && Math.min(a.x, b.x, c.x) < box.x1 && Math.max(a.y, b.y, c.y) + low > box.y0 && Math.min(a.y, b.y, c.y) + low < box.y1;
   };
-  const runs = []; let run = null, along = 0;
-  for (let j = 1; j <= last; j++) {
-    if (meets(j)) { if (run) run.to = j; else runs.push(run = { from: j, to: j, along }); } else run = null;
-    if (box) along += ropeLength(points, j);
-  }
-  const thread = tone(colour, { light: -14 }), light = tone(colour, { light: 20, chroma: 0.6 });
-  for (const { from, to, along } of runs) {
+  const runs = []; let run = null;
+  for (let j = 1; j <= last; j++) if (meets(j)) { if (run) run.to = j; else runs.push(run = { from: j, to: j }); } else run = null;
+  for (const { from, to } of runs) {
     const s = ropeStart(points, from);
     ctx.beginPath(); ctx.moveTo(s.x, s.y + low);
     for (let j = from; j <= to; j++) { const e = ropeEnd(points, j); if (j < last) ctx.quadraticCurveTo(points[j].x, points[j].y + low, e.x, e.y + low); else ctx.lineTo(e.x, e.y + low); }
     ctx.lineJoin = ctx.lineCap = 'round';
-    // Twisted yarn: a soft shadow on the mat, the colour, then the twist as short strands of a darker and a lighter shade.
+    // Yarn: a soft shadow on the mat, then the colour. Its twist is laid on after.
     ctx.save(); ctx.translate(0, 4); ctx.strokeStyle = 'oklch(35% 0.08 35 / .25)'; ctx.lineWidth = band ? 28 : 15; ctx.stroke(); ctx.restore();
     if (band) { ctx.strokeStyle = `oklch(${OWN.whistle})`; ctx.lineWidth = 25; ctx.stroke(); }
-    ctx.strokeStyle = colour; ctx.lineWidth = 13; ctx.stroke();
-    ctx.lineCap = 'butt'; ctx.setLineDash([3, 5]); ctx.lineDashOffset = along % 8; ctx.globalAlpha = 0.55; ctx.strokeStyle = thread; ctx.stroke();
-    ctx.lineDashOffset = (along + 4) % 8; ctx.globalAlpha = 0.5; ctx.strokeStyle = light; ctx.lineWidth = 7; ctx.stroke();
-    ctx.setLineDash([]); ctx.lineDashOffset = 0; ctx.globalAlpha = 1;
+    ctx.strokeStyle = colour; ctx.lineWidth = THICK; ctx.stroke();
   }
+  // The view neither turns nor leans, so a strand's place on the screen is its place on the ground times `k`, moved over.
+  const strands = yarn(colour), view = ctx.getTransform(), k = view.a;
+  const lay = (x0, y0, x1, y1) => {
+    const dx = x1 - x0, dy = y1 - y0, far = hyp(dx, dy);
+    if (far < 1) return;
+    const turns = Math.max(1, Math.min(WINDS, Math.round(far / WIND))), ux = dx / far * k, uy = dy / far * k;
+    ctx.setTransform(ux, uy, -uy, ux, x0 * k + view.e, (y0 + low) * k + view.f);
+    ctx.drawImage(strands, 0, 0, turns * WIND * FINE, THICK * FINE, 0, -THICK / 2, far, THICK);
+  };
+  for (const { from, to } of runs) {
+    let { x, y } = ropeStart(points, from);
+    for (let j = from; j <= to; j++) {
+      const e = ropeEnd(points, j);
+      if (j < last) { const mx = (x + 2 * points[j].x + e.x) / 4, my = (y + 2 * points[j].y + e.y) / 4; lay(x, y, mx, my); lay(mx, my, e.x, e.y); } // the middle of the bend
+      else lay(x, y, e.x, e.y);
+      x = e.x; y = e.y;
+    }
+  }
+  ctx.setTransform(view);
 }
 
 // ---------- the toys that stand on the ground ----------
