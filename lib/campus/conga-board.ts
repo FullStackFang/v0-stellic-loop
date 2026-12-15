@@ -2,7 +2,6 @@ import 'server-only';
 import type { Q } from '../db';
 import { UNNAMED } from '../emba/member-name';
 import { MAPS, mayPlay } from '@/public/conga/maps.js';
-import { GIANT } from '@/public/conga/sim.js';
 import type { CongaPlayer } from './conga';
 
 // Conga's weekly board (/demo/mockups-conga-board.html, A): each map's top players this week, a week being Monday to
@@ -40,15 +39,15 @@ export async function congaBoards(q: Q, personId: string | null): Promise<Boards
 
 /**
  * A round's line, kept as the player's best on that map this week if it beats what is kept. What a browser says is
- * checked as far as it can be: a known map, a line no longer than a line can be, and no more than a round that long could
+ * checked as far as it can be: a known map, and no more than a round that long could
  * gather (CHEAT_RATE animals a second on top of a CHEAT_START head start, generous: a burst line's sacks come all at once).
  * The animal must be one of the player's own, else their first is kept. False when it was refused.
  */
-const CHEAT_START = 30, CHEAT_RATE = 15, LONGEST_ROUND = 6 * 3600;
-/** Whether a round the browser reports could have happened: a known map, a line no longer than a line can be, gathered in that time. */
+const CHEAT_START = 30, CHEAT_RATE = 15;
+/** Whether a round the browser reports could have happened: a known map, and a line gathered in that time. Neither a line nor a round has a longest length (founder, 2026-12-15). */
 export function plausible({ map, best, seconds }: { map: string; best: number; seconds: number }): boolean {
-  if (!congaMaps().includes(map) || !Number.isInteger(best) || best < 1 || best > GIANT + 1) return false;
-  return Number.isFinite(seconds) && seconds > 0 && seconds <= LONGEST_ROUND && best <= CHEAT_START + CHEAT_RATE * seconds;
+  if (!congaMaps().includes(map) || !Number.isInteger(best) || best < 1) return false;
+  return Number.isFinite(seconds) && seconds > 0 && best <= CHEAT_START + CHEAT_RATE * seconds;
 }
 export async function saveBest(q: Q, personId: string, player: CongaPlayer, round: { map: string; best: number; seconds: number; face: number; picture: string | null }): Promise<boolean> {
   const { map, best } = round;

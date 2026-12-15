@@ -20,9 +20,9 @@ const STRAY_CAP = 420;
 const SPROUT = 9; // strays a second that turn up on a ground below its feed
 // The ground always refills to `feed` strays. As in slither.io, a line never shrinks on its own: only dashing, a car over
 // it, or being scattered costs it animals (the founder dropped the size shed and the idle wander, 2026-11-22: players
-// could not tell why their back was leaving). A line of GIANT is full and picks nobody more up.
+// could not tell why their back was leaving). A line has no longest length (founder, 2026-12-15).
 // The game never ends a round for being full (it used to, and the founder found 'The ground filled up' unclear, 2026-11-22).
-// Instead, once the lines together pass CROWD of what a slow phone can draw, the ground pushes back, harder the fuller it is:
+// Instead, once the bots' lines together pass CROWD of what a slow phone can draw, the ground pushes back, harder the fuller it is:
 // fewer new strays turn up, the cars bring fewer riders, and the bots' lines (never the player's) lose animals home.
 export const FULL = 800; // animals in all the lines together that a slow phone was measured to draw at 60 frames a second
 const CROWD = 0.6; // the share of FULL in lines past which the ground starts to push back
@@ -56,6 +56,27 @@ const FLING = [150, 420]; // how far the sacks land from where the line fell
 const FLY = 0.7; // seconds a sack is in the air, and cannot be taken
 const MOB_HOLD = 12; // seconds a mob stays whole
 const MOB_LEAK = 3; // animals a second it loses after that, as strays
+// ---- A game with no ceiling, that gets harder (2026-12-15) ----
+// Nobody loses animals to these rules: a round still ends only by walking into a line. What changes is the odds.
+// Heat is the level of the ground, from the longest line a person has walked this round, so it never drops: 1 at
+// HEAT_FROM, one more each time that doubles. With heat the bots see further and daze less, walk faster and turn sharper,
+// come back from a scatter with a line already behind them, and the first `heat` of them hunt the longest line. Each new
+// level also brings a rival: one more bot, long, sharp, that hunts for good. A person's line, for its part, turns wider
+// the longer it is. The bots' lines do not.
+const QUICK = 0.05, QUICKEST = 1.35; // how much faster a bot walks for each level, and the most
+const NIMBLE = 0.1, NIMBLEST = 1.6; // the same for how sharp it turns
+const FAR = 30, FARTHEST = 180; // how much further ahead it looks for trouble for each level, and the most
+const HEAT_FROM = 100;
+const CLUMSY = 530; // a line this long turns half as sharp; no line turns less than CLUMSIEST as sharp as a line of one
+const CLUMSIEST = 0.4;
+export const heatOf = length => length < HEAT_FROM ? 0 : 1 + Math.floor(Math.log2(length / HEAT_FROM));
+/** How sharp a line of this length turns, as a share of a line of one. */
+export const clumsy = length => Math.max(CLUMSIEST, 1 / (1 + length / CLUMSY));
+const plays = line => !line.bot || line.bot.plays; // a person's line (`plays`: a bot standing in for one, to measure the rules)
+const hunts = (world, bot) => (bot.rival || bot.n < world.heat) && !bot.plays;
+// How long a line a bot comes back with.
+const back = (world, line) => !world.heat ? 0 : line.bot.rival ? Math.min(200, 30 + 25 * world.heat) : Math.round(Math.min(80, 10 * world.heat * (0.5 + world.random())));
+
 /** How far from its middle a mob reaches: the sack is the same size however much it holds. */
 export const mobReach = () => 40;
 
@@ -141,6 +162,7 @@ export function createWorld(random = Math.random, rings = round(), holes = [], s
   const world = { t: 0, lines: [], strays: [], random, rings, holes, boxes: holes.map(boxOf), feed: Math.round(Math.min(400, Math.max(60, area / ROOMY))), shuttles: shuttles.map(each => ({ ...each, clock: 0, load: each.riders, kept: 0, hop: 0, x: each.from[0], y: each.from[1] })), box: { west: Math.min(...xs), east: Math.max(...xs), north: Math.min(...ys), south: Math.max(...ys) } };
   squares(world);
   while (world.strays.length < world.feed) world.strays.push(stray(world));
+  world.heat = 0; world.hot = 0; world.star = null;
   world.mobs = []; world.items = []; world.lay = Math.max(2, Math.round(world.feed / LYING)); world.later = 0;
   while (world.items.length < world.lay) world.items.push(item(world));
   return world;
@@ -161,7 +183,7 @@ export function place(world, line, start = 0) {
 
 /** A bot is a line with a `bot` of { skill, aggro }, both 0 to 1. A line without one is steered by steer(). */
 export function addLine(world, { id, face, name, bot = null, start = 0 }) {
-  const line = { id, face, name, bot: bot && { ...bot, wait: 0, drift: 0, chase: -5 } };
+  const line = { id, face, name, bot: bot && { ...bot, wait: 0, drift: 0, chase: -5, n: world.lines.filter(one => one.bot).length } };
   world.lines.push(line);
   return place(world, line, start);
 }
@@ -206,18 +228,18 @@ const WRAP = 260; // how far out it checks
 // A bot looks ahead for trouble first, then for a way out of a line circling it, then for a smaller line to cut off, then
 // for the nearest stray.
 function think(world, line, dt) {
-  const bot = line.bot;
+  const bot = line.bot, heat = world.heat, skill = Math.min(1, bot.skill + 0.12 * heat);
   bot.chase -= dt;
   if ((bot.wait -= dt) > 0) return;
   // Now and then a bot stops paying attention for a moment, which is what lets a long line be caught out.
-  bot.wait = world.random() < DAZE ? 0.7 : 0.07 + (1 - bot.skill) * 0.2 * world.random();
+  bot.wait = world.random() < DAZE / (1 + heat) ? 0.7 : 0.07 + (1 - skill) * 0.2 * world.random();
   const n = line.tail.length, dx = Math.cos(line.a), dy = Math.sin(line.a);
   line.dash = false;
 
   const clear = turn => [60, 150].every(far => inside(world, line.x + Math.cos(line.a + turn) * far, line.y + Math.sin(line.a + turn) * far));
   if (!clear(0)) { line.want = line.a + (clear(1) ? 1 : clear(-1) ? -1 : 2.6); return; }
 
-  const reach = 70 + bot.skill * 120;
+  const reach = 70 + skill * 120 + Math.min(FARTHEST, FAR * heat);
   let near = Infinity, side = 0;
   const look = (x, y) => {
     const rx = x - line.x, ry = y - line.y, ahead = rx * dx + ry * dy;
@@ -240,7 +262,7 @@ function think(world, line, dt) {
   }
   // A way out comes before turning from what is ahead: turning away inside a ring only keeps a bot going round in it.
   const filled = around.reduce((sum, one) => sum + one, 0);
-  if (filled < SECTORS && filled >= SECTORS * (0.45 + (1 - bot.skill) * 0.3)) {
+  if (filled < SECTORS && filled >= SECTORS * (0.45 + (1 - skill) * 0.3)) {
     // The middle of the longest run of empty slices, going round past the end.
     let best = 0, from = 0;
     for (let s = 0, run = 0; s < SECTORS * 2; s++) {
@@ -256,6 +278,19 @@ function think(world, line, dt) {
   for (const car of world.shuttles) {
     const dx = car.off[0] - line.x, dy = car.off[1] - line.y, far = hyp(dx, dy);
     if (car.clock < car.ride && car.clock > car.ride - 8 && far < 1100) { line.want = far > 60 ? Math.atan2(dy, dx) : line.a + 1; return; }
+  }
+
+  // A hunter goes for the longest line a person is walking, from a long way off and without resting: it aims in front of
+  // that head, so the head meets this line's body, and dashes the last stretch.
+  const star = n >= 5 && hunts(world, bot) ? world.star : null;
+  if (star && star.safe <= 0) {
+    const close = hyp(star.x - line.x, star.y - line.y);
+    if (bot.rival || close < 900 + 200 * heat) {
+      const lead = Math.min(close * 0.9, 500);
+      line.want = Math.atan2(star.y + Math.sin(star.a) * lead - line.y, star.x + Math.cos(star.a) * lead - line.x);
+      line.dash = n > 8 && close < 400;
+      return;
+    }
   }
 
   if (n >= 5 && bot.aggro > 0.4 && (bot.chase > 0 || bot.chase <= -5)) {
@@ -281,7 +316,7 @@ function think(world, line, dt) {
   if (pick) { line.want = Math.atan2(pick.y - line.y, pick.x - line.x); return; }
   // A pickup close by is worth a short detour.
   far = 600;
-  for (const it of world.items) { const d = hyp(it.x - line.x, it.y - line.y); if (d < 260 + bot.skill * 140 && d < far) { far = d; pick = it; } }
+  for (const it of world.items) { const d = hyp(it.x - line.x, it.y - line.y); if (d < 260 + skill * 140 && d < far) { far = d; pick = it; } }
   if (pick) { line.want = Math.atan2(pick.y - line.y, pick.x - line.x); return; }
   for (const s of world.strays) {
     const d = hyp(s.x - line.x, s.y - line.y);
@@ -308,16 +343,12 @@ function join(world, line, face, x, y, events) {
 /** A line owed a sack's or a car's animals takes them one after another at its head, each out of a puff ('pop'), quickly
  * while many are owed and slower as they run out: all at once they would pile up at the back of the line. */
 const OWE = 8, OWE_SHARE = 0.6; // animals a second at the least, and this share of those still owed on top
-// The longest a line gets: only a guard on memory, far past what anyone reaches. The page draws only what is in view, so
-// length past a screenful costs nothing to draw: wound tight round the head, a line of 800 and one of 1600 drew at the
-// same rate on a phone slowed four times (2026-11-22). It was 400, measured before the page left out what is off screen.
-export const GIANT = 2000;
+// A line has no longest length (founder, 2026-12-15; it was 2000, and 400 before that). The page draws only what is in
+// view, so length past a screenful costs nothing to draw: wound tight round the head, a line of 800 and one of 1600 drew
+// at the same rate on a phone slowed four times (2026-11-22).
 function owe(world, line, dt, events) {
   if (!line.owed.length) { line.owing = 0; return; }
   for (line.owing += (OWE + line.owed.length * OWE_SHARE) * dt; line.owing >= 1 && line.owed.length; line.owing--) {
-    // A line already past GIANT is too long to join: the animal goes home, as a shed one does, so one big sack cannot keep
-    // a line past what a slow phone can draw.
-    if (line.tail.length >= GIANT) { const face = line.owed.shift(); events.push({ type: 'home', x: line.x, y: line.y, face, a: line.a }); continue; }
     join(world, line, line.owed.shift(), line.x, line.y, events);
     events.push({ type: 'pop', line: line.id, x: line.x, y: line.y, left: line.owed.length });
   }
@@ -351,18 +382,32 @@ export function step(world, dt) {
   const events = [];
   world.t += dt;
   // How crowded the ground is: 0 up to CROWD of FULL in lines, 1 at FULL, more past it.
-  const inLines = world.lines.reduce((sum, line) => sum + (line.dead ? 0 : line.tail.length + line.owed.length), 0);
+  // A person's line is not counted: it used to dry the whole ground up once one player alone reached FULL, and the game
+  // stalled there (a player got to 800 and found nothing left, 2026-12-14).
+  const inLines = world.lines.reduce((sum, line) => sum + (line.dead || plays(line) ? 0 : line.tail.length + line.owed.length), 0);
+  {
+    world.star = null;
+    for (const line of world.lines) if (!line.dead && plays(line) && (!world.star || line.tail.length > world.star.tail.length)) world.star = line;
+    world.heat = Math.max(world.heat, world.star ? heatOf(world.star.tail.length + 1) : 0);
+    // A level reached for the first time brings its rival, for good.
+    while (world.hot < world.heat) {
+      world.hot++;
+      const rival = addLine(world, { id: 100 + world.hot, face: face(world), name: `Rival ${world.hot}`, bot: { skill: 1, aggro: 1, rival: true }, start: back(world, { bot: { rival: true } }) });
+      events.push({ type: 'heat', level: world.hot, name: rival.name });
+    }
+  }
   const crowd = Math.max(0, (inLines / FULL - CROWD) / (1 - CROWD)), thin = Math.max(0, 1 - crowd);
 
   for (const line of world.lines) {
     if (line.dead) {
-      if ((line.dead -= dt) <= 0) place(world, line);
+      if ((line.dead -= dt) <= 0) place(world, line, back(world, line));
       continue;
     }
     if (line.bot) think(world, line, dt);
-    const turn = TURN * (line.powers.whistle > 0 ? WHISTLE_TURN : 1) * dt, dashing = line.dash && line.tail.length > 0;
+    const keen = !plays(line), heat = world.heat;
+    const turn = TURN * (line.powers.whistle > 0 ? WHISTLE_TURN : 1) * (keen ? Math.min(NIMBLEST, 1 + NIMBLE * heat) : clumsy(line.tail.length)) * dt, dashing = line.dash && line.tail.length > 0;
     line.a = wrap(line.a + Math.max(-turn, Math.min(turn, wrap(line.want - line.a))));
-    const v = (dashing ? DASH : SPEED) * dt;
+    const v = (dashing ? DASH : SPEED) * (keen ? Math.min(QUICKEST, 1 + QUICK * heat) : 1) * dt;
     // At the edge of the ground a line slides along it: it takes the nearest heading that stays on.
     for (const turn of SLIDE) {
       const x = line.x + Math.cos(line.a + turn) * v, y = line.y + Math.sin(line.a + turn) * v;
@@ -373,7 +418,7 @@ export function step(world, dt) {
     follow(line, dt);
     owe(world, line, dt, events);
     // Dashing costs animals off the back. A crowded ground thins the bots (never the player).
-    if (line.bot && crowd > 0) line.wander += CROWDED * crowd * line.tail.length * dt;
+    if (line.bot && !plays(line) && crowd > 0) line.wander += CROWDED * crowd * line.tail.length * dt;
     // One dropped by dashing is an ordinary stray, anyone's to pick up, its own line's too. One that wanders off a bot on a
     // crowded ground goes home: it leaves the game ('home', for the page to show it walking off).
     if (dashing && line.powers.coffee <= 0 && (line.drop += dt) >= DROP && line.tail.length) {
@@ -424,7 +469,6 @@ export function step(world, dt) {
     // Each head draws strays from its own reach, twice as far with a megaphone; the nearest head that reaches one has it.
     let head = null, close = Infinity, span = PULL;
     for (let h = 0; h < alive.length; h++) {
-      if (alive[h].tail.length >= GIANT) continue; // a full line draws nobody
       const dx = alive[h].x - s.x, dy = alive[h].y - s.y, d = dx * dx + dy * dy, r = reaches[h];
       if (d < r * r && d < close) { close = d; head = alive[h]; span = r; }
     }
@@ -447,13 +491,13 @@ export function step(world, dt) {
 
   // Everyone who walked into someone is found first and scattered after, so two heads meeting is fair to both.
   const hits = [];
-  const touches = (tail, x, y) => { for (let i = 0; i < tail.length; i++) { const dx = tail[i].x - x, dy = tail[i].y - y; if (dx * dx + dy * dy < HIT * HIT) return true; } return false; };
+  const touches = (tail, x, y) => { for (let i = 0; i < tail.length; i++) { const dx = tail[i].x - x, dy = tail[i].y - y; if (dx * dx + dy * dy < HIT * HIT) return i; } return -1; };
   for (const line of world.lines) {
     if (line.dead || line.safe > 0 || line.powers.whistle > 0) continue; // the whistle: safe passage
     for (const other of world.lines) {
       if (other === line || other.dead) continue;
       const heads = hyp(other.x - line.x, other.y - line.y) < HEAD_HIT && other.safe <= 0 && line.tail.length <= other.tail.length;
-      if (heads || touches(other.tail, line.x, line.y)) { hits.push([line, other]); break; }
+      if (heads || touches(other.tail, line.x, line.y) >= 0) { hits.push([line, other]); break; }
     }
   }
   for (const [line, by] of hits) scatter(world, line, by, events);

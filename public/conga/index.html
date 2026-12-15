@@ -1961,6 +1961,7 @@ function frame(now) {
       if (line) counts.push({ line, text: `+${event.count}`, fill: colour(event.from), ink: Number(/([\d.]+)%/.exec(colour(event.from))?.[1] ?? 60) > 66 ? C.ink : C.paper, t });
       if (event.line === ME) navigator.vibrate?.(30);
     }
+    if (event.type === 'heat') say(`Level ${event.level}. ${event.name} is after you`);
     if (event.type === 'dance' && event.line === ME) say(`${event.size} in line. Everybody dance`);
     // Someone else's big spill is news everywhere; a small one only near you.
     if (event.type === 'spill' && event.line !== ME && me && !me.dead && event.by !== ME && (event.size >= 15 || hyp(event.x - me.x, event.y - me.y) < 1200)) say(`${event.name} spilled ${event.size}`);

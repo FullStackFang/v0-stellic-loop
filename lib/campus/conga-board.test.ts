@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { makePerson, openTestDb, type TestDb } from '@/test/db';
-import { congaBoards, saveBest, shortName } from './conga-board';
+import { congaBoards, plausible, saveBest, shortName } from './conga-board';
 import type { CongaPlayer } from './conga';
 
 vi.mock('server-only', () => ({}));
@@ -60,7 +60,8 @@ it('refuses what no round could have made, and keeps the player\'s own animal on
   const id = await person('Maya Rodriguez');
   expect(await saveBest(t.db, id, PLAYER, round(401, { map: 'moon' }))).toBe(false);
   expect(await saveBest(t.db, id, PLAYER, round(401, { seconds: 5 }))).toBe(false); // 401 in 5 seconds
-  expect(await saveBest(t.db, id, PLAYER, round(2002))).toBe(false); // longer than a line can be
+  expect(plausible({ map: 'cornell', best: 5000, seconds: 20 * 60 })).toBe(true); // a line has no longest length: only the time it took counts
+  expect(plausible({ map: 'cornell', best: 5000, seconds: 60 })).toBe(false);
   expect(await saveBest(t.db, id, PLAYER, round(0))).toBe(false);
   expect(await saveBest(t.db, id, PLAYER, round(40, { face: 3 }))).toBe(true); // an animal that is not theirs
   expect((await congaBoards(t.db, id)).cornell).toEqual([expect.objectContaining({ best: 40, face: 12, picture: null, you: true })]);

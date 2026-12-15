@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { addLine, BIG, createWorld, FULL, GIANT, POWERS, round, steer, step, WHISTLE_TURN } from '@/public/conga/sim.js';
+import { addLine, BIG, clumsy, createWorld, FULL, heatOf, POWERS, round, steer, step, WHISTLE_TURN } from '@/public/conga/sim.js';
 
 // The same game every run.
 function seeded(seed: number) {
@@ -9,7 +9,7 @@ function seeded(seed: number) {
 
 // What a frame costs follows how many animals there are and how much of its path each line remembers. The ground always
 // refills; what keeps a game drawable is that the page draws only what is in view, and that a crowded ground pushes back
-// (fewer new strays and riders, the bots shed) so one game can go on and on. A line of GIANT is full, a guard on memory.
+// (fewer new strays and riders, the bots shed) so one game can go on and on. A line has no longest length.
 // The limits here are what a browser was measured to carry (2026-11-20): with the processor slowed four times, the page
 // kept 60 frames a second with 800 animals in lines and 250 strays. A single line's length past a screenful costs
 // nothing more to draw (800 and 1600 wound tight drew alike, 2026-11-22).
@@ -22,21 +22,18 @@ it('keeps the lines, the strays and the remembered paths within what a slow phon
     return world;
   };
   const world = fresh();
-  const most = { line: 0, inLines: 0, strays: 0, path: 0, aboard: 0, longFor: 0, overFor: 0 };
-  let longFor = 0, overFor = 0;
+  const most = { line: 0, inLines: 0, strays: 0, path: 0, aboard: 0, overFor: 0 };
+  let overFor = 0;
   for (let n = 0; n < 30 * 60 * 15; n++) {
     const events = step(world, 1 / 30) as { type: string }[];
     let inLines = 0, top = 0;
     for (const line of world.lines as { tail: unknown[]; path: unknown[] }[]) { inLines += line.tail.length; top = Math.max(top, line.tail.length); most.path = Math.max(most.path, line.path.length); }
     most.line = Math.max(most.line, top);
-    longFor = top > GIANT ? longFor + 1 / 30 : 0; most.longFor = Math.max(most.longFor, longFor);
     most.inLines = Math.max(most.inLines, inLines); most.strays = Math.max(most.strays, world.strays.length); most.aboard = Math.max(most.aboard, world.shuttles[0].load);
     expect(events.some(event => event.type === 'full')).toBe(false); // the round never ends for being full
     overFor = inLines > FULL ? overFor + 1 / 30 : 0; most.overFor = Math.max(most.overFor, overFor);
   }
   expect(most.line).toBeGreaterThan(30); // the game did go on long enough for lines to grow
-  // No line ever passes GIANT: a full one draws no strays, and a sack's animals go home.
-  expect(most.longFor).toBe(0);
   // One game, never reset, stays drawable: past FULL now and then by a few, for a moment, when a big sack lands.
   expect(most.inLines).toBeLessThan(FULL + 60);
   expect(most.overFor).toBeLessThan(3);
@@ -65,12 +62,13 @@ it('never shrinks a line on its own, however long it goes without picking anyone
   world.strays.length = 0; world.feed = 0; // nothing to pick up
   (world as never as { shuttles: unknown[] }).shuttles.length = 0;
   const line = addLine(world, { id: 'me', face: 1, name: 'You', start: 200 }) as { a: number; tail: unknown[] };
-  for (let n = 0; n < 60 * 30; n++) { steer(line as never, line.a + 1, false); step(world, 1 / 30); }
+  // A line this long brings rivals on (the levels): they are sent off again, since this is about a line left alone.
+  for (let n = 0; n < 60 * 30; n++) { steer(line as never, line.a + 1, false); step(world, 1 / 30); world.lines.length = 1; }
   expect(line.tail.length).toBe(200);
 });
 
-// A line of GIANT is full. It draws no more strays, and they stay for someone else; one of 400 keeps growing.
-it('lets a line grow past 400, and a full line pick nobody more up', () => {
+// No line is ever full: one of 400 keeps growing, and so does one of 5000.
+it('lets a line of any length go on growing', () => {
   const world = createWorld(seeded(3), round(), []);
   world.strays.length = 0; world.feed = 0;
   const grown = addLine(world, { id: 'grown', face: 1, name: 'Grown', start: 400 }) as Line;
@@ -78,11 +76,11 @@ it('lets a line grow past 400, and a full line pick nobody more up', () => {
   step(world, 1 / 30);
   expect(grown.tail.length).toBe(401);
   world.lines.length = 0;
-  const line = addLine(world, { id: 'me', face: 1, name: 'You', start: GIANT }) as Line;
+  const line = addLine(world, { id: 'me', face: 1, name: 'You', start: 5000 }) as Line;
   (world.strays as unknown[]).push({ x: line.x + 10, y: line.y, face: 1, a: 0, vx: 0, vy: 0 });
   step(world, 1 / 30);
-  expect(line.tail.length).toBe(GIANT);
-  expect(world.strays).toHaveLength(1);
+  expect(line.tail.length).toBe(5001);
+  expect(world.strays).toHaveLength(0);
 });
 
 // The three pickups: walked over, each does its one thing for a while, then wears off.
@@ -286,4 +284,29 @@ it('makes every tree on both grounds solid at its trunk', async () => {
     expect(map.trees.length).toBeGreaterThan(10);
     for (const tree of map.trees) expect(inside(world, tree.x, tree.y + tree.r * 0.6)).toBe(false);
   }
+});
+
+// The game gets harder as a person's line grows, and never takes an animal off them for it (founder, 2026-12-15). The
+// level is set by the longest line a person has walked this round, so it never drops; each level brings a rival for good
+// and makes the bots walk faster. A person's own line turns wider the longer it is. The bots' lines do not.
+it('raises the level with the longest line a person has walked, brings a rival for each, and never lowers it', () => {
+  expect([1, 99, 100, 199, 200, 400, 800, 1600].map(heatOf)).toEqual([0, 0, 1, 1, 2, 3, 4, 5]);
+  expect(clumsy(0)).toBe(1);
+  expect(clumsy(800)).toBeCloseTo(0.4);
+  expect(clumsy(100000)).toBe(0.4); // never less than this
+  const world = createWorld(seeded(3), round(), []) as never as { heat: number; lines: { id: unknown; x: number; y: number; tail: unknown[]; bot: { rival?: boolean } | null }[] };
+  const me = addLine(world as never, { id: 'me', face: 1, name: 'You', start: 400 }) as never as { tail: unknown[] };
+  step(world as never, 1 / 30);
+  expect(world.heat).toBe(3);
+  expect(world.lines.filter(line => line.bot?.rival)).toHaveLength(3);
+  expect(me.tail).toHaveLength(400); // nothing was taken from the person
+  me.tail.length = 20; // a car took most of it, say
+  step(world as never, 1 / 30);
+  expect(world.heat).toBe(3);
+  // A bot covers more ground in a step than a person does, at this level.
+  const rival = world.lines.find(line => line.bot?.rival)!, person = world.lines.find(line => line.id === 'me')!;
+  const moved = (line: { x: number; y: number }) => { const from = { x: line.x, y: line.y }; return () => Math.hypot(line.x - from.x, line.y - from.y); };
+  const far = [moved(rival), moved(person)];
+  step(world as never, 1 / 30);
+  expect(far[0]()).toBeGreaterThan(far[1]() * 1.1);
 });
