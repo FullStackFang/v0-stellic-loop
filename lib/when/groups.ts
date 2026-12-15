@@ -1,6 +1,9 @@
 import type { Db, Q } from '../db';
 import { canAccessLoop, type Principal } from '../emba/access';
-import { addressedScope } from '../emba/groups';
+import { addressedScope, listPortalGroups } from '../emba/groups';
+import { groupPictures } from '../emba/group-picture';
+import { groupPictureSrc } from '../emba/group-picture-src';
+import { isOfficial } from '../clubs/official';
 import { ROOT_SLUG, groupPath } from '../emba/group-path';
 import { iso } from './polls';
 
@@ -54,6 +57,36 @@ export async function pollGroup(db: Db, p: Principal | null, pollId: string): Pr
       return { scope, ...group, guests };
     });
   } catch (error) { if (absent(error)) return null; throw error; }
+}
+
+/** Who a poll is from, as its page and its link's picture say it: the group's name, its page and its drawn picture. */
+export type PollFrom = { name: string; href: string; picture: string | null };
+/**
+ * The official club a poll is from, for anyone who has the poll's link: a club is public, so its poll says whose it
+ * is. Null for a poll made on its own, and for any other group, which is named to its own members only (`pollGroup`).
+ */
+export async function pollClub(db: Db, pollId: string): Promise<PollFrom | null> {
+  try {
+    return await db.tx(async q => {
+      const { rows: [scope] } = await q.query<Scope>('select org_id as "orgId",loop_id as "loopId" from when_poll_group where poll_id=$1', [pollId]);
+      if (!scope || !await isOfficial(q, scope)) return null;
+      const group = await named(q, scope);
+      if (!group) return null;
+      const token = (await groupPictures(q, [scope.loopId]).catch(() => new Map<string, string>())).get(scope.loopId);
+      return { name: group.name, href: group.href, picture: token ? groupPictureSrc(token) : null };
+    });
+  } catch (error) { if (absent(error)) return null; throw error; }
+}
+
+/** The groups a person may start a poll for, as the form's "Who is it for" offers them: A to Z, twelve at most. */
+export async function myPollGroups(db: Db, p: Principal): Promise<{ ref: string; name: string }[]> {
+  const groups = await listPortalGroups(db, p, 50);
+  return db.tx(async q => {
+    const mine: { ref: string; name: string }[] = [];
+    for (const group of groups) if (mine.length < 12 && await canAccessLoop(q, p, group.orgId, group.loopId, 'post'))
+      mine.push({ ref: group.slug === ROOT_SLUG ? group.namespace : `${group.namespace}/${group.slug}`, name: group.orgName });
+    return mine.sort((a, b) => a.name.localeCompare(b.name));
+  });
 }
 
 /** A group's polls for its page: the open ones, and the ones whose time is set and not yet half a day past. The newest first. */

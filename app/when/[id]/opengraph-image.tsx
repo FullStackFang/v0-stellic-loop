@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { db } from '@/lib/db';
 import { pollView } from '@/lib/when/polls';
+import { pollClub } from '@/lib/when/groups';
 import { dayText, meetingSpan } from '@/lib/when/send';
 import { lengthText } from '@/lib/when/slots';
 
@@ -23,7 +24,8 @@ const black = readFile(join(process.cwd(), 'public/fonts/Archivo-Black.ttf'));
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const view = await pollView(db(), null, (await params).id).catch(() => null), zone = view?.frame.timezone ?? 'UTC';
   const title = view?.title ?? 'Find a time that works for everyone', long = title.length;
-  const asked = view ? `${view.organizer.name.split(' ')[0]} asked for ${lengthText(view.minutes)}` : 'One link. Everyone adds the times they can make.';
+  const club = view ? await pollClub(db(), view.id).catch(() => null) : null;
+  const asked = view ? `${club ? `${club.name} · ` : ''}${view.organizer.name.split(' ')[0]} asked for ${lengthText(view.minutes)}` : 'One link. Everyone adds the times they can make.';
   const [say, pill] = !view ? ['When can you make it?', 'Loopd When']
     : view.chosen ? ['It’s on.', `${dayText(view.chosen.at, zone)}, ${meetingSpan(view.chosen, zone)}`]
     : ['When can you make it?', `Answer by ${dayText(view.deadline, zone)}`];

@@ -349,6 +349,11 @@ button.wn-cell { cursor: pointer; }
 .wn-gtag { display: inline-flex; align-items: center; gap: 5px; height: 21px; margin: 1px 7px 1px 0; padding: 0 8px 0 3px; border-radius: 99px; background: var(--cs-ink); color: var(--cs-on-ink); font-size: 11.5px; font-weight: 680; vertical-align: 1px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .wn-gtag img { flex: none; width: 16px; height: 16px; border-radius: 50%; object-fit: cover; background: var(--cs-paper); }
 .wn-gtag.solo { padding-left: 8px; background: var(--cs-page); color: var(--cs-mute); }
+/* "Who is it for" on the form: one line of pills under its label, which goes sideways when there are many */
+.wn-for { flex-wrap: nowrap; padding-top: 14px; overflow-x: auto; scrollbar-width: none; } .wn-for::-webkit-scrollbar { display: none; }
+.wn-for.wn-only .cs-pill { flex: none; height: 38px; padding: 0 14px; }
+/* who a poll is from, on its ticket: the club's picture and name, a pill that opens the club */
+a.wn-gtag { text-decoration: none; } .wn-gtag.plain { padding-left: 8px; } a.wn-gtag:focus-visible { outline: 2px solid var(--cs-action); outline-offset: 2px; }
 .wn-only .cs-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px 0 12px; color: var(--cs-ink); background: var(--cs-paper); box-shadow: inset 0 0 0 1.5px var(--cs-ink); text-decoration: none; }
 .wn-only .cs-pill em { font-style: normal; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--cs-ink); color: var(--cs-on-ink); font-size: 11.5px; }
 .wn-only .cs-pill[aria-current] { background: var(--cs-ink); color: var(--cs-on-ink); } .wn-only .cs-pill[aria-current] em { background: var(--cs-field); color: var(--cs-ink); }

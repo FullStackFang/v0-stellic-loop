@@ -27,13 +27,13 @@ const Arrow = ({ d }: { d: string }) => <svg viewBox="0 0 16 16" fill="none" str
  * On a laptop (.wn-make in when.css) it is one screen: the ticket across the top, the plan and the days side by side at
  * one height, and the action on a line across the foot.
  */
-export function CreateForm({ signIn, first, today, head, edit, group, places = [] }: { /** Names to offer as the place is typed: the person's own, then their campus's (lib/when/places.ts). */ places?: string[]; /** The group the poll is for, when it was started from one. */ group?: { ref: string; name: string; size: number; href: string }; /** Where a signed-out person signs in; null when signed in. */ signIn: string | null; first: Plan; today: string; /** What leads the first column. */ head: ReactNode; /** The poll being changed. */ edit?: string }) {
+export function CreateForm({ signIn, first, today, head, edit, group, groups = [], places = [] }: { /** The groups the person may start a poll for, for "Who is it for"; none shown with none. */ groups?: { ref: string; name: string }[]; /** Names to offer as the place is typed: the person's own, then their campus's (lib/when/places.ts). */ places?: string[]; /** The group the poll is for, when it was started from one. */ group?: { ref: string; name: string; size: number; href: string }; /** Where a signed-out person signs in; null when signed in. */ signIn: string | null; first: Plan; today: string; /** What leads the first column. */ head: ReactNode; /** The poll being changed. */ edit?: string }) {
   const [plan, setPlan] = useState(first), [state, submit, pending] = useActionState(edit ? updatePollAction : createPollAction, null);
   usePressWait(pending);
   const [mode, setMode] = useState<'days' | 'by'>('days'), [half, setHalf] = useState(false), [far, setFar] = useState(false), [from, setFrom] = useState(() => monday(today));
   // After the first paint, so the page the server drew and the one the browser draws start the same.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the tab's own storage
-  useEffect(() => { if (edit || group) return; try { const kept = sessionStorage.getItem(KEPT); if (kept) setPlan(now => { const { title, startDate, endDate, hourStart, hourEnd, weekends } = { ...now, ...JSON.parse(kept) as Partial<Plan> }; return { ...now, title, startDate, endDate, hourStart, hourEnd, weekends, by: later(today, addDays(startDate, -1)) }; }); } catch {} }, [edit, group, today]);
+  useEffect(() => { if (edit) return; try { const kept = sessionStorage.getItem(KEPT); if (kept) setPlan(now => { const { title, startDate, endDate, hourStart, hourEnd, weekends } = { ...now, ...JSON.parse(kept) as Partial<Plan> }; return { ...now, title, startDate, endDate, hourStart, hourEnd, weekends, by: later(today, addDays(startDate, -1)) }; }); } catch {} }, [edit, group, today]);
   const change = (patch: Partial<Plan>) => {
     const next = { ...plan, ...patch };
     setPlan(next);
@@ -75,7 +75,10 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
         {places.length > 0 && <datalist id="wn-places">{places.map(name => <option key={name} value={name} />)}</datalist>}</label>}
       <label className="wn-f"><span>From this hour</span><select name="hourStart" value={plan.hourStart} onChange={set('hourStart')}>{HOURS.slice(0, 24).map(hour => <option key={hour} value={hour}>{hourText(hour)}</option>)}</select></label>
       <label className="wn-f"><span>To this hour</span><select name="hourEnd" value={plan.hourEnd} onChange={set('hourEnd')}>{HOURS.slice(1).map(hour => <option key={hour} value={hour}>{hour === 24 ? 'Midnight' : hourText(hour)}</option>)}</select></label>
-      {!edit && <><input type="hidden" name="expectedSize" value={plan.expectedSize} /><input type="hidden" name="threshold" value={plan.threshold} /><input type="hidden" name="duration" value={plan.duration} /></>}
+      {!edit && groups.length > 0 && <div className="wn-f wide"><span>Who is it for</span><nav className="wn-chips wn-only wn-for" aria-label="Who is it for">
+        {[{ ref: 'none', name: 'Just me' }, ...groups].map(each => <Link key={each.ref} className="cs-pill" href={`/when/new?group=${encodeURIComponent(each.ref)}`} replace scroll={false} aria-current={each.ref === (group?.ref ?? 'none') ? 'true' : undefined}>{each.name}</Link>)}
+      </nav></div>}
+      {!edit && <><input type="hidden" name="expectedSize" value={first.expectedSize} /><input type="hidden" name="threshold" value={plan.threshold} /><input type="hidden" name="duration" value={plan.duration} /></>}
       {edit && <><div className="wn-f wide" role="radiogroup" aria-label="Runs for"><span>Runs for</span><div className="wn-three" style={{ '--n': DURATIONS.length } as React.CSSProperties}>
         {DURATIONS.map(each => <label key={each}><input type="radio" name="duration" value={each} checked={plan.duration === String(each)} onChange={set('duration')} />{lengthText(each)}</label>)}
       </div></div>

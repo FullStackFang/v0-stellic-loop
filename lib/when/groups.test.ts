@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vite
 import { makePerson, openTestDb, type TestDb } from '@/test/db';
 import { authenticate } from '@/lib/emba/access';
 import { createWorkspace } from '@/lib/emba/workspaces';
-import { groupByRef, groupPolls, groupsOfPolls, pollGroup } from './groups';
+import { groupByRef, groupPolls, groupsOfPolls, myPollGroups, pollClub, pollGroup } from './groups';
+import { markClub } from '@/lib/clubs/official';
 import { createPoll, saveAnswer } from './polls';
 import { sendPoll } from './send';
 
@@ -40,6 +41,22 @@ it('finds a group by its address for someone who may post in it, with its name a
   expect(await groupByRef(t.db, f.outsider, 'study-team')).toBeNull();
   expect(await groupByRef(t.db, f.ana, 'no-such-team')).toBeNull();
   expect(await groupByRef(t.db, f.ana, 'Study Team/../x')).toBeNull();
+});
+
+it('says which club a poll is from to anyone with its link, and names no other group in public', async () => {
+  const f = await team(), { id } = await createPoll(t.db, f.ana, PLAN, NOW, f.scope), { id: solo } = await createPoll(t.db, f.ana, PLAN, NOW);
+  // A plain group is its members' business: the poll's link does not name it.
+  expect(await pollClub(t.db, id)).toBeNull();
+  await markClub(t.db, { personId: f.owner.personId, admin: true }, f.scope);
+  expect(await pollClub(t.db, id)).toEqual({ name: 'Study team', href: '/groups/study-team', picture: null });
+  expect(await pollClub(t.db, solo)).toBeNull();
+});
+
+it('offers the groups a person may start a poll for', async () => {
+  const f = await team();
+  expect(await myPollGroups(t.db, f.ana)).toEqual([{ ref: 'study-team', name: 'Study team' }]);
+  expect(await myPollGroups(t.db, f.fan)).toEqual([]);
+  expect(await myPollGroups(t.db, f.outsider)).toEqual([]);
 });
 
 it('lists a group\'s polls on its page: open with who has answered, then with the time that was set', async () => {

@@ -18,7 +18,7 @@ import { Face, Panel, Seats, Ticket, Tile, type Shown } from '../parts';
 import { Grid } from './grid';
 import { Ways } from './ways';
 import { Copy, CopyLink, Opened, Pick } from './pick';
-import { pollGroup } from '@/lib/when/groups';
+import { pollClub, pollGroup } from '@/lib/when/groups';
 import { placeSpot } from '@/lib/when/places';
 
 type Props = { params: Promise<{ id: string }>; searchParams?: Promise<{ edit?: string; pick?: string; in?: string }> };
@@ -30,7 +30,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // The address is the key to the poll, so it is kept out of search.
   // What a chat app writes beside the poll's picture (opengraph-image.tsx) when the link is pasted.
   const title = view ? `${view.title} · Loopd` : 'Loopd', zone = view?.frame.timezone ?? 'UTC';
-  const description = !view ? undefined : view.chosen ? `It is on: ${dayText(view.chosen.at, zone)}, ${meetingSpan(view.chosen, zone)}. Add it to your calendar.` : `${view.organizer.name} asks when you can make it. Add your times by ${dayText(view.deadline, zone)}.`;
+  const club = view ? await pollClub(db(), view.id).catch(() => null) : null, asker = view ? `${view.organizer.name}${club ? ` of ${club.name}` : ''}` : '';
+  const description = !view ? undefined : view.chosen ? `It is on: ${dayText(view.chosen.at, zone)}, ${meetingSpan(view.chosen, zone)}. Add it to your calendar.` : `${asker} asks when you can make it. Add your times by ${dayText(view.deadline, zone)}.`;
   return { title, description, robots: { index: false }, openGraph: { title: view?.title ?? 'Loopd', description, siteName: 'Loopd', type: 'website' }, twitter: { card: 'summary_large_image', title: view?.title ?? 'Loopd', description } };
 }
 
@@ -62,6 +63,10 @@ export default async function WhenPage({ params, searchParams }: Props) {
   // A place the campus list knows opens at its own spot, under the name the list has for it; any other is searched for by the words typed.
   const spot = view.place ? await placeSpot(db(), view.organizer.personId, view.place).catch(() => null) : null;
   const place = view.place && <a className="cs-pill wn-place" href={spot ? mapUrl(spot.name, spot) : mapUrl(view.place)} target="_blank" rel="noreferrer">{view.place}</a>;
+  // Who it is from, on the ticket: an official club to anyone with the link, any other group to its own members.
+  const group = await pollGroup(db(), who, view.id), club = await pollClub(db(), view.id).catch(() => null), from = club ?? (group && { name: group.name, href: group.href, picture: null });
+  // eslint-disable-next-line @next/next/no-img-element -- a drawing served from the database at its own address
+  const fromTag = from && <Link className={`wn-gtag${from.picture ? '' : ' plain'}`} href={from.href} aria-label={`From ${from.name}`}>{from.picture && <img src={from.picture} alt="" />}{from.name}</Link>;
   if (view.chosen && !query.edit) {
     const label = slotLabel(view.chosen.at, zone), isIn = view.chosen.in.map(shown), out = view.chosen.out.map(shown), me = viewer?.personId ?? null, sentTo = guest ? guests.get(guest.personId)?.email : null;
     const size = Math.max(view.size, isIn.length + out.length), mine = [...isIn, ...out].find(each => each.personId === me);
@@ -73,7 +78,7 @@ export default async function WhenPage({ params, searchParams }: Props) {
       <Ticket met={isIn.length >= view.needed} tile={<Tile met top={label.dow} big={`${label.date} ${label.month}`} />}
         stub={<><Seats people={isIn} size={size} me={me} /><span><b>{isIn.length} of {size}</b> can make it{isIn.length >= view.needed ? ` · ${REACHED[view.threshold]}` : ''}</span></>}>
         <h1 className="xl">{label.dowLong}, {meetingSpan(view.chosen, zone)}. <em>It&apos;s on.</em></h1>
-        {place && <p>At {place}</p>}
+        {(fromTag || place) && <p>{fromTag}{place && <>At {place}</>}</p>}
       </Ticket>
       {view.chosen.note && <Panel tab={`${view.organizer.name} says`}><p className="wn-msg">{view.chosen.note}</p></Panel>}
       <Panel tab={view.title}><ul className="wn-rows">
@@ -107,10 +112,9 @@ export default async function WhenPage({ params, searchParams }: Props) {
   // Answering, or looking before signing in. The ticket says who asked; its stub, drawn by the grid, says who can make a time.
   const slots = slotsOf(view.frame), by = slotLabel(view.deadline, zone), set = view.chosen && slotLabel(view.chosen.at, zone);
   const free = Object.fromEntries(Object.entries(view.free).map(([at, people]) => [at, people.filter(each => each.personId !== viewer?.personId).map(shown)]));
-  const group = await pollGroup(db(), who, view.id);
   const tile = <Face of={shown(view.organizer)} />;
   const title = <><h1>{view.title}</h1>
-    <p>{view.organizer.name} asked for {lengthText(view.minutes)}{place && <> at {place}</>} · {view.answered.length} of {view.size} answered{group && group.guests > 0 ? ` (${group.guests} from outside ${group.name})` : ''} · {set ? `set for ${set.dow} ${set.time}` : `by ${by.dow} ${by.date} ${by.month}`}</p></>;
+    <p>{fromTag}{view.organizer.name} asked for {lengthText(view.minutes)}{place && <> at {place}</>} · {view.answered.length} of {view.size} answered{group && group.guests > 0 ? ` (${group.guests} from outside ${group.name})` : ''} · {set ? `set for ${set.dow} ${set.time}` : `by ${by.dow} ${by.date} ${by.month}`}</p></>;
   const best = view.best.map(slot => { const label = slotLabel(slot.at, zone); return { at: slot.at, dow: label.dow, date: `${label.date} ${label.month}`, time: label.time, line: `${slot.people.length} of ${view.size} can make it`, people: slot.people.map(shown) }; });
   const mine = view.isOrganizer && !view.chosen;
   // The sign-in card beside the poll's ticket at ?in=1. The usual way in is the bar's "Sign in", which opens over the poll.
