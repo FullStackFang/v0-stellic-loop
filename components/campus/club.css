@@ -1,4 +1,4 @@
-/* Official clubs (openspec official-club, public/demo/mockups-official-club.html): the pill in the bar, the seal, the
+/* Official clubs (openspec official-club, public/demo/mockups-official-club.html): the seal, the
    "Official club" pill and the Games section in the head, and the Games page. Campus tokens, soft shadows, no outlines
    in ink, no dashed lines. */
 
@@ -9,30 +9,6 @@
 /* "Official club" under a club's name. */
 .cs-official { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px 0 4px; border-radius: 99px; font-size: 12px; font-weight: 760; font-style: normal; letter-spacing: 0; color: var(--cs-on-ink); background: var(--cs-ink); }
 .cs-official .cs-seal { width: 15px; height: 15px; } .cs-official .cs-seal svg { width: 9px; height: 9px; }
-
-/* The club pill in the bar: the club's picture, its name, the seal. Dark, so it reads as the person's own. */
-.cs-club { position: relative; flex: none; }
-.cs-club, .cs-club-many > button { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px 0 4px; border: 0; border-radius: 99px; font: inherit; font-size: 13.5px; font-weight: 760; white-space: nowrap; text-decoration: none; cursor: pointer; color: var(--cs-on-ink); background: var(--cs-ink); box-shadow: var(--cs-soft); }
-.cs-club-many { padding: 0; background: none; box-shadow: none; }
-.cs-club-many > button small { margin-left: 2px; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 760; background: color-mix(in oklch, var(--cs-paper) 18%, transparent); }
-.cs-crest { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--cs-field) center / cover; }
-.cs-club-name { overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
-.cs-club:hover, .cs-club-many > button:hover, .cs-club-many > button[aria-expanded=true] { background: var(--cs-ink-2); }
-.cs-club:focus-visible, .cs-club-many > button:focus-visible { outline: 2.5px solid var(--cs-action); outline-offset: 2px; }
-.cs-club-list { position: absolute; z-index: 8; right: 0; top: calc(100% + 10px); display: grid; gap: 6px; min-width: 240px; padding: 8px; border-radius: var(--cs-r); background: var(--cs-paper); box-shadow: var(--cs-soft-hi); animation: cs-card .2s var(--cs-expo); }
-.cs-club-list a { display: flex; align-items: center; gap: 9px; height: 42px; padding: 0 12px 0 5px; border-radius: 99px; font-size: 14px; font-weight: 700; text-decoration: none; color: var(--cs-ink); background: var(--cs-page); }
-.cs-club-list a span:not(.cs-crest, .cs-seal) { flex: 1; }
-.cs-club-list a:hover { background: var(--cs-stub); }
-/* Wide: before "Claim your club", which then keeps a small gap. Phone: beside the menu button, with the short name. */
-.cs-menu > .cs-club-wide { margin-left: auto; } .cs-menu > .cs-club-wide ~ .cs-org { margin-left: 8px; }
-.cs-club-phone { display: none; }
-@media (max-width: 1100px) { .cs-club-wide .cs-club-name { max-width: 110px; } }
-@media (max-width: 860px) {
-  .cs-club-wide { display: none; }
-  .cs-club-phone { display: inline-flex; order: 3; }
-  .cs-club-phone, .cs-club-phone.cs-club-many > button { height: 36px; padding-right: 10px; font-size: 12.5px; } .cs-club-phone.cs-club-many { padding: 0; }
-  .cs-club-phone .cs-crest { width: 26px; height: 26px; } .cs-club-phone .cs-club-name { max-width: 84px; }
-}
 
 /* The Games section in the head of an official club: dark, the club's own, last. */
 .gt-suite .gt-facts a.gs-games { color: var(--cs-on-ink); background: var(--cs-ink); }

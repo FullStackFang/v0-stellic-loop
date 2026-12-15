@@ -5,7 +5,6 @@ import { SignOut } from '@/components/campus/sign-out';
 import { db } from '@/lib/db';
 import { clerkPortalConfigured } from '@/lib/emba/clerk-identity';
 import { barGroups } from '@/lib/campus/bar-groups';
-import { barClub } from '@/lib/clubs/bar';
 import { listCampuses, type Campus } from '@/lib/campus/listings';
 import { schoolOf } from '@/lib/campus/schools';
 import type { Door } from '@/components/campus/sign-in-here';
@@ -28,7 +27,7 @@ export async function barDoor(back?: string): Promise<Door> {
 export async function siteBar({ campus, viewer, back, on, lean }: { campus: Campus; viewer: CampusViewer | null; back?: string; on?: 'ink' | 'doodles' | 'organizers'; /** A shared event's page: no links that lead away from it, top or foot. */ lean?: boolean }): Promise<{ bar: ReactNode; foot: ReactNode }> {
   if (viewer) startOnYou();
   // The bar draws no week: it reads the account card alone (lib/campus/screen.ts, barScreen).
-  const [screen, groups, club, door] = await Promise.all([barScreen(db(), campus, viewer && { personId: viewer.personId, admin: viewer.admin, groups: [] }), viewer ? barGroups(viewer.principal) : [], barClub(viewer?.personId), viewer ? undefined : barDoor(back)]);
-  const bar = <CampusBar screen={screen} groups={groups} club={club} on={on} lean={lean} signInHref={signInHref(back ?? '/')} door={door} signOut={viewer && clerkPortalConfigured() ? <SignOut /> : null}>{viewer && <Suspense fallback={<SeatsSmall size={16} first />}><OnYou /></Suspense>}</CampusBar>;
+  const [screen, groups, door] = await Promise.all([barScreen(db(), campus, viewer && { personId: viewer.personId, admin: viewer.admin, groups: [] }), viewer ? barGroups(viewer.principal) : [], viewer ? undefined : barDoor(back)]);
+  const bar = <CampusBar screen={screen} groups={groups} on={on} lean={lean} signInHref={signInHref(back ?? '/')} door={door} signOut={viewer && clerkPortalConfigured() ? <SignOut /> : null}>{viewer && <Suspense fallback={<SeatsSmall size={16} first />}><OnYou /></Suspense>}</CampusBar>;
   return { bar, foot: <SiteFoot home={lean ? null : `/c/${campus.slug}`} /> };
 }

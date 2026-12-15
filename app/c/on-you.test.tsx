@@ -10,6 +10,7 @@ import { addEvent } from '@/lib/emba/team-events';
 import { claim } from '@/lib/emba/team-records';
 import { onYou } from '@/lib/emba/team-waiting';
 import { OnYou } from './on-you';
+import { OnYouPanel } from '@/components/campus/on-you';
 
 // Specs: openspec/changes/loop-on-you/specs/on-you-page. The list is drawn from the database and its buttons call the real
 // actions; a button is pressed outside the test's session, so each action is run as whoever `session.who` names.
@@ -20,11 +21,13 @@ vi.mock('./actions', async original => {
   return { ...real, answerOnYouAction: signedIn(real.answerOnYouAction), interestOnYouAction: signedIn(real.interestOnYouAction), claimOnYouAction: signedIn(real.claimOnYouAction), askGroupAction: signedIn(real.askGroupAction) };
 });
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+const nav = vi.hoisted(() => ({ path: '/c/cornell' }));
+vi.mock('next/navigation', async original => ({ ...await original<typeof import('next/navigation')>(), usePathname: () => nav.path }));
 
 let t: TestDb;
 beforeAll(async () => { t = await openTestDb(); });
 afterAll(async () => { await t?.close(); });
-beforeEach(async () => { await t.reset(); await t.db.query('delete from emba_deletion_tombstone'); session.who = null; });
+beforeEach(async () => { await t.reset(); await t.db.query('delete from emba_deletion_tombstone'); session.who = null; nav.path = '/c/cornell'; });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 async function person(email: string, name: string) {
@@ -236,4 +239,30 @@ it('shows a group its drawn picture in place of the faces, with how many people 
   expect(pictures).toHaveLength(1);
   expect(pictures[0]).toHaveAttribute('src', `/animals/group/${token}`);
   expect(club.querySelector('.cs-gr-pic')).toHaveTextContent(/^\d+ people$/);
+});
+
+it('puts the current group first in Groups, marked: the page’s own group, else the club opened last; a club not joined has a row to its Games', () => {
+  const mine = (name: string, handle: string, href: string, inside: string | null = null) => ({ id: handle, name, handle: `@${handle}`, href, inside, people: 2, faces: [], picture: null, next: null, on: 0 });
+  const view = { count: 0, items: [], more: 0, claims: [], groups: [], mine: [mine('Book club', 'book-club', '/groups/book-club/team'), mine('EMBA NYC 2027', 'emba-nyc-2027', '/groups/emba-nyc-2027/team'), mine('Running crew', 'running-crew', '/groups/emba-nyc-2027/in/running-crew/team', 'EMBA NYC 2027')] };
+  const club = { name: 'EMBA NYC 2027', short: 'NYC 2027', href: '/groups/emba-nyc-2027/games', picture: null, more: [{ name: 'Wine club', short: 'Wine club', href: '/groups/wine-club/games', picture: null }] };
+  const rows = () => { fireEvent.click(screen.getByRole('button', { name: /^Groups/ })); return within(screen.getByRole('region', { name: 'Your groups' })).getAllByRole('link').filter(link => link.classList.contains('cs-gr-row')); };
+  // On a page that is no group's: the club opened last, with its seal. The club they have not joined leads to its Games.
+  render(<OnYouPanel view={view} club={club} />);
+  expect(screen.getByRole('button', { name: /^Groups/ })).toHaveTextContent('Groups4');
+  let all = rows();
+  expect(all.map(row => [row.querySelector('b')!.textContent, row.getAttribute('aria-current')])).toEqual([['EMBA NYC 2027', 'true'], ['Book club', null], ['Running crew', null], ['Wine club', null]]);
+  expect(all[0].previousElementSibling).toHaveTextContent('Current group');
+  expect(all[0].querySelector('.cs-seal')).not.toBeNull();
+  expect(all[3]).toHaveAttribute('href', '/groups/wine-club/games');
+  cleanup();
+  // On a group's own page, that group: the one inside wins over the club that holds it.
+  nav.path = '/groups/emba-nyc-2027/in/running-crew/team';
+  render(<OnYouPanel view={view} club={club} />);
+  all = rows();
+  expect(all.map(row => [row.querySelector('b')!.textContent, row.getAttribute('aria-current')])).toEqual([['Running crew', 'true'], ['Book club', null], ['EMBA NYC 2027', null], ['Wine club', null]]);
+  cleanup();
+  // In no club and on no group's page: no current group.
+  nav.path = '/c/cornell';
+  render(<OnYouPanel view={view} />);
+  expect(rows().some(row => row.hasAttribute('aria-current'))).toBe(false);
 });

@@ -9,7 +9,6 @@ import { forgetLinkTries, linkContact } from '@/lib/people/contacts';
 import { clubOfEmail, makeClub } from '@/lib/clubs/official';
 import { closeRoundAction } from './[namespace]/games/actions';
 import { TopBar } from '@/components/campus/top-bar';
-import type { BarClub } from '@/components/campus/club';
 import TeamPage from './[namespace]/team/page';
 import MembersPage from './[namespace]/page';
 import InnerTeamPage from './[namespace]/in/[slug]/team/page';
@@ -56,30 +55,10 @@ const show = async (p: P, page: (props: ReturnType<typeof params>) => Promise<Re
 const sections = () => [...document.querySelectorAll('.gt-facts a')].map(link => link.getAttribute('aria-label'));
 
 describe('the bar', () => {
-  const one: BarClub = { name: 'EMBA NYC 2027', short: 'NYC 2027', href: '/groups/emba-nyc-2027/games', picture: null, more: [] };
-  it('has no pill for someone in no club', () => {
+  it('has no club pill: a club is reached from Groups, where the current group is the first row', () => {
     render(<TopBar home="/c/cornell" account={null} />);
     expect(document.querySelector('.cs-club')).toBeNull();
     expect(screen.getByRole('link', { name: 'Claim your club' })).toBeInTheDocument();
-  });
-  it('shows one club as a pill with its seal, leading to its Games, before Claim your club', () => {
-    render(<TopBar home="/c/cornell" club={one} account={null} />);
-    const pills = screen.getAllByRole('link', { name: 'EMBA NYC 2027, official club' });
-    expect(pills.map(pill => pill.getAttribute('href'))).toEqual(['/groups/emba-nyc-2027/games', '/groups/emba-nyc-2027/games']);
-    expect(pills.map(pill => pill.textContent)).toEqual(['NYC 2027', 'EMBA NYC 2027']);
-    expect(pills.every(pill => pill.querySelector('.cs-seal'))).toBe(true);
-    const wide = pills[1], claim = screen.getByRole('link', { name: 'Claim your club' });
-    expect(wide.compareDocumentPosition(claim) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-  it('shows the first of two clubs with +1, and a press lists both; Escape closes the list', () => {
-    render(<TopBar home="/c/cornell" club={{ ...one, more: [{ name: 'Wine club', short: 'Wine club', href: '/groups/wine-club/games', picture: null }] }} account={null} />);
-    const [, wide] = screen.getAllByRole('button', { name: 'EMBA NYC 2027 and 1 more club' });
-    expect(wide.textContent).toContain('+1');
-    fireEvent.click(wide);
-    const list = screen.getByRole('dialog', { name: 'Your clubs' });
-    expect(within(list).getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')])).toEqual([['EMBA NYC 2027', '/groups/emba-nyc-2027/games'], ['Wine club', '/groups/wine-club/games']]);
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Your clubs' })).toBeNull();
   });
 });
 

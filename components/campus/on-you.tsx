@@ -1,15 +1,18 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { answerOnYouAction, askGroupAction, claimOnYouAction, interestOnYouAction, type OnYouResult } from '@/app/c/actions';
 import { readDue } from '@/lib/campus/line';
 import type { OnYouClaim, OnYouGroup, OnYouItem, OnYouView } from '@/lib/campus/on-you';
 import { usePressWait } from '@/components/loading/press-wait';
+import { Seal, type BarClub } from './club';
 import '@/app/c/on-you.css';
 
 // "Groups" and "On you" (openspec loop-on-you, design D4 and D12): two counters in the top bar. Groups opens every group the
-// person is in and what they are going to, each a row that opens its page. On you is a counter, and behind it what the person's groups need from
+// person is in and what they are going to, each a row that opens its page. The current group is the first row, dark, under a
+// tab: the group whose page this is, else the official club opened last. On you is a counter, and behind it what the person's groups need from
 // them, soonest first. A row is acted on where it is. When it is done it says so, fades, and the rows under it slide up:
 // nothing jumps, and the list keeps its place.
 
@@ -28,7 +31,10 @@ function withLeaving<T extends { id: string }>(listed: T[], leaving: Leaving[], 
   return all;
 }
 
-export function OnYouPanel({ view, going = [] }: { view: OnYouView; going?: Going[] }) {
+/** A group's address without the page it opens on. */
+const base = (href: string) => href.replace(/\/(team|games)$/, '');
+
+export function OnYouPanel({ view, going = [], club = null }: { view: OnYouView; going?: Going[]; /** The person's official clubs, the one opened last first: one they are on the list of and have not joined has a row too, to its Games. */ club?: BarClub | null }) {
   const [open, setOpen] = useState<'oy' | 'gr' | null>(view.claims.length > 0 ? 'oy' : null), [asking, setAsking] = useState(false), [busy, start] = useTransition();
   usePressWait(busy);
   const [leaving, setLeaving] = useState<Leaving[]>([]), [notes, setNotes] = useState<Record<string, string>>({});
@@ -38,7 +44,15 @@ export function OnYouPanel({ view, going = [] }: { view: OnYouView; going?: Goin
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   // The Groups panel draws its rows only when it opens, so their pictures are fetched with the page: open, they are already
   // in the browser (their addresses never change, and are cached for a year), not still on their way.
-  const pictures = [...view.mine.flatMap(group => group.picture ? [group.picture] : group.faces), ...going.flatMap(each => each.faces)].join(' ');
+  const path = usePathname() ?? '', clubs = club ? [club, ...club.more] : [];
+  const groups = [
+    ...clubs.filter(each => !view.mine.some(group => base(group.href) === base(each.href))).map(each => ({ id: each.href, href: each.href, name: each.name, tag: 'Official club', inside: false, faces: [] as string[], picture: each.picture, people: 0, on: 0, line: 'Play today’s games', official: true, joined: false })),
+    ...view.mine.map(group => ({ id: group.id, href: group.href, name: group.name, tag: group.inside ? `In ${group.inside}` : group.handle, inside: !!group.inside, faces: group.faces, picture: group.picture, people: group.people, on: group.on, line: group.next ?? 'Nothing waiting', official: clubs.some(each => base(each.href) === base(group.href)), joined: true }))];
+  // The page's own group, the deepest that holds it; on any other page, the club opened last.
+  const current = groups.filter(group => path === base(group.href) || path.startsWith(`${base(group.href)}/`)).sort((a, b) => b.href.length - a.href.length)[0] ?? (club ? groups.find(group => base(group.href) === base(club.href)) : undefined);
+  const row = (group: typeof groups[number], here = false) => <GroupRow key={group.id} href={group.href} mark={group.name} name={group.name} tag={group.tag} inside={group.inside && !here} here={here} official={group.official} faces={group.faces} picture={group.picture} people={group.people} on={group.on} line={group.line} />;
+  const joined = groups.filter(group => group.joined && group !== current), onList = groups.filter(group => !group.joined && group !== current);
+  const pictures = [...groups.flatMap(group => group.picture ? [group.picture] : group.faces), ...going.flatMap(each => each.faces)].join(' ');
   useEffect(() => { for (const src of new Set(pictures.split(' ').filter(Boolean))) new Image().src = src; }, [pictures]);
   useEffect(() => {
     if (!open) return;
@@ -68,7 +82,7 @@ export function OnYouPanel({ view, going = [] }: { view: OnYouView; going?: Goin
   const said = (id: string) => { const going = state(id); return going ? <span className="cs-oy-said" role="status"><Tick />{going.text}</span> : null; };
   const note = (id: string) => notes[id] ? <span className="cs-oy-note" role="alert">{notes[id]}</span> : null;
 
-  const row = (item: OnYouItem, at: number) => {
+  const ask = (item: OnYouItem, at: number) => {
     const gone = { id: item.id, at, row: item }, act = item.act;
     return shell(item.id, `k-${item.k} ${item.soon ? 'soon' : ''}`, <>
       <span className="cs-oy-k">{LABEL[item.k]}</span><time className="cs-oy-when">{item.when}</time>
@@ -96,11 +110,13 @@ export function OnYouPanel({ view, going = [] }: { view: OnYouView; going?: Goin
   const member = view.mine.length > 0;
   return <div className="cs-oy-pair" ref={box}>
     <div className="cs-oy">
-      <button className="cs-oy-pill" aria-expanded={open === 'gr'} aria-controls="cs-gr-panel" onClick={() => setOpen(open === 'gr' ? null : 'gr')}>Groups<span className="cs-oy-n q">{view.mine.length + going.length}</span></button>
+      <button className="cs-oy-pill" aria-expanded={open === 'gr'} aria-controls="cs-gr-panel" onClick={() => setOpen(open === 'gr' ? null : 'gr')}>Groups<span className="cs-oy-n q">{groups.length + going.length}</span></button>
       {open === 'gr' && <div className="cs-oy-drop" id="cs-gr-panel" role="region" aria-label="Your groups">
         <div className="cs-oy-head"><h2>Your groups</h2>{member && <Link className="cs-btn sm go" href="/groups/new">Start a group</Link>}</div>
         <div className="cs-oy-list cs-gr-list">
-          {member && <><span className="cs-gr-sec">You belong to</span>{view.mine.map(group => <GroupRow key={group.id} href={group.href} mark={group.name} name={group.name} tag={group.inside ? `In ${group.inside}` : group.handle} inside={!!group.inside} faces={group.faces} picture={group.picture} people={group.people} on={group.on} line={group.next ?? 'Nothing waiting'} />)}</>}
+          {current && <><span className="cs-gr-sec tab">Current group</span>{row(current, true)}</>}
+          {joined.length > 0 && <><span className="cs-gr-sec">You belong to</span>{joined.map(group => row(group))}</>}
+          {onList.length > 0 && <><span className="cs-gr-sec">Official clubs</span>{onList.map(group => row(group))}</>}
           {going.length > 0 && <><span className="cs-gr-sec">You are going</span>{going.map(each => <GroupRow key={each.id} href={each.href} mark={each.title} name={each.title} tag="Outing" tone="out" faces={each.faces} people={each.people} line={[each.when, each.place].filter(Boolean).join(', ')} />)}</>}
         </div>
       </div>}
@@ -111,7 +127,7 @@ export function OnYouPanel({ view, going = [] }: { view: OnYouView; going?: Goin
       <div className="cs-oy-head"><h2>On you</h2>{view.count > 0 && <span className="cs-oy-n">{view.count}</span>}
         {view.groups.length > 0 && <button className="cs-btn sm" aria-expanded={asking} onClick={() => setAsking(!asking)}>{asking ? 'Close' : 'Ask a group'}</button>}</div>
       {asking && <AskLine groups={view.groups} onAsked={() => setAsking(false)} />}
-      {rows.length + claims.length > 0 ? <ul className="cs-oy-list">{claims.map(hand)}{rows.map(row)}</ul> : <p className="cs-oy-none">Nothing is waiting on you.</p>}
+      {rows.length + claims.length > 0 ? <ul className="cs-oy-list">{claims.map(hand)}{rows.map(ask)}</ul> : <p className="cs-oy-none">Nothing is waiting on you.</p>}
       {view.more > 0 && <p className="cs-oy-more">{view.more} more after these</p>}
     </div>}
     </div>}
@@ -119,10 +135,10 @@ export function OnYouPanel({ view, going = [] }: { view: OnYouView; going?: Goin
 }
 
 /** One group, or one outing, in the Groups panel: the whole row opens its page. */
-function GroupRow({ href, mark, name, tag, tone = '', inside = false, faces, picture = null, people, on = 0, line }: { href: string; mark: string; name: string; tag: string; tone?: string; inside?: boolean; faces: string[]; /** A group's drawn picture: shown in place of the faces, with the count laid over it. */ picture?: string | null; people: number; on?: number; line: string }) {
-  return <Link className={`cs-gr-row ${inside ? 'in' : ''} ${tone}`} href={href}>
+function GroupRow({ href, mark, name, tag, tone = '', inside = false, here = false, official = false, faces, picture = null, people, on = 0, line }: { href: string; mark: string; name: string; tag: string; tone?: string; inside?: boolean; /** The current group: the dark row. */ here?: boolean; /** An official club: its name carries the seal. */ official?: boolean; faces: string[]; /** A group's drawn picture: shown in place of the faces, with the count laid over it. */ picture?: string | null; people: number; on?: number; line: string }) {
+  return <Link className={`cs-gr-row ${inside ? 'in' : ''} ${here ? 'here' : ''} ${tone}`} href={href} aria-current={here ? 'true' : undefined}>
     <i className="cs-gr-mk" aria-hidden="true">{mark.trim().slice(0, 1).toUpperCase()}</i>
-    <span className="cs-gr-name"><b>{name}</b><em>{tag}</em></span>
+    <span className="cs-gr-name"><b>{name}</b>{official && <Seal />}<em>{tag}</em></span>
     <span className="cs-gr-end">{picture ? /* eslint-disable-next-line @next/next/no-img-element */
       <span className="cs-gr-pic"><img src={picture} alt="" />{people > 0 && <b>{people}<span className="cs-gr-sr"> people</span></b>}</span>
       : <>{faces.map((src, at) => /* eslint-disable-next-line @next/next/no-img-element */
