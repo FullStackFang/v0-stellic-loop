@@ -78,5 +78,5 @@ export function pollIcs(view: PollView, mail?: { to: string; from: string }, now
  */
 export function shareMessage(view: PollView): string {
   if (view.chosen) return `${view.title} is on: ${dayText(view.chosen.at, view.frame.timezone)}, ${meetingSpan(view.chosen, view.frame.timezone)}${view.place ? `, at ${view.place}` : ''}.\nAdd it to your calendar:\n${pollUrl(view.id)}`;
-  return `${view.title}${view.place ? ` at ${view.place}` : ''}\nWhen can you make it? Add your times by ${dayText(view.deadline, view.frame.timezone)}.\n${pollUrl(view.id)}`;
+  return `${view.title}${view.place ? ` at ${view.place}` : ''}\nWhen can you make it? Add your times.\n${pollUrl(view.id)}`;
 }

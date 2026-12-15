@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // What a chat app writes beside the poll's picture (opengraph-image.tsx) when the link is pasted.
   const title = view ? `${view.title} · Loopd` : 'Loopd', zone = view?.frame.timezone ?? 'UTC';
   const club = view ? await clubOf(view.id) : null, asker = view ? `${view.organizer.name}${club ? ` of ${club.name}` : ''}` : '';
-  const description = !view ? undefined : view.chosen ? `It is on: ${dayText(view.chosen.at, zone)}, ${meetingSpan(view.chosen, zone)}. Add it to your calendar.` : `${asker} asks when you can make it. Add your times by ${dayText(view.deadline, zone)}.`;
+  const description = !view ? undefined : view.chosen ? `It is on: ${dayText(view.chosen.at, zone)}, ${meetingSpan(view.chosen, zone)}. Add it to your calendar.` : `${asker} asks when you can make it. Add your times.`;
   return { title, description, robots: { index: false }, openGraph: { title: view?.title ?? 'Loopd', description, siteName: 'Loopd', type: 'website' }, twitter: { card: 'summary_large_image', title: view?.title ?? 'Loopd', description } };
 }
 
@@ -123,11 +123,11 @@ export default async function WhenPage({ params, searchParams }: Props) {
   }
 
   // Answering, or looking before signing in. The ticket says who asked; its stub, drawn by the grid, says who can make a time.
-  const slots = slotsOf(view.frame), by = slotLabel(view.deadline, zone), set = view.chosen && slotLabel(view.chosen.at, zone);
+  const slots = slotsOf(view.frame), set = view.chosen && slotLabel(view.chosen.at, zone);
   const free = Object.fromEntries(Object.entries(view.free).map(([at, people]) => [at, people.filter(each => each.personId !== viewer?.personId).map(shown)]));
   const tile = <Face of={shown(view.organizer)} />;
   const title = <><h1>{whole(view.title)}</h1>
-    <p>{fromTag}{view.organizer.name} asked for {lengthText(view.minutes)}{place && <> at {place}</>} · {view.answered.length} of {view.size} answered{group && group.guests > 0 ? ` (${group.guests} from outside ${group.name})` : ''} · {set ? `set for ${set.dow} ${set.time}` : `by ${by.dow} ${by.date} ${by.month}`}</p></>;
+    <p>{fromTag}{view.organizer.name} asked for {lengthText(view.minutes)}{place && <> at {place}</>} · {view.answered.length} of {view.size} answered{group && group.guests > 0 ? ` (${group.guests} from outside ${group.name})` : ''}{set && ` · set for ${set.dow} ${set.time}`}</p></>;
   const best = view.best.map(slot => { const label = slotLabel(slot.at, zone); return { at: slot.at, dow: label.dow, date: `${label.date} ${label.month}`, time: label.time, line: `${slot.people.length} of ${view.size} can make it`, people: slot.people.map(shown) }; });
   const mine = view.isOrganizer && !view.chosen;
   // The sign-in card beside the poll's ticket at ?in=1. The usual way in is the bar's "Sign in", which opens over the poll.

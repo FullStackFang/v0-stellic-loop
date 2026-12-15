@@ -28,7 +28,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const asked = view ? `${club ? `${club.name} · ` : ''}${view.organizer.name.split(' ')[0]} asked for ${lengthText(view.minutes)}` : 'One link. Everyone adds the times they can make.';
   const [say, pill] = !view ? ['When can you make it?', 'Loopd When']
     : view.chosen ? ['It’s on.', `${dayText(view.chosen.at, zone)}, ${meetingSpan(view.chosen, zone)}`]
-    : ['When can you make it?', `Answer by ${dayText(view.deadline, zone)}`];
+    : ['When can you make it?', 'Add your times'];
   const image = new ImageResponse(
     <div style={{ width: '100%', height: '100%', display: 'flex', padding: '52px 66px 66px 52px', background: FIELD, fontFamily: 'Archivo', color: INK }}>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: '44px 44px 44px 12px', border: `5px solid ${INK}`, background: PAPER, boxShadow: `14px 14px 0 ${SHADOW}` }}>
