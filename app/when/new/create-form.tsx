@@ -45,10 +45,12 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
   const tap = (day: string) => {
     if (closed(day)) return;
     if (mode === 'by') { setMode('days'); return change({ by: day }); }
-    // The first tap starts the run of days; the second ends it, if it is later and within two weeks.
-    const ends = half && day >= plan.startDate && windowDays(plan.startDate, day).length <= 14, startDate = ends ? plan.startDate : day;
+    // The first tap starts the run of days; the second fills every day between the two, whichever was tapped first,
+    // if that is within two weeks. A tap after that starts over.
+    const one = plan.startDate, ends = half && windowDays(day < one ? day : one, later(day, one)).length <= 14;
+    const startDate = ends && one < day ? one : day, endDate = ends ? later(day, one) : day;
     setHalf(!ends);
-    change({ startDate, endDate: day, by: edit && plan.by <= day ? plan.by : later(today, addDays(startDate, -1)) });
+    change({ startDate, endDate, by: edit && plan.by <= endDate ? plan.by : later(today, addDays(startDate, -1)) });
   };
   const send = (data: FormData) => {
     // The poll closes when the last day to answer ends, on this browser's clock.

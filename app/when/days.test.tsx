@@ -25,6 +25,9 @@ it('picks the days and the last day to answer on one calendar, with weekends lef
   fireEvent.click(day('Fri 4 Dec'));
   expect([field('startDate'), field('endDate'), field('weekends')]).toEqual(['2026-11-30', '2026-12-04', '0']);
   expect(screen.getByRole('button', { name: /The days/ })).toHaveTextContent('30 Nov to 4 Dec');
+  // the second tap may be the earlier day: the days between fill in all the same
+  fireEvent.click(day('Fri 4 Dec')); fireEvent.click(day('Wed 2 Dec'));
+  expect([field('startDate'), field('endDate')]).toEqual(['2026-12-02', '2026-12-04']);
   // more than two weeks on from the first day starts over
   fireEvent.click(day('Mon 30 Nov')); fireEvent.click(day('Wed 16 Dec'));
   expect([field('startDate'), field('endDate')]).toEqual(['2026-12-16', '2026-12-16']);
