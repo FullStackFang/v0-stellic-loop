@@ -54,10 +54,10 @@ const NewPoll = z.object({
 });
 /** A change to a poll. Its clock stays the one it was made on. */
 const EditPoll = NewPoll.omit({ timezone: true }).extend({ pollId: z.string().regex(/^[A-Za-z0-9_-]{12}$/) });
-/** Whether a plan makes sense: at most two weeks of days, hours in order, a deadline within sixty days, and at least one hour to offer. */
+/** Whether a plan makes sense: at most two weeks of days, hours in order, a deadline within a year, and at least one hour to offer. */
 function sound(plan: Frame & { deadline: string }, now: Date): boolean {
   const days = (Date.parse(plan.endDate) - Date.parse(plan.startDate)) / DAY_MS, until = Date.parse(plan.deadline) - now.getTime();
-  return days >= 0 && days <= 13 && plan.hourEnd > plan.hourStart && until > 0 && until <= 60 * DAY_MS && slotsOf(plan).length > 0;
+  return days >= 0 && days <= 13 && plan.hourEnd > plan.hourStart && until > 0 && until <= 366 * DAY_MS && slotsOf(plan).length > 0;
 }
 const NewAnswer = z.object({ pollId: z.string().regex(POLL_ID), slots: z.array(instant).max(1344) });
 export function read<T>(schema: z.ZodType<T>, input: unknown): T {

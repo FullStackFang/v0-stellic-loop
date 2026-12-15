@@ -40,14 +40,15 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
     if (!edit) try { sessionStorage.setItem(KEPT, JSON.stringify(next)); } catch {}
   };
   const set = (key: keyof Plan) => (event: { target: { value: string } }) => change({ [key]: event.target.value });
-  const closed = (day: string) => day < today || (mode === 'by' ? day > later(today, addDays(plan.startDate, -1)) : plan.weekends === '0' && isWeekend(day));
+  // A year ahead at most. The last day to answer is any day up to the poll's last day.
+  const closed = (day: string) => day < today || day > addDays(today, 365) || (mode === 'by' ? day > plan.endDate : plan.weekends === '0' && isWeekend(day));
   const tap = (day: string) => {
     if (closed(day)) return;
     if (mode === 'by') { setMode('days'); return change({ by: day }); }
     // The first tap starts the run of days; the second ends it, if it is later and within two weeks.
     const ends = half && day >= plan.startDate && windowDays(plan.startDate, day).length <= 14, startDate = ends ? plan.startDate : day;
     setHalf(!ends);
-    change({ startDate, endDate: day, by: plan.by < startDate ? plan.by : later(today, addDays(startDate, -1)) });
+    change({ startDate, endDate: day, by: plan.by <= day ? plan.by : later(today, addDays(startDate, -1)) });
   };
   const send = (data: FormData) => {
     // The poll closes when the last day to answer ends, on this browser's clock.
@@ -83,7 +84,7 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
           <button type="button" className="by" aria-label={`Answer by ${full(plan.by)}`} aria-pressed={mode === 'by'} onClick={() => { setMode('by'); setHalf(false); }}><small role={mode === 'by' ? 'status' : undefined}>{mode === 'by' ? 'Tap the last day to answer' : 'Answer by'}</small><b>{full(plan.by)}</b></button>
         </div>
         <button type="button" className="wn-cal-nav" aria-label="Earlier" disabled={from <= monday(today)} onClick={() => setFrom(later(monday(today), addDays(from, -STEP)))}><Arrow d={LEFT} /></button>
-        <button type="button" className="wn-cal-nav" aria-label="Later" disabled={from > addDays(today, 60)} onClick={() => setFrom(addDays(from, STEP))}><Arrow d={RIGHT} /></button>
+        <button type="button" className="wn-cal-nav" aria-label="Later" disabled={addDays(from, STEP) > addDays(today, 365)} onClick={() => setFrom(addDays(from, STEP))}><Arrow d={RIGHT} /></button>
       </div>
       <div className="wn-cal">
         <div className="wn-cal-wk tap">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map(name => <span key={name} aria-hidden="true">{name}</span>)}

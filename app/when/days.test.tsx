@@ -33,9 +33,25 @@ it('picks the days and the last day to answer on one calendar, with weekends lef
   expect(day('Sat 28 Nov')).toBeEnabled();
   expect(field('weekends')).toBe('1');
   fireEvent.click(screen.getByRole('button', { name: /Answer by/ }));
-  expect(day('Tue 1 Dec')).toBeDisabled();
+  // any day up to the last day of the poll, and none after it
+  expect(day('Tue 1 Dec')).toBeEnabled();
+  expect(day('Sat 5 Dec')).toBeDisabled();
   fireEvent.click(day('Thu 26 Nov'));
   expect(screen.getByRole('button', { name: /Answer by/ })).toHaveTextContent('Thu 26 Nov');
+});
+
+it('reaches a year ahead, and no further', () => {
+  render(<CreateForm signIn={null} today="2026-11-22" head={null}
+    first={{ title: '', startDate: '2026-11-25', endDate: '2026-11-27', hourStart: '17', hourEnd: '22', expectedSize: '7', by: '2026-11-24', threshold: 'two_thirds', weekends: '1', duration: '60' }} />);
+  const on = screen.getByRole('button', { name: 'Later' });
+  for (let press = 0; press < 17; press++) fireEvent.click(on);
+  expect(on).toBeDisabled();
+  expect(day('Tue 23 Nov')).toBeDisabled();
+  fireEvent.click(day('Wed 17 Nov')); fireEvent.click(day('Mon 22 Nov'));
+  expect([field('startDate'), field('endDate')]).toEqual(['2027-11-17', '2027-11-22']);
+  fireEvent.click(screen.getByRole('button', { name: /Answer by/ }));
+  fireEvent.click(day('Fri 19 Nov'));
+  expect(screen.getByRole('button', { name: /Answer by/ })).toHaveTextContent('Fri 19 Nov');
 });
 
 it('moves the last day to answer ahead of the days when they are moved before it', () => {

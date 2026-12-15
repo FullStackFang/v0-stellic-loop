@@ -29,9 +29,14 @@ it('makes a poll with a 12 character address, and shows it to its maker and to a
 
 it('refuses a poll that makes no sense', async () => {
   const maya = await who('Maya');
-  for (const bad of [{ title: '   ' }, { timezone: 'Mars/Olympus' }, { hourEnd: 17 }, { endDate: '2026-12-14' }, { endDate: '2026-11-29' }, { deadline: '2026-11-21T00:00:00.000Z' }, { deadline: 'soon' }, { expectedSize: 1 }, { threshold: 'most' }, { startDate: '2026-13-01' }])
+  for (const bad of [{ title: '   ' }, { timezone: 'Mars/Olympus' }, { hourEnd: 17 }, { endDate: '2026-12-14' }, { endDate: '2026-11-29' }, { deadline: '2026-11-21T00:00:00.000Z' }, { deadline: 'soon' }, { deadline: '2027-12-01T00:00:00.000Z' }, { expectedSize: 1 }, { threshold: 'most' }, { startDate: '2026-13-01' }])
     await expect(poll(maya, bad)).rejects.toMatchObject({ code: 'invalid' });
   expect(await count('when_poll')).toBe(0);
+});
+
+it('takes a last day to answer up to a year away', async () => {
+  const maya = await who('Maya'), id = await poll(maya, { startDate: '2027-11-15', endDate: '2027-11-19', deadline: '2027-11-14T23:00:00.000Z' });
+  expect((await pollView(t.db, maya, id))!.deadline).toBe('2027-11-14T23:00:00.000Z');
 });
 
 it('lets one person make ten polls in a day and no more', async () => {
