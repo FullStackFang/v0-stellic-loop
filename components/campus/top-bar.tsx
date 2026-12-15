@@ -42,7 +42,7 @@ export function TopBar({ home = '/', on, member = false, plus = false, school = 
     <div className="cs-menu" id="cs-menu" data-open={menu || undefined} onClickCapture={event => { const href = (event.target as Element).closest('a')?.getAttribute('href'); if (href) { pressed(href); setMenu(false); } }}>
     <nav className="cs-links" aria-label="Loopd">
       {school ? <Link href={home} aria-current={at(home, on === 'week')}>This week<LinkWait on={going === home} /></Link> : <SchoolsOnlyLink href={home} current={at(home, on === 'week')} />}
-      <Link href={DOODLES_PAGE} aria-current={at(DOODLES_PAGE, on === 'doodles')}>Doodles<LinkWait on={going === DOODLES_PAGE} /></Link>
+      <Link href={DOODLES_PAGE} aria-current={at(DOODLES_PAGE, on === 'doodles')}>Games<LinkWait on={going === DOODLES_PAGE} /></Link>
       <Link className="cs-inktab" href={INK_PAGE} aria-label="Ink" aria-current={at(INK_PAGE, on === 'ink')}><InkMark /><span>Ink</span><LinkWait on={going === INK_PAGE} /></Link>
       {member && <AssistantsLink plus={plus} />}</nav>
       {/* The organizers' door (public/demo/mockups-organizer-flow.html), then what the page adds. They sit at the bar's far end, and on a phone they are in the menu with the links. */}

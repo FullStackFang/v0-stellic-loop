@@ -934,7 +934,7 @@ describe('the pages', () => {
     expect(await withPortalTestSession(outsider, () => imInAction(blitz))).toMatchObject({ ok: false });
     jar.cookies.delete(THANKED);
     render(await withPortalTestSession(outsider, () => doodles()));
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Doodles');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Games');
     expect(thanks()).toHaveTextContent('You’re signed in asomar@gmail.comYour campus and your class open with your school email. The games are open to everyone.');
     // "This week" is there, with a lock, and says why in place of going to a campus.
     fireEvent.click(screen.getByRole('link', { name: 'This week, for schools only' }));

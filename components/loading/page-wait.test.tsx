@@ -32,7 +32,7 @@ describe('changing page', () => {
   it('keeps the bar: the same links, and asks for the ticket under it', () => {
     const container = from('Ink');
     expect(container.querySelector('.seats-screen')).toBeNull();
-    expect(screen.getAllByRole('link').map(link => link.textContent)).toEqual(['Loopd', 'This week', 'Doodles', 'Ink', 'Claim your club', 'Sign in']);
+    expect(screen.getAllByRole('link').map(link => link.textContent)).toEqual(['Loopd', 'This week', 'Games', 'Ink', 'Claim your club', 'Sign in']);
     asks(container);
   });
   it('marks the link that was pressed, which holds the small one, and no other', () => {
@@ -58,7 +58,7 @@ describe('changing page', () => {
     render(<TopBar home="/c/cornell" on="doodles" account={<a href="/sign-in">Sign in</a>} />).unmount();
     const { container } = render(<PageWait />);
     expect(container.querySelector('.seats-screen')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Doodles' })).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'Games' })).not.toBeNull();
   });
   it('to a page with no bar of its own (a shared link) shows the ticket alone', () => {
     path = '/e/abc';

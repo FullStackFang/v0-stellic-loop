@@ -43,3 +43,32 @@
 @media (max-width: 720px) { .cs-dd-top { flex-direction: column-reverse; align-items: stretch; gap: 30px; } .cs .cs-ft-ask.cs-dd-thanks { width: 100%; } }
 /* "Find a time with friends" beside the page's name; on a phone it sits under the name, at its own width */
 @media (max-width: 720px) { .cs-dd-top > a.cs-btn { order: -1; align-self: flex-start; } }
+
+/* The Games page's shelves (public/demo/mockups-games-one-place.html, A): a block with its name on a tab. The first holds
+   the games anyone plays; each club the person is in has one under it. */
+.cs-gs { position: relative; margin-top: 46px; padding: 34px 22px 22px; border-radius: 24px; background: var(--cs-paper); box-shadow: var(--cs-soft);
+  --i-close: rgb(255 162 134); --i-xw: rgb(244 208 98); --i-bee: rgb(150 214 172); --i-strands: rgb(196 182 240); --i-fours: rgb(160 202 242); --i-team: rgb(242 176 204); --i-hill: rgb(140 212 206); }
+.cs-dd-top + .cs-gs { margin-top: 0; }
+.cs-gs-tab { position: absolute; left: 22px; top: -16px; display: inline-flex; align-items: center; gap: 8px; height: 32px; margin: 0; padding: 0 14px; border-radius: 99px; background: var(--cs-ink); color: var(--cs-paper); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.cs-gs-tab small { font-size: inherit; font-weight: 600; opacity: .7; }
+.cs-gs-count { position: absolute; right: 22px; top: -16px; display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; background: var(--cs-third); color: var(--cs-ink); font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+.cs-gs-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.cs-gs-card { display: flex; align-items: center; gap: 12px; height: 76px; padding: 0 12px; border-radius: 16px; background: color-mix(in oklch, var(--cs-ink) 5%, var(--cs-paper)); }
+.cs-gs-card svg { flex: none; width: 48px; height: 48px; }
+.cs-gs-card b { flex: 1; min-width: 0; font-size: 16px; font-weight: 720; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-gs-go { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 18px; border-radius: 99px; font-size: 14.5px; font-weight: 700; background: var(--cs-action); color: var(--cs-paper); transition: background .15s; }
+.cs-gs-go:hover { background: var(--cs-action-hover); }
+.cs-gs-done { flex: none; display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 680; background: color-mix(in oklch, var(--cs-ink) 8%, transparent); }
+/* a club too small for its games: the cards are there, greyed, and one dark plate says what opens them */
+.cs-gs.shut .cs-gs-cards { opacity: .38; filter: saturate(.3); }
+.cs-gs-need { display: flex; align-items: center; gap: 14px; min-height: 60px; margin-bottom: 16px; padding: 12px 12px 12px 18px; border-radius: 18px; background: var(--cs-ink); color: var(--cs-paper); }
+.cs-gs-need h3 { flex: 1; margin: 0; font-size: 19px; font-weight: 760; letter-spacing: -0.03em; }
+.cs-gs-dots { display: inline-flex; gap: 5px; } .cs-gs-dots i { width: 14px; height: 14px; border-radius: 99px; background: color-mix(in oklch, var(--cs-paper) 22%, transparent); } .cs-gs-dots i.on { background: var(--cs-third); }
+.cs-gs-go.add, .cs-gs-go.add:hover { background: var(--cs-field); color: var(--cs-ink); }
+@media (max-width: 1100px) { .cs-gs-cards { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 760px) {
+  .cs-gs { margin-top: 40px; padding: 30px 12px 14px; } .cs-gs-tab { left: 12px; max-width: calc(100% - 130px); overflow: hidden; } .cs-gs-count { right: 12px; }
+  .cs-gs-cards { grid-template-columns: 1fr; gap: 8px; } .cs-gs-card { height: 64px; }
+  .cs-gs-need { flex-wrap: wrap; gap: 10px; padding: 14px; } .cs-gs-need h3 { flex: 1 0 100%; font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .cs-gs-go { transition: none; } }

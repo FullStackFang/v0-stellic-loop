@@ -11,6 +11,7 @@ import { gamesReady } from '@/lib/games/store';
 import { today, type Today } from '@/lib/games/today';
 import { classMap } from '@/lib/games/class-map';
 import { sharePath } from '@/lib/games/share';
+import { GAMES_FEWEST } from '@/lib/games/shelf';
 import type { Game } from '@/lib/games/store';
 import { ClassMap } from '@/components/campus/class-map';
 import { ResultsCard } from './results';
@@ -39,6 +40,9 @@ export async function loadGames(route: GroupRoute, here: string): Promise<Loaded
   ]);
   // A classmate on the club's list who has not joined plays too; the head shows them the rest of the club locked.
   const head = <SuiteHead official group={group} base={base} here="games" manager={manager} money={money} tile={tile} locked={!games.member} />;
+  // A club with a handful of people has nothing to guess (lib/games/shelf.ts): its games open at a number.
+  if (placed < GAMES_FEWEST) return { stop: <>{head}<div className="kg"><div className="kg-today"><p className="kg-note" role="status">Games open at {GAMES_FEWEST} people. This club has {placed}.</p>
+    {games.member && <Link className="kg-btn" href={`${base}/add`}>Add {GAMES_FEWEST - placed} more</Link>}</div></div></> };
   const now = ready ? await today(db(), { personId: principal.personId, contactId: games.mine, club, tz, placed }) : null;
   return { principal, games, base, tz, placed, ready, today: now, head };
 }
