@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { addLine, BIG, clumsy, createWorld, FULL, heatOf, POWERS, removeLine, round, steer, step, WHISTLE_TURN } from '@/public/conga/sim.js';
+import { addLine, BIG, clumsy, createWorld, FULL, heatOf, POWERS, removeLine, round, SAFE, steer, step, WHISTLE_TURN } from '@/public/conga/sim.js';
 
 // The same game every run.
 function seeded(seed: number) {
@@ -224,6 +224,25 @@ it('lets a line with the whistle walk through another line without scattering', 
   };
   expect(run(false)).toBe(true);
   expect(run(true)).toBe(false);
+});
+
+// A line just put down can neither fall nor make anyone fall for its first seconds (founder, 2026-12-15): where it turns
+// up is chance, so nobody should lose a round to it. Once that time is up, its line is as solid as any.
+it('lets nobody fall on a line that has just been put down', () => {
+  const run = (fresh: boolean) => {
+    const world = createWorld(seeded(9), round(), []) as never as { strays: unknown[]; feed: number; items: unknown[]; lay: number };
+    world.strays.length = 0; world.feed = 0; world.items.length = 0; world.lay = 0;
+    const me = addLine(world, { id: 'me', face: 1, name: 'You', start: 10 }) as Line & { safe: number; dead: number };
+    const wall = addLine(world, { id: 'wall', face: 2, name: 'Risley', start: 20 }) as Line & { safe: number };
+    Object.assign(me, { x: 0, y: 0, a: 0, want: 0, safe: 0, path: [{ x: 0, y: 0 }, { x: -600, y: 0 }] });
+    Object.assign(wall, { x: 10, y: 400, a: Math.PI / 2, want: Math.PI / 2, safe: fresh ? SAFE : 0, path: [{ x: 10, y: 400 }, { x: 10, y: -400 }] });
+    (me.tail as { x: number; y: number }[]).forEach((f, i) => Object.assign(f, { x: -33 * (i + 1), y: 0 }));
+    (wall.tail as { x: number; y: number }[]).forEach((f, i) => Object.assign(f, { x: 10, y: 400 - 33 * (i + 1) }));
+    step(world, 1 / 30);
+    return !!me.dead;
+  };
+  expect(run(true)).toBe(false);
+  expect(run(false)).toBe(true);
 });
 
 // A campus's ground is one entry in maps.js MAPS, keyed by the campus slug. It needs bots to play against, and the

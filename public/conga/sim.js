@@ -7,7 +7,7 @@ export const DASH = 270;
 export const TURN = 3.4; // radians a second
 export const FACES = 42;
 export const MILESTONES = [10, 25, 50, 100];
-export const SAFE = 2.5; // seconds a fresh line cannot be scattered
+export const SAFE = 2.5; // seconds a line just put down can neither be scattered nor scatter anyone: where it turns up is chance
 export { PLAZA };
 
 const JOIN = 38; // a stray this close to a head joins
@@ -533,8 +533,8 @@ export function step(world, dt) {
   for (const line of world.lines) {
     if (line.dead || line.safe > 0 || line.powers.whistle > 0) continue; // the whistle: safe passage
     for (const other of world.lines) {
-      if (other === line || other.dead) continue;
-      const heads = hyp(other.x - line.x, other.y - line.y) < HEAD_HIT && other.safe <= 0 && line.tail.length <= other.tail.length;
+      if (other === line || other.dead || other.safe > 0) continue; // nobody falls on a line just put down, its body no more than its head
+      const heads = hyp(other.x - line.x, other.y - line.y) < HEAD_HIT && line.tail.length <= other.tail.length;
       if (heads || touches(other.tail, line.x, line.y) >= 0) { hits.push([line, other]); break; }
     }
   }
