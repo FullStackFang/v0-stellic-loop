@@ -8,19 +8,19 @@ import { createPollAction, updatePollAction } from '../actions';
 import { Panel } from '../parts';
 import { usePressWait } from '@/components/loading/press-wait';
 
-const KEPT = 'wn-new', WEEKS = 5, STEP = 21;
+const KEPT = 'wn-new', WEEKS = 5;
 type Plan = { title: string; startDate: string; endDate: string; hourStart: string; hourEnd: string; expectedSize: string; /** The last day to answer. */ by: string; threshold: string; /** '1' when Saturdays and Sundays are in the poll. */ weekends: string; /** Where it is; empty when the poll does not say. */ place?: string; /** How many minutes the meeting runs. */ duration: string; /** The days in the poll, each picked on its own. Left out, they are every day from the first to the last. */ days?: string[] };
 const HOURS = Array.from({ length: 25 }, (_, hour) => hour);
 const monday = (day: string) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
 const short = (day: string) => `${dayNum(day)} ${mon(day)}`, full = (day: string) => `${dow(day)} ${short(day)}`;
 const later = (a: string, b: string) => a > b ? a : b;
-const LEFT = 'M10 3 5 8l5 5', RIGHT = 'M6 3l5 5-5 5';
-const Arrow = ({ d }: { d: string }) => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
 /**
  * The plan for a new poll. The days are picked as When2meet's are: a click puts a day in or takes it out, and a drag
  * with the mouse does the same to every day it crosses, so a poll can skip days. A run is two clicks: the click after
- * a day is put in fills every day from that one to the one clicked, and any of them can then be taken out. All seven days of the week are on the
+ * a day is put in fills every day from that one to the one clicked, and any of them can then be taken out.
+ * The calendar is this week and the four after it, as When2meet's is, and does not move: a poll is for days in those
+ * five weeks. A poll being changed that already runs later has the weeks up to its last day as well. All seven days of the week are on the
  * calendar. What is typed is kept in this tab, so signing in on the way does not lose it. The times are on the clock of
  * whoever makes the poll: their browser says which.
  *
@@ -32,11 +32,13 @@ const Arrow = ({ d }: { d: string }) => <svg viewBox="0 0 16 16" fill="none" str
 export function CreateForm({ signIn, first, today, head, edit, group, groups = [], places = [] }: { /** The groups the person may start a poll for, for "Who is it for"; none shown with none. */ groups?: { ref: string; name: string }[]; /** Names to offer as the place is typed: the person's own, then their campus's (lib/when/places.ts). */ places?: string[]; /** The group the poll is for, when it was started from one. */ group?: { ref: string; name: string; size: number; href: string }; /** Where a signed-out person signs in; null when signed in. */ signIn: string | null; first: Plan; today: string; /** What leads the first column. */ head: ReactNode; /** The poll being changed. */ edit?: string }) {
   const [plan, setPlan] = useState<Plan>(() => ({ ...first, days: first.days ?? daysOf({ startDate: first.startDate, endDate: first.endDate, weekends: first.weekends === '1' }) })), [state, submit, pending] = useActionState(edit ? updatePollAction : createPollAction, null);
   usePressWait(pending);
-  const [far, setFar] = useState(false), [runFrom, setRunFrom] = useState<string | null>(null), [from, setFrom] = useState(() => monday(today));
+  const [far, setFar] = useState(false), [runFrom, setRunFrom] = useState<string | null>(null);
+  // This week and the four after it; for a poll being changed, on to the week of its last day when that is later.
+  const from = monday(today), until = later(addDays(from, WEEKS * 7 - 1), edit ? addDays(monday(first.endDate), 6) : from);
   // After the first paint, so the page the server drew and the one the browser draws start the same.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the tab's own storage
-  useEffect(() => { if (edit) return; try { const kept = sessionStorage.getItem(KEPT); if (kept) setPlan(now => { const { title, hourStart, hourEnd, days: had } = { ...now, ...JSON.parse(kept) as Partial<Plan> }, days = Array.isArray(had) ? had.filter(day => typeof day === 'string' && day >= today).sort() : [];
-    return days.length ? { ...now, title, hourStart, hourEnd, days, startDate: days[0], endDate: days[days.length - 1], by: later(today, addDays(days[0], -1)) } : { ...now, title, hourStart, hourEnd }; }); } catch {} }, [edit, group, today]);
+  useEffect(() => { if (edit) return; try { const kept = sessionStorage.getItem(KEPT); if (kept) setPlan(now => { const { title, hourStart, hourEnd, days: had } = { ...now, ...JSON.parse(kept) as Partial<Plan> }, days = Array.isArray(had) ? had.filter(day => typeof day === 'string' && day >= today && day <= until).sort() : [];
+    return days.length ? { ...now, title, hourStart, hourEnd, days, startDate: days[0], endDate: days[days.length - 1], by: later(today, addDays(days[0], -1)) } : { ...now, title, hourStart, hourEnd }; }); } catch {} }, [edit, group, today, until]);
   // A drag with the mouse: `paint` is whether it puts days in or takes them out, until the button is let go anywhere.
   const paint = useRef<boolean | null>(null), dragged = useRef(false);
   useEffect(() => { const stop = () => { paint.current = null; }; window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop); return () => { window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); }; }, []);
@@ -46,8 +48,7 @@ export function CreateForm({ signIn, first, today, head, edit, group, groups = [
     if (!edit) try { sessionStorage.setItem(KEPT, JSON.stringify(next)); } catch {}
   };
   const set = (key: keyof Plan) => (event: { target: { value: string } }) => change({ [key]: event.target.value });
-  // A year ahead at most.
-  const closed = (day: string) => day < today || day > addDays(today, 365);
+  const closed = (day: string) => day < today || day > until;
   const picked = plan.days ?? [], isIn = (day: string) => picked.includes(day);
   /** Keeps these days as the poll's. Days that would make it run past three months are not kept, and the pill says so. */
   const keep = (days: string[]) => {
@@ -68,7 +69,12 @@ export function CreateForm({ signIn, first, today, head, edit, group, groups = [
     if (runFrom && runFrom !== day) { setRunFrom(null); keep([...new Set([...picked, ...windowDays(runFrom < day ? runFrom : day, later(runFrom, day)).filter(each => !closed(each))])].sort()); return true; }
     setRunFrom(day); put(day, true); return true;
   };
-  const press = (day: string) => (event: React.PointerEvent) => { if (event.pointerType !== 'mouse' || event.button !== 0) return; dragged.current = true; paint.current = act(day); };
+  // A finger drags as the mouse does: the browser holds a touch to the day it began on, so it is let go to reach the others.
+  const press = (day: string) => (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    dragged.current = true; paint.current = act(day);
+  };
   const over = (day: string) => () => { if (paint.current !== null && paint.current !== isIn(day)) { setRunFrom(null); put(day, paint.current); } };
   // A tap, or the keyboard: the mouse's own press has already done it.
   const tap = (day: string) => { if (dragged.current) { dragged.current = false; return; } act(day); };
@@ -80,7 +86,7 @@ export function CreateForm({ signIn, first, today, head, edit, group, groups = [
     if (!edit) try { sessionStorage.removeItem(KEPT); } catch {}
     submit(data);
   };
-  const days = windowDays(from, addDays(from, WEEKS * 7 - 1));
+  const days = windowDays(from, until);
   // Said on the form, before the press, in words that name the field.
   const problem = Number(plan.hourEnd) <= Number(plan.hourStart) ? '"To this hour" has to be later than "From this hour".' : picked.length ? null : 'Pick at least one day.';
   const span = plan.startDate === plan.endDate ? full(plan.startDate) : `${mon(plan.startDate) === mon(plan.endDate) ? dayNum(plan.startDate) : short(plan.startDate)} to ${short(plan.endDate)}`;
@@ -111,8 +117,6 @@ export function CreateForm({ signIn, first, today, head, edit, group, groups = [
         <div className="wn-modes" style={{ '--n': 1 } as React.CSSProperties}>
           <p className="wn-said" aria-label={`The days: ${range}`}><small role="status">{far ? 'Three months at most' : runFrom ? 'Click the last day to fill between' : 'Click or drag the days'}</small><b>{range}</b></p>
         </div>
-        <button type="button" className="wn-cal-nav" aria-label="Earlier" disabled={from <= monday(today)} onClick={() => setFrom(later(monday(today), addDays(from, -STEP)))}><Arrow d={LEFT} /></button>
-        <button type="button" className="wn-cal-nav" aria-label="Later" disabled={addDays(from, STEP) > addDays(today, 365)} onClick={() => setFrom(addDays(from, STEP))}><Arrow d={RIGHT} /></button>
       </div>
       <div className="wn-cal">
         <div className="wn-cal-wk tap">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(name => <span key={name} aria-hidden="true">{name}</span>)}</div>

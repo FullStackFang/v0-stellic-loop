@@ -222,7 +222,7 @@ button.wn-cell { cursor: pointer; }
 .cs .wn-cal-d.by, .wn-cal-d.by { background: var(--cs-action); color: var(--cs-paper); box-shadow: none; }
 .wn-cal-d:disabled { opacity: .3; cursor: default; }
 /* three weeks on a phone, five where there is room */
-@media (max-width: 899px) { .wn-cal-days .wn-cal-d:nth-child(n+22) { display: none; } }
+/* all five weeks on a phone too: the calendar does not move, so every day it has is on it */
 
 /* the answer screen, on one phone screen (public/demo/mockups-when-fit.html, 3): the stub of the ticket says who can make
    a time, the three best times carry their rank, and Save stays at the foot of the screen */
@@ -358,4 +358,4 @@ a.wn-gtag { text-decoration: none; } .wn-gtag.plain { padding-left: 8px; } a.wn-
 .wn-modes .wn-said { display: grid; align-content: center; justify-items: center; height: 50px; margin: 0; padding: 0 4px; border-radius: 16px 16px 16px 5px; line-height: 1.15; background: var(--cs-ink); color: var(--cs-on-ink); box-shadow: 3px 3px 0 var(--cs-action); }
 .wn-modes .wn-said b { color: var(--cs-field); }
 /* Days are dragged across with the mouse, so nothing on the calendar is selected as text */
-.wn-cal-days { user-select: none; -webkit-user-select: none; }
+.wn-cal-days { user-select: none; -webkit-user-select: none; touch-action: none; }

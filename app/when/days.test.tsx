@@ -46,27 +46,23 @@ it('puts in every day the mouse is dragged across, or takes them out when the dr
   expect(field('days')).toBe('2026-11-25,2026-11-30');
 });
 
-it('keeps a poll to three months from its first day to its last, and says so', () => {
+it('is this week and the four after it, and does not move', () => {
   render(<CreateForm signIn={null} today="2026-11-22" head={null}
     first={{ title: '', startDate: '2026-11-25', endDate: '2026-11-27', hourStart: '17', hourEnd: '22', expectedSize: '2', by: '2026-11-24', threshold: 'two_thirds', weekends: '0', duration: '60' }} />);
-  const on = screen.getByRole('button', { name: 'Later' });
-  for (let press = 0; press < 3; press++) fireEvent.click(on);
-  fireEvent.click(day('Mon 1 Feb'));
-  expect([field('startDate'), field('endDate')]).toEqual(['2026-11-25', '2027-02-01']);
-  for (let press = 0; press < 2; press++) fireEvent.click(on);
-  fireEvent.click(day('Mon 15 Mar'));
-  expect(screen.getByText('Three months at most')).toBeInTheDocument();
-  expect(field('endDate')).toBe('2027-02-01');
+  for (const gone of ['Later', 'Earlier']) expect(screen.queryByRole('button', { name: gone })).toBeNull();
+  // from the Monday of this week, with the days gone by shut, to the Sunday five weeks on
+  expect(day('Mon 16 Nov')).toBeDisabled();
+  expect(day('Sun 20 Dec')).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Mon 21 Dec' })).toBeNull();
+  expect(screen.getAllByRole('button', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/ })).toHaveLength(35);
 });
 
-it('reaches a year ahead, and no further', () => {
+it('shows a poll being changed on to its last day, when that is past the five weeks', () => {
   render(<CreateForm signIn={null} today="2026-11-22" head={null} edit="abcdefghijkl"
-    first={{ title: '', startDate: '2026-11-25', endDate: '2026-11-27', hourStart: '17', hourEnd: '22', expectedSize: '7', by: '2026-11-24', threshold: 'two_thirds', weekends: '1', duration: '60' }} />);
-  const on = screen.getByRole('button', { name: 'Later' });
-  for (let press = 0; press < 17; press++) fireEvent.click(on);
-  expect(on).toBeDisabled();
-  expect(day('Mon 22 Nov')).toBeEnabled();
-  expect(day('Tue 23 Nov')).toBeDisabled();
+    first={{ title: '', startDate: '2026-12-18', endDate: '2027-01-06', hourStart: '17', hourEnd: '22', expectedSize: '7', by: '2026-12-17', threshold: 'two_thirds', weekends: '1', duration: '60' }} />);
+  expect(day('Wed 6 Jan')).toHaveAttribute('aria-pressed', 'true');
+  expect(day('Sun 10 Jan')).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Mon 11 Jan' })).toBeNull();
 });
 
 it('asks three things of a new poll: what, which hours and which days', () => {
