@@ -202,7 +202,7 @@ it('shows the plan to someone signed out, with signing in as the action', async 
   let view = render(await NewWhenPage());
   expect(screen.getByRole('link', { name: 'Sign in to create the link' })).toHaveAttribute('href', signInHref('/when/new'));
   expect(screen.getByLabelText('What are you planning')).toBeInTheDocument();
-  expect(screen.getByRole('radio', { name: 'Two thirds' })).toBeChecked();
+  expect(screen.queryByRole('radio', { name: 'Two thirds' })).toBeNull();
   clean(view.container.innerHTML);
   cleanup();
   const maya = await person('Maya');

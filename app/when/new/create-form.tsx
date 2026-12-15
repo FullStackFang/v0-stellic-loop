@@ -33,7 +33,7 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
   const [mode, setMode] = useState<'days' | 'by'>('days'), [half, setHalf] = useState(false), [from, setFrom] = useState(() => monday(today));
   // After the first paint, so the page the server drew and the one the browser draws start the same.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the tab's own storage
-  useEffect(() => { if (edit || group) return; try { const kept = sessionStorage.getItem(KEPT); if (kept) setPlan(now => { const next = { ...now, ...JSON.parse(kept) as Partial<Plan> }; return { ...next, by: next.by.slice(0, 10) }; }); } catch {} }, [edit, group]);
+  useEffect(() => { if (edit || group) return; try { const kept = sessionStorage.getItem(KEPT); if (kept) setPlan(now => { const { title, startDate, endDate, hourStart, hourEnd, weekends } = { ...now, ...JSON.parse(kept) as Partial<Plan> }; return { ...now, title, startDate, endDate, hourStart, hourEnd, weekends, by: later(today, addDays(startDate, -1)) }; }); } catch {} }, [edit, group, today]);
   const change = (patch: Partial<Plan>) => {
     const next = { ...plan, ...patch };
     setPlan(next);
@@ -48,7 +48,7 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
     // The first tap starts the run of days; the second ends it, if it is later and within two weeks.
     const ends = half && day >= plan.startDate && windowDays(plan.startDate, day).length <= 14, startDate = ends ? plan.startDate : day;
     setHalf(!ends);
-    change({ startDate, endDate: day, by: plan.by <= day ? plan.by : later(today, addDays(startDate, -1)) });
+    change({ startDate, endDate: day, by: edit && plan.by <= day ? plan.by : later(today, addDays(startDate, -1)) });
   };
   const send = (data: FormData) => {
     // The poll closes when the last day to answer ends, on this browser's clock.
@@ -60,28 +60,29 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
   };
   const days = windowDays(from, addDays(from, WEEKS * 7 - 1));
   const range = plan.startDate === plan.endDate ? full(plan.startDate) : `${mon(plan.startDate) === mon(plan.endDate) ? dayNum(plan.startDate) : short(plan.startDate)} to ${short(plan.endDate)}`;
-  const look = (day: string) => day === plan.by ? ' by' : day === plan.startDate || day === plan.endDate ? ' end' : day > plan.startDate && day < plan.endDate ? ' in' : '';
+  const look = (day: string) => edit && day === plan.by ? ' by' : day === plan.startDate || day === plan.endDate ? ' end' : day > plan.startDate && day < plan.endDate ? ' in' : '';
   return <form action={send}>
     <input type="hidden" name="startDate" value={plan.startDate} /><input type="hidden" name="endDate" value={plan.endDate} /><input type="hidden" name="weekends" value={plan.weekends} />{edit && <input type="hidden" name="pollId" value={edit} />}{group && <input type="hidden" name="group" value={group.ref} />}
     {head}<Panel tab="Your plan"><div className="wn-fields">
-      <label className="wn-f"><span>What are you planning</span><input name="title" required maxLength={80} placeholder="Problem set night" value={plan.title} onChange={set('title')} /></label>
-      <label className="wn-f"><span>Where, if you know</span><input name="place" maxLength={120} placeholder="City Hops" autoComplete="off" list={places.length ? 'wn-places' : undefined} value={plan.place ?? ''} onChange={set('place')} />
-        {places.length > 0 && <datalist id="wn-places">{places.map(name => <option key={name} value={name} />)}</datalist>}</label>
+      <label className={edit ? 'wn-f' : 'wn-f wide'}><span>What are you planning</span><input name="title" required maxLength={80} placeholder="Problem set night" value={plan.title} onChange={set('title')} /></label>
+      {edit && <label className="wn-f"><span>Where, if you know</span><input name="place" maxLength={120} placeholder="City Hops" autoComplete="off" list={places.length ? 'wn-places' : undefined} value={plan.place ?? ''} onChange={set('place')} />
+        {places.length > 0 && <datalist id="wn-places">{places.map(name => <option key={name} value={name} />)}</datalist>}</label>}
       <label className="wn-f"><span>From this hour</span><select name="hourStart" value={plan.hourStart} onChange={set('hourStart')}>{HOURS.slice(0, 24).map(hour => <option key={hour} value={hour}>{hourText(hour)}</option>)}</select></label>
       <label className="wn-f"><span>To this hour</span><select name="hourEnd" value={plan.hourEnd} onChange={set('hourEnd')}>{HOURS.slice(1).map(hour => <option key={hour} value={hour}>{hour === 24 ? 'Midnight' : hourText(hour)}</option>)}</select></label>
-      <div className="wn-f wide" role="radiogroup" aria-label="Runs for"><span>Runs for</span><div className="wn-three" style={{ '--n': DURATIONS.length } as React.CSSProperties}>
+      {!edit && <><input type="hidden" name="expectedSize" value={plan.expectedSize} /><input type="hidden" name="threshold" value={plan.threshold} /><input type="hidden" name="duration" value={plan.duration} /></>}
+      {edit && <><div className="wn-f wide" role="radiogroup" aria-label="Runs for"><span>Runs for</span><div className="wn-three" style={{ '--n': DURATIONS.length } as React.CSSProperties}>
         {DURATIONS.map(each => <label key={each}><input type="radio" name="duration" value={each} checked={plan.duration === String(each)} onChange={set('duration')} />{lengthText(each)}</label>)}
       </div></div>
       <label className="wn-f wide"><span>How many people</span><input name="expectedSize" type="number" inputMode="numeric" required min={2} max={200} value={plan.expectedSize} onChange={set('expectedSize')} /></label>
       <div className="wn-f wide" role="radiogroup" aria-label="It's on when this many can make it"><span>It&apos;s on when this many can make it</span><div className="wn-three">
         {[['majority', 'Majority'], ['two_thirds', 'Two thirds'], ['everyone', 'Everyone']].map(([value, label]) => <label key={value}><input type="radio" name="threshold" value={value} checked={plan.threshold === value} onChange={set('threshold')} />{label}</label>)}
-      </div></div>
+      </div></div></>}
     </div></Panel>
     <Panel tab="The days"><div className="wn-fields">
       <div className="wn-line">
-        <div className="wn-modes">
+        <div className="wn-modes" style={{ '--n': edit ? 2 : 1 } as React.CSSProperties}>
           <button type="button" aria-label={`The days: ${range}`} aria-pressed={mode === 'days'} onClick={() => { setMode('days'); setHalf(false); }}><small role={mode === 'days' ? 'status' : undefined}>{mode !== 'days' ? 'The days' : half ? 'Now tap the last day' : 'Tap first day, then last'}</small><b>{range}</b></button>
-          <button type="button" className="by" aria-label={`Answer by ${full(plan.by)}`} aria-pressed={mode === 'by'} onClick={() => { setMode('by'); setHalf(false); }}><small role={mode === 'by' ? 'status' : undefined}>{mode === 'by' ? 'Tap the last day to answer' : 'Answer by'}</small><b>{full(plan.by)}</b></button>
+          {edit && <button type="button" className="by" aria-label={`Answer by ${full(plan.by)}`} aria-pressed={mode === 'by'} onClick={() => { setMode('by'); setHalf(false); }}><small role={mode === 'by' ? 'status' : undefined}>{mode === 'by' ? 'Tap the last day to answer' : 'Answer by'}</small><b>{full(plan.by)}</b></button>}
         </div>
         <button type="button" className="wn-cal-nav" aria-label="Earlier" disabled={from <= monday(today)} onClick={() => setFrom(later(monday(today), addDays(from, -STEP)))}><Arrow d={LEFT} /></button>
         <button type="button" className="wn-cal-nav" aria-label="Later" disabled={addDays(from, STEP) > addDays(today, 365)} onClick={() => setFrom(addDays(from, STEP))}><Arrow d={RIGHT} /></button>
@@ -95,7 +96,7 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
     </div></Panel>
     <div className="wn-foot">{state?.error && <p className="wn-note bad" role="alert">{state.error}</p>}
     {signIn ? <a className="cs-btn go wn-big" href={signIn}>Sign in to create the link</a> : <button className="cs-btn go wn-big" type="submit" disabled={pending}>{edit ? 'Save the changes' : 'Create the link'}</button>}
-    <p className="wn-note">{edit ? stepOf(Number(plan.duration)) > stepOf(Number(first.duration)) ? 'Longer means bigger squares: a time someone painted is kept only where they painted all of it.' : 'The link stays the same. Times people painted outside the new days or hours are dropped.' : 'Anyone with the link can see it. Answering takes a quick sign-in.'}</p>
+    <p className="wn-note">{edit ? stepOf(Number(plan.duration)) > stepOf(Number(first.duration)) ? 'Longer means bigger squares: a time someone painted is kept only where they painted all of it.' : 'The link stays the same. Times people painted outside the new days or hours are dropped.' : 'Anyone with the link can add their times. No account needed.'}</p>
     {!signIn && <div className="wn-acts wn-mid">{edit && <a className="cs-btn sm" href={`/when/${edit}`}>Back to the poll</a>}{group && <Link className="cs-btn sm" href={group.href}>Back to {group.name}</Link>}<Link className="cs-btn sm" href="/when">Your polls</Link></div>}</div>
   </form>;
 }

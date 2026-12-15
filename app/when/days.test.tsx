@@ -13,7 +13,7 @@ const day = (name: string) => screen.getByRole('button', { name });
 const field = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!.value;
 
 it('picks the days and the last day to answer on one calendar, with weekends left out until asked for', () => {
-  render(<CreateForm signIn={null} today="2026-11-22" head={null}
+  render(<CreateForm signIn={null} today="2026-11-22" head={null} edit="abcdefghijkl"
     first={{ title: '', startDate: '2026-11-25', endDate: '2026-11-27', hourStart: '17', hourEnd: '22', expectedSize: '7', by: '2026-11-24', threshold: 'two_thirds', weekends: '0', duration: '60' }} />);
   expect(screen.getByRole('radio', { name: '1 hr' })).toBeChecked();
   fireEvent.click(screen.getByRole('radio', { name: '45 min' }));
@@ -41,7 +41,7 @@ it('picks the days and the last day to answer on one calendar, with weekends lef
 });
 
 it('reaches a year ahead, and no further', () => {
-  render(<CreateForm signIn={null} today="2026-11-22" head={null}
+  render(<CreateForm signIn={null} today="2026-11-22" head={null} edit="abcdefghijkl"
     first={{ title: '', startDate: '2026-11-25', endDate: '2026-11-27', hourStart: '17', hourEnd: '22', expectedSize: '7', by: '2026-11-24', threshold: 'two_thirds', weekends: '1', duration: '60' }} />);
   const on = screen.getByRole('button', { name: 'Later' });
   for (let press = 0; press < 17; press++) fireEvent.click(on);
@@ -55,10 +55,25 @@ it('reaches a year ahead, and no further', () => {
 });
 
 it('moves the last day to answer ahead of the days when they are moved before it', () => {
-  render(<CreateForm signIn={null} today="2026-11-22" head={null}
+  render(<CreateForm signIn={null} today="2026-11-22" head={null} edit="abcdefghijkl"
     first={{ title: '', startDate: '2026-11-30', endDate: '2026-12-04', hourStart: '17', hourEnd: '22', expectedSize: '7', by: '2026-11-27', threshold: 'two_thirds', weekends: '1', duration: '60' }} />);
   fireEvent.click(day('Tue 24 Nov'));
   expect(screen.getByRole('button', { name: /Answer by/ })).toHaveTextContent('Mon 23 Nov');
+});
+
+it('asks three things of a new poll: what, which hours and which days', () => {
+  render(<CreateForm signIn={null} today="2026-11-22" head={null}
+    first={{ title: '', startDate: '2026-11-25', endDate: '2026-11-27', hourStart: '17', hourEnd: '22', expectedSize: '2', by: '2026-11-24', threshold: 'two_thirds', weekends: '1', duration: '60' }} />);
+  expect(screen.getByLabelText('What are you planning')).toBeInTheDocument();
+  expect(screen.getByLabelText('From this hour')).toHaveValue('17');
+  expect(screen.getByLabelText('To this hour')).toHaveValue('22');
+  for (const gone of [/Answer by/, 'Majority', '1 hr']) expect(screen.queryByText(gone)).toBeNull();
+  expect(screen.queryByLabelText('How many people')).toBeNull();
+  expect(screen.queryByLabelText('Where, if you know')).toBeNull();
+  expect([field('expectedSize'), field('threshold'), field('duration')]).toEqual(['2', 'two_thirds', '60']);
+  fireEvent.click(day('Mon 30 Nov')); fireEvent.click(day('Fri 4 Dec'));
+  expect([field('startDate'), field('endDate')]).toEqual(['2026-11-30', '2026-12-04']);
+  expect(screen.getByRole('button', { name: 'Create the link' })).toBeInTheDocument();
 });
 
 it('shows a long poll five days at a time, the first days first, and says the best of each set', () => {
