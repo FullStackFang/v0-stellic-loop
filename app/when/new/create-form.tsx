@@ -63,6 +63,8 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
     submit(data);
   };
   const days = windowDays(from, addDays(from, WEEKS * 7 - 1));
+  // Said on the form, before the press, in words that name the field.
+  const problem = Number(plan.hourEnd) <= Number(plan.hourStart) ? '"To this hour" has to be later than "From this hour".' : null;
   const range = plan.startDate === plan.endDate ? full(plan.startDate) : `${mon(plan.startDate) === mon(plan.endDate) ? dayNum(plan.startDate) : short(plan.startDate)} to ${short(plan.endDate)}`;
   const look = (day: string) => edit && day === plan.by ? ' by' : day === plan.startDate || day === plan.endDate ? ' end' : day > plan.startDate && day < plan.endDate ? ' in' : '';
   return <form action={send}>
@@ -98,8 +100,8 @@ export function CreateForm({ signIn, first, today, head, edit, group, places = [
           {(at === 0 || dayNum(day) === 1) && <small>{mon(day)}</small>}{dayNum(day)}</button>)}</div>
       </div>
     </div></Panel>
-    <div className="wn-foot">{state?.error && <p className="wn-note bad" role="alert">{state.error}</p>}
-    {signIn ? <a className="cs-btn go wn-big" href={signIn}>Sign in to create the link</a> : <button className="cs-btn go wn-big" type="submit" disabled={pending}>{edit ? 'Save the changes' : 'Create the link'}</button>}
+    <div className="wn-foot">{(problem ?? state?.error) && <p className="wn-note bad" role="alert">{problem ?? state?.error}</p>}
+    {signIn ? <a className="cs-btn go wn-big" href={signIn}>Sign in to create the link</a> : <button className="cs-btn go wn-big" type="submit" disabled={pending || !!problem}>{edit ? 'Save the changes' : 'Create the link'}</button>}
     <p className="wn-note">{edit ? stepOf(Number(plan.duration)) > stepOf(Number(first.duration)) ? 'Longer means bigger squares: a time someone painted is kept only where they painted all of it.' : 'The link stays the same. Times people painted outside the new days or hours are dropped.' : 'Anyone with the link can add their times. No account needed.'}</p>
     {!signIn && <div className="wn-acts wn-mid">{edit && <a className="cs-btn sm" href={`/when/${edit}`}>Back to the poll</a>}{group && <Link className="cs-btn sm" href={group.href}>Back to {group.name}</Link>}<Link className="cs-btn sm" href="/when">Your polls</Link></div>}</div>
   </form>;

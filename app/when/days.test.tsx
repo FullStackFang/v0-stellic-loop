@@ -91,6 +91,12 @@ it('asks three things of a new poll: what, which hours and which days', () => {
   expect(screen.queryByLabelText('How many people')).toBeNull();
   expect(screen.queryByLabelText('Where, if you know')).toBeNull();
   expect([field('expectedSize'), field('threshold'), field('duration')]).toEqual(['2', 'two_thirds', '60']);
+  // hours the wrong way round are said on the form, and the button waits
+  fireEvent.change(screen.getByLabelText('To this hour'), { target: { value: '9' } });
+  expect(screen.getByRole('alert')).toHaveTextContent('"To this hour" has to be later than "From this hour".');
+  expect(screen.getByRole('button', { name: 'Create the link' })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('To this hour'), { target: { value: '22' } });
+  expect(screen.queryByRole('alert')).toBeNull();
   fireEvent.click(day('Mon 30 Nov')); fireEvent.click(day('Fri 4 Dec'));
   expect([field('startDate'), field('endDate')]).toEqual(['2026-11-30', '2026-12-04']);
   expect(screen.getByRole('button', { name: 'Create the link' })).toBeInTheDocument();
