@@ -22,7 +22,13 @@ import { ProLine, SetupSteps } from '../home-panel';
 import { MembersGoView } from '../members-go-view';
 import { membersGo } from '@/lib/home/members-go';
 import { logged } from '@/lib/errors/logged';
+import { keyTool, nextJob, openNow, type OpenAsk } from '@/lib/home/hub';
+import { CATALOGUE, listed, type JobKey } from '@/lib/tools/jobs';
+import { ToolIcon } from '@/components/tools/tool-icon';
+import { RememberHome } from '@/app/groups/remember-home';
 import '@/app/groups/home.css';
+import '@/app/groups/tool-icons.css';
+import '@/app/groups/hub.css';
 
 export const dynamic = 'force-dynamic';
 // Drawing a group's picture, from the card on the group's tile, can take a minute.
@@ -30,7 +36,7 @@ export const maxDuration = 120;
 
 const STEPS: Record<StepKey, { label: string; to: (base: string) => string }> = {
   claim: { label: 'Claim', to: () => '/organizers/claim' }, members: { label: 'Members', to: base => `${base}/add` }, money: { label: 'Money', to: base => `${base}/money` },
-  tools: { label: 'Tools', to: base => `${base}/tools` }, live: { label: 'Go live', to: base => `${base}/add` },
+  tools: { label: 'Tools', to: base => `${base}/tools#headache` }, live: { label: 'Go live', to: base => `${base}/add` },
 };
 const have = (count: number) => count === 1 ? 'has' : 'have';
 
@@ -67,15 +73,22 @@ export default async function HomePage({ params, searchParams }: { params: Promi
     const pro = await proFor(db(), principal, scope).catch(logged('groups/[namespace]/home: proFor', null));
     // No note yet this week, and the operator's switch on: the model writes it once the page is sent, for the next visit.
     if (pro && !pro.note && noteModelOn()) after(() => writeWeekNote(db(), principal, scope, { numbers, needs, wants }, gatewayNote).catch(logged('groups/[namespace]/home: writeWeekNote', false)));
-    return { numbers, needs, wants, steps, tile, money, picks, made, pro, go };
+    // The organizer hub (openspec organizer-hub). Null until its migration has run, and then Home is as it was.
+    const [open, key, after1] = await Promise.all([openNow(db(), principal, scope).catch(logged('groups/[namespace]/home: openNow', null)),
+      keyTool(db(), principal, scope).catch(logged('groups/[namespace]/home: keyTool', null)), nextJob(db(), principal, scope).catch(logged('groups/[namespace]/home: nextJob', null))]);
+    return { numbers, needs, wants, steps, tile, money, picks, made, pro, go, open, key, next: after1 };
   }).catch(logged('groups/[namespace]/home: openGroup', null));
   if (!opened) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, data } = opened;
   if (!data) return <><section className="lt-editor"><h1>Home</h1><p role="alert">Home is for this group&apos;s owners and organizers.</p></section><p><Link href={`${base}/team`}>Back to the group</Link></p></>;
-  const { numbers, needs, wants, steps, tile, money, picks, made, pro, go } = data, { next, members, dues, weeks } = numbers;
+  const { numbers, wants, steps, tile, money, picks, made, pro, go, open, key, next: offered } = data, { next, members, dues, weeks } = numbers;
+  // With Open now on the page, an ask is shown there and not again under Needs you (design D2).
+  const needs = open ? data.needs.filter(need => need.kind !== 'ask') : data.needs;
+  const hub = open && key;
   const faceOf = (id: string) => { const pick = picks.get(id), own = made.get(id)?.token; return pick === CUSTOM && own ? customFace(own) : animal(pick === undefined || pick < 0 ? animalOf(id) : pick); };
   const note = weekNote({ numbers, needs, wants });
   return <div className="gt gt-people gh">
+    <RememberHome address={base} />
     {group.trail.length > 1 && <Crumbs trail={group.trail} here="Home" />}
     <SuiteHead official={await isOfficial(db(), scope).catch(logged('groups/[namespace]/home: isOfficial', false))} group={group} base={base} here="home" manager money={money} tile={tile} />
     <nav className="gt-bar" aria-label="Home sections"><Link href={`${base}/home`} scroll={false} aria-current={going ? undefined : 'page'}>This week</Link><Link href={`${base}/home?tab=go`} scroll={false} aria-current={going ? 'page' : undefined}>Where members go</Link></nav>
@@ -89,6 +102,9 @@ export default async function HomePage({ params, searchParams }: { params: Promi
       {dues && <section className="gh-num" aria-label="Dues"><b className="gs-big">{dues.total}</b><span>dues in</span><small>{dues.paid} of {dues.of} paid</small></section>}
       <section className="gh-num" aria-label="Weeks running"><b className="gs-big">{weeks.running}</b><span>{weeks.running === 1 ? 'week running' : 'weeks running'}</span><small>{weeks.lastWeek ? `${weeks.cameBack} came back last week` : 'No meeting last week'}</small></section>
     </div>
+    {hub && <OpenNow open={open} base={base} keyJob={key.job.key} />}
+    {hub && offered && <p className="hub-next"><span><b>{offered.question}</b> is settled. Next: {offered.line}.</span>{listed(offered.job).href
+      ? <Link className="hub-mini" href={listed(offered.job).href!(base)}>Start</Link> : <span className="hub-mini" data-is="soon">Coming soon</span>}</p>}
     <div className="gs-grid" data-cols="3">
       <section className="lp-mb-card" aria-labelledby="needs-title"><h2 id="needs-title">Needs you</h2>
         {needs.length ? <div>{needs.map(need => { const line = said(need, base);
@@ -107,6 +123,7 @@ export default async function HomePage({ params, searchParams }: { params: Promi
         {pro ? <ProLine scope={scope} pro={pro.pro} asked={pro.asked} written={pro.note !== null} action={getPro} /> : <p className="lp-mb-note">Written from your group&apos;s numbers.</p>}
       </section>
     </div>
+    {hub && <HubTools base={base} keyJob={key.job.key} chosen={key.headache !== null} />}
     <div className="gs-grid">
       <section className="lp-mb-card gs-wide" aria-labelledby="announce-title"><h2 id="announce-title">Announce</h2>
         <ActionForm action={announceToTeam} label="Post announcement"><input type="hidden" name="orgId" value={scope.orgId} /><input type="hidden" name="loopId" value={scope.loopId} />
@@ -117,4 +134,33 @@ export default async function HomePage({ params, searchParams }: { params: Promi
     </div>
     </>}
   </div>;
+}
+
+/** Open now (openspec organizer-hub, design D2, D3): every open ask as a ticket, its progress and its one bottleneck. Counts only. */
+function OpenNow({ open, base, keyJob }: { open: OpenAsk[]; base: string; keyJob: JobKey }) {
+  const start = listed(keyJob);
+  return <section className="hub-block" aria-labelledby="open-title"><h2 className="hub-lab" id="open-title"><span>Open now <i>{open.length}</i></span></h2>
+    {open.length ? <div className="hub-asks">{open.map(ask => <Link className="hub-tk" data-is={ask.bottleneck.kind} href={ask.path} key={ask.number}>
+        <div className="hub-face"><span className="hub-kind">Closes {ask.closes}</span><b>{ask.question}</b>
+          <span className="hub-n"><strong>{ask.count}</strong>of {ask.of}</span><span className="hub-meter"><i style={{ width: `${ask.of ? Math.min(100, Math.round(ask.count / ask.of * 100)) : 0}%` }} /></span></div>
+        <span className="hub-stub">{ask.bottleneck.line}</span></Link>)}</div>
+      : <p className="hub-empty"><span>Nothing is open. Start with your key tool.</span><Link className="hub-mini" href={start.href!(base)}>{start.name}</Link></p>}
+  </section>;
+}
+
+/** The key tool, pinned large and changeable with one pill, then two more jobs and the way to all of them (design D5). */
+function HubTools({ base, keyJob, chosen }: { base: string; keyJob: JobKey; chosen: boolean }) {
+  const pinned = listed(keyJob), more = CATALOGUE.filter(entry => entry.key !== keyJob && entry.section === 'answers').slice(0, 2);
+  return <section className="hub-block" aria-labelledby="tools-title"><h2 className="hub-lab" id="tools-title"><span>Tools</span></h2>
+    <div className="hub-tools">
+      <article className="hub-tl" data-key aria-label={pinned.name}><span className="hub-badge">Your key tool</span><ToolIcon tool={pinned.picture} size="key" />
+        <h3>{pinned.name}</h3><p>{pinned.line}</p>
+        <div className="hub-acts"><Link className="hub-start" href={pinned.href!(base)}>Start<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></Link>
+          <Link className="hub-change" href={`${base}/tools#headache`}>{chosen ? 'Change key tool' : 'Choose your key tool'}</Link></div></article>
+      {more.map(entry => entry.href
+        ? <Link className="hub-tl" href={entry.href(base)} key={entry.key}><ToolIcon tool={entry.picture} /><h3>{entry.name}</h3><p>{entry.line}</p></Link>
+        : <article className="hub-tl" data-soon key={entry.key} aria-label={`${entry.name}, coming soon`}><span className="hub-badge" data-quiet>Soon</span><ToolIcon tool={entry.picture} /><h3>{entry.name}</h3><p>{entry.line}</p></article>)}
+    </div>
+    <p className="hub-more"><Link className="hub-change" href={`${base}/tools`}>All tools</Link></p>
+  </section>;
 }

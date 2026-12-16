@@ -183,7 +183,9 @@ export async function setupSteps(db: Db, principal: Principal, input: unknown): 
       { key: 'claim', done: await is(`${posts('$3::uuid', '$1', '$2', "'owner'")} or exists(select 1 from campus_club_claim c where c.state='approved' and ${posts('c.person_id', '$1', '$2', "'owner','organizer'")})`, [...at, principal.personId]) },
       { key: 'members', done: await is(`(select count(*) from emba_membership m where m.org_id=$1 and m.revoked_at is null and ${posts('m.person_id')})>=3`) },
       money && { key: 'money', done: await is('exists(select 1 from group_dues where org_id=$1 and loop_id=$2)') },
-      tools && { key: 'tools', done: await is('exists(select 1 from group_tool where org_id=$1 and loop_id=$2)') },
+      // Done once a tool is connected, or the organizer answered the headache question that pins their key tool (openspec organizer-hub, D5).
+      tools && { key: 'tools', done: await is('exists(select 1 from group_tool where org_id=$1 and loop_id=$2)')
+        || (await there(q, 'emba_team_key_tool', "select to_regclass('emba_team_key_tool') is not null as ok") && await is('exists(select 1 from emba_team_key_tool where org_id=$1 and loop_id=$2)')) },
       { key: 'live', done: await is("exists(select 1 from emba_group_request_link where org_id=$1 and loop_id=$2 and disabled_at is null and join_mode='admit')")
         || (listing && await is('exists(select 1 from campus_group_listing where org_id=$1 and loop_id=$2)')) },
     ];

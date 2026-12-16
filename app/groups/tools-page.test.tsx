@@ -47,7 +47,9 @@ async function fixture() {
 }
 const page = async (principal: Principal, tool?: string) => render(await withPortalTestSession(principal, () => ToolsPage({ params: Promise.resolve({ namespace: 'run-club' }), searchParams: Promise.resolve(tool ? { tool } : {}) })));
 const tile = (name: string) => within(screen.getByRole('article', { name }));
-const names = () => screen.getAllByRole('article').map(item => item.getAttribute('aria-label'));
+// The connector tiles only: the jobs above them (openspec organizer-hub) are covered in lib/__tests__/home-hub.test.ts and below.
+const shelf = () => screen.queryByRole('region', { name: 'Tools' });
+const names = () => within(shelf()!).queryAllByRole('article').map(item => item.getAttribute('aria-label'));
 const act = <T,>(principal: Principal, run: () => Promise<T>) => withPortalTestSession(principal, run);
 
 it('shows an organizer one tile per tool, each with a name, one line and one pill', async () => {
@@ -196,4 +198,15 @@ it('opens the Discord panel under the shelf', async () => {
   await page(f.organizer, 'discord');
   expect(document.getElementById('tool')).not.toBeNull();
   preview('tools-discord');
+});
+
+it('puts the jobs above the tiles: the headache question, Get a headcount, and the jobs not built as Soon', async () => {
+  const f = await fixture();
+  await page(f.organizer);
+  const ask = within(screen.getByRole('region', { name: 'Your key tool' }));
+  expect(ask.getAllByRole('radio').map(radio => radio.closest('label')!.textContent)).toEqual(['Chasing replies', 'Getting votes in', 'Collecting signatures', 'Getting the word out', 'Something else']);
+  const answers = within(screen.getByRole('region', { name: 'Get answers' }));
+  expect(answers.getByRole('link', { name: /Get a headcount/ }).getAttribute('href')).toMatch(/\/tools\/headcount$/);
+  expect(answers.getByRole('article', { name: 'Get a vote, coming soon' })).toBeInTheDocument();
+  expect(within(answers.getByRole('article', { name: 'Get a vote, coming soon' })).queryAllByRole('link')).toHaveLength(0);
 });

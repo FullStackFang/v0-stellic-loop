@@ -1,0 +1,75 @@
+import { z } from 'zod';
+import type { ToolPicture } from '@/components/tools/tool-icon';
+
+// Jobs (openspec organizer-hub, design D1): tools that each start one ask through a short guided flow, one question
+// a screen, then the finished ask with one Create pill. A job is an entry here, as a connector is an entry in SHELF
+// (lib/tools/shelf.ts): adding a job is adding an entry. tool-gladys, tool-nat and tool-members add the rest.
+
+export type JobKey = 'headcount' | 'when' | 'vote' | 'signatures' | 'dues' | 'chip' | 'outreach' | 'door' | 'book' | 'suggest';
+/** One screen of a guided flow. `text` is one line, `when` a closing time in the group's timezone, `number` a whole number. */
+export type Question = { key: string; ask: string; hint: string; kind: 'text' | 'when' | 'number'; optional?: true; ideas?: readonly string[]; label: string };
+/** What createAsk takes, less the group. */
+export type AskInput = { question: string; kind: 'one'; options: string[]; closesAt: string; reveal: 'named'; minCount?: number; job: JobKey };
+export type Job = { key: JobKey; name: string; line: string; questions: readonly Question[]; build: (answers: Record<string, string>) => AskInput };
+
+/** A headcount's options: its yes is the first and its maybe the second (lib/home/home.ts reads them by place). */
+export const HEADCOUNT_OPTIONS = ["I'm in", 'Maybe', "Can't"];
+const headcountAnswers = z.object({
+  what: z.string().trim().min(1).max(200),
+  closes: z.string().regex(/^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+  least: z.string().trim().regex(/^\d{0,5}$/).optional(),
+});
+
+export const JOBS: readonly Job[] = [
+  {
+    key: 'headcount', name: 'Get a headcount', line: 'Find out who is in, by when, and whether you have enough. Loopd reminds whoever has not answered, without naming them.',
+    questions: [
+      { key: 'what', label: 'For', ask: 'What are you counting heads for?', hint: 'Members see this as the question.', kind: 'text', ideas: ['Friday drinks', 'Pitch practice', 'Build night'] },
+      { key: 'closes', label: 'Closes', ask: 'When should answers close?', hint: 'Loopd reminds whoever has not answered before then.', kind: 'when' },
+      { key: 'least', label: 'At least', ask: 'How many do you need, at least?', hint: 'Leave it empty if any number will do.', kind: 'number', optional: true },
+    ],
+    build: raw => {
+      const answers = headcountAnswers.parse(raw), least = answers.least ? Number(answers.least) : 0;
+      return { question: answers.what, kind: 'one', options: HEADCOUNT_OPTIONS, closesAt: answers.closes, reveal: 'named', job: 'headcount', ...(least > 0 ? { minCount: least } : {}) };
+    },
+  },
+];
+export const jobOf = (key: string) => JOBS.find(job => job.key === key) ?? null;
+
+/** Every job the Tools page lists, built or not, in its sections. A job not built is shown as Soon and is not pressable. */
+export type Listed = { key: JobKey; name: string; line: string; picture: ToolPicture; section: 'answers' | 'money' | 'reach' | 'missing'; href?: (base: string) => string };
+export const SECTIONS = { answers: 'Get answers', money: 'Paperwork and money', reach: 'Reach people', missing: 'Not here yet' } as const;
+export const CATALOGUE: readonly Listed[] = [
+  { key: 'headcount', name: 'Get a headcount', line: 'Find out who is in, by when, and whether you have enough.', picture: 'count', section: 'answers', href: base => `${base}/tools/headcount` },
+  { key: 'when', name: 'Find a time', line: 'Everyone paints the hours they are free. You pick the time and send it.', picture: 'when', section: 'answers', href: () => '/when' },
+  { key: 'vote', name: 'Get a vote', line: 'One question and a closing time. Loopd chases the board until it is in.', picture: 'vote', section: 'answers' },
+  { key: 'signatures', name: 'Collect signatures', line: 'A form to sign, a target, and who still has to.', picture: 'sign', section: 'money' },
+  { key: 'dues', name: 'Collect dues', line: 'An amount, a date, who has paid. Reminders that name nobody.', picture: 'dues', section: 'money', href: base => `${base}/money` },
+  { key: 'chip', name: 'Chip in', line: 'A goal and a window. People give what they like, and see the total climb.', picture: 'chip', section: 'money' },
+  { key: 'outreach', name: 'Monthly outreach', line: 'One post a month, out to every channel your members read.', picture: 'out', section: 'reach' },
+  { key: 'door', name: 'Check people in', line: 'At the door, straight from the headcount.', picture: 'door', section: 'reach' },
+  { key: 'book', name: 'Book a place', line: 'You book and pay once; everyone who says I’m in gets a ticket and pays you back.', picture: 'book', section: 'reach' },
+  { key: 'suggest', name: 'Suggest a tool', line: 'Tell us the job you keep doing by hand.', picture: 'new', section: 'missing' },
+];
+export const listed = (key: JobKey) => CATALOGUE.find(entry => entry.key === key)!;
+
+/** The setup step Tools asks this once (design D5). Each answer names the job it wants pinned. */
+export const HEADACHES = [
+  { key: 'replies', label: 'Chasing replies', job: 'headcount' },
+  { key: 'votes', label: 'Getting votes in', job: 'vote' },
+  { key: 'signatures', label: 'Collecting signatures', job: 'signatures' },
+  { key: 'marketing', label: 'Getting the word out', job: 'outreach' },
+  { key: 'other', label: 'Something else', job: 'headcount' },
+] as const satisfies readonly { key: string; label: string; job: JobKey }[];
+export type Headache = typeof HEADACHES[number]['key'];
+export const isHeadache = (value: string): value is Headache => HEADACHES.some(each => each.key === value);
+/** The job pinned for an answer: its own when it is built, else Get a headcount until its change lands. */
+export function keyJob(headache: Headache | null): Job {
+  const wanted = HEADACHES.find(each => each.key === headache)?.job;
+  return jobOf(wanted ?? 'headcount') ?? JOBS[0];
+}
+
+/** What to offer the day after an ask of this job is met or closes (design, "A next job"). */
+export const NEXT: Partial<Record<JobKey, { job: JobKey; line: string }>> = {
+  headcount: { job: 'door', line: 'Check people in at the door' },
+};

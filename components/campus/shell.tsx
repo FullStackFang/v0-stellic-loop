@@ -13,7 +13,7 @@ export async function CampusShell({ children }: { children: ReactNode }) {
   // Signed out there is no one to hold to the colours: any may be worn.
   const viewer = await campusViewer(), own = viewer?.kit ?? 'loop', yours = viewer?.kits ?? null, any = viewer?.anyKit ?? true;
   const inside = <><Kit own={own} yours={yours} any={any} />{children}</>;
-  return clerkPortalConfigured() ? <ClerkProvider signInUrl="/sign-in" signInFallbackRedirectUrl="/" signUpFallbackRedirectUrl="/" telemetry={{ disabled: true }}>{inside}</ClerkProvider> : inside;
+  return clerkPortalConfigured() ? <ClerkProvider signInUrl="/sign-in" signInFallbackRedirectUrl="/groups/start?else=/" signUpFallbackRedirectUrl="/" telemetry={{ disabled: true }}>{inside}</ClerkProvider> : inside;
 }
 
 /**

@@ -42,7 +42,7 @@ export default function SignInPage() {
       <p>Loopd connects the AI you already use to your team, club or trip, so anyone can ask it what the plan is.</p>
     </div>
     <div className="lp-signin-side">
-      {clerkPortalConfigured() ? <SignIn routing="path" path="/groups/sign-in" fallbackRedirectUrl="/groups" signUpFallbackRedirectUrl="/groups" appearance={look} fallback={hold} /> : <p role="status">Sign-in is not configured for this deployment.</p>}
+      {clerkPortalConfigured() ? <SignIn routing="path" path="/groups/sign-in" fallbackRedirectUrl="/groups/start?else=/groups" signUpFallbackRedirectUrl="/groups" appearance={look} fallback={hold} /> : <p role="status">Sign-in is not configured for this deployment.</p>}
     </div>
   </section>;
 }

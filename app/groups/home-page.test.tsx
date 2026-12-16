@@ -104,8 +104,10 @@ it('an organizer sees the four numbers, what needs them, what members want and t
   expect(needs.getByText('1 asking to join')).toBeTruthy();
   expect(needs.getByRole('link', { name: 'Review' }).getAttribute('href')).toBe('/groups/sixam/add');
   expect(needs.getByText(/day has 3 of 6$/)).toBeTruthy();
-  expect(needs.getByText('Boots or trainers on Sunday?')).toBeTruthy();
-  expect(needs.getAllByRole('link').map(link => link.textContent)).toEqual(['Confirm', 'See who', 'Review', 'Open', 'Open']);
+  // An open ask is in Open now (openspec organizer-hub, D2), not again here.
+  expect(needs.queryByText('Boots or trainers on Sunday?')).toBeNull();
+  expect(within(screen.getByRole('region', { name: /Open now/ })).getByText('Boots or trainers on Sunday?')).toBeTruthy();
+  expect(needs.getAllByRole('link').map(link => link.textContent)).toEqual(['Confirm', 'See who', 'Review', 'Open']);
   // What members want: counts and no names. Two members kept "chess", so it is nowhere on the page.
   const wants = card('What members want');
   expect(wants.getAllByRole('link').map(link => link.getAttribute('aria-label'))).toEqual(['Plan it: A Sunday long run', 'Plan it: trail running', 'Plan it: Breakfast after']);
@@ -136,7 +138,7 @@ it('a new group has Claim done, four steps to go, and no dues number', async () 
   await home(maya);
   const steps = within(screen.getByRole('navigation', { name: 'Setup steps' })).getAllByRole('link');
   expect(steps.map(step => step.getAttribute('aria-label'))).toEqual(['Claim: done', 'Members: to do', 'Money: to do', 'Tools: to do', 'Go live: to do']);
-  expect(steps.map(step => step.getAttribute('href'))).toEqual(['/organizers/claim', '/groups/sixam/add', '/groups/sixam/money', '/groups/sixam/tools', '/groups/sixam/add']);
+  expect(steps.map(step => step.getAttribute('href'))).toEqual(['/organizers/claim', '/groups/sixam/add', '/groups/sixam/money', '/groups/sixam/tools#headache', '/groups/sixam/add']);
   expect(num('Next event')).toBe('NoneNo event plannedPlan one from Team');
   expect(num('Members')).toBe('1member1 new this month');
   expect(num('Weeks running')).toBe('0weeks runningNo meeting last week');

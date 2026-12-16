@@ -161,7 +161,11 @@ export type AskWrite=
 type AskDeclined=Exclude<AskWrite,{saved:true}|Refused>;
 const day=(value:string)=>{const date=new Date(`${value}T00:00:00Z`);return /^20\d{2}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(date.getTime())&&date.toISOString().startsWith(value);};
 const askSchema=z.strictObject({...scope,question:lineSchema(ASKS.question),kind:z.enum(kinds),options:z.array(z.string().max(ASKS.option*8)).max(50).default([]),
- closesAt:moment,reveal:z.enum(['named','counts']).default('named'),event:nameSchema.optional()});
+ closesAt:moment,reveal:z.enum(['named','counts']).default('named'),event:nameSchema.optional(),
+ // The fewest number (openspec organizer-hub, D4): met when that many choose the first option. Left out, the column is not touched, so a database without it still takes asks.
+ minCount:z.number().int().min(1).max(10000).optional(),
+ // The job that made it (lib/tools/jobs.ts). Left out the same way.
+ job:z.string().regex(/^[a-z][a-z-]{1,30}$/).optional()});
 /** Asks the team a question. Any member who may post, on the site or through an assistant with a read-and-write grant. */
 export async function createAsk(db:Db,p:Principal,input:unknown):Promise<AskWrite> {
  const data=askSchema.parse(input),option=lineSchema(ASKS.option);
@@ -193,6 +197,8 @@ export async function createAsk(db:Db,p:Principal,input:unknown):Promise<AskWrit
   if(mine.length>=ASKS.openPerMember)no({saved:false,reason:'cap',cap:'own_open_asks'});
   const {rows:[ask]}=await ctx.q.query<{id:string}>('insert into emba_ask(org_id,loop_id,number,asker_id,client_id,event_id,question,kind,reveal,created_at,closes_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id',
    [data.orgId,data.loopId,await ctx.nextNumber(),p.personId,p.clientId,event?.id??null,data.question,data.kind,data.kind==='done'?'named':data.reveal,time.now,time.closes]);
+  if(data.minCount!==undefined)await ctx.q.query('update emba_ask set min_count=$2 where id=$1',[ask.id,data.minCount]);
+  if(data.job!==undefined)await ctx.q.query('update emba_ask set job=$2 where id=$1',[ask.id,data.job]);
   for(const [index,label] of labels.entries())await ctx.q.query('insert into emba_ask_option(ask_id,position,label) values($1,$2,$3)',[ask.id,index+1,label]);
   await ctx.log('asked',{askId:ask.id});
   await queueAsk(ctx.q,ctx.team,ask.id,p.personId);

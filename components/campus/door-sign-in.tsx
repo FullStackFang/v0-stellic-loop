@@ -53,7 +53,8 @@ export function DoorSignIn({ schools, routing, configured, kit, onSpot, back }: 
     // Google shows its list of accounts every time. Left to itself it signs in with the one the browser last used, and a
     // student with a personal account beside their school one lands on the wrong one without being asked.
     oidcPrompt: 'select_account',
-    fallbackRedirectUrl: '/', signUpFallbackRedirectUrl: '/', ...(back ? { forceRedirectUrl: back, signUpForceRedirectUrl: back } : {}), fallback: <span className="cs-door-wait"><SeatsSmall size={22} /></span>,
+    // Someone who runs a group starts on its Home (openspec organizer-hub, D6); everyone else on '/' as before.
+    fallbackRedirectUrl: '/groups/start?else=/', signUpFallbackRedirectUrl: '/', ...(back ? { forceRedirectUrl: back, signUpForceRedirectUrl: back } : {}), fallback: <span className="cs-door-wait"><SeatsSmall size={22} /></span>,
     appearance: {
       options: { socialButtonsPlacement: 'top' as const, socialButtonsVariant: 'blockButton' as const },
       variables: { colorBackground: paper, colorForeground: ink, colorMutedForeground: mute, colorPrimary: ink, colorPrimaryForeground: paper, colorInput: paper, colorInputForeground: ink, fontFamily: 'var(--font-archivo), system-ui, sans-serif', borderRadius: '8px' },

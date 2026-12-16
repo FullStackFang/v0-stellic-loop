@@ -1,0 +1,118 @@
+/* The organizer hub (openspec organizer-hub; approved look public/demo/mockups-organizer-hub-b6.html, design D8): Open now,
+   the next job, the key tool and jobs, and the guided flow. Built on the group pages' tokens (app/groups/campus-look.css)
+   in the organizer register: soft lifted surfaces with no ink outlines, tinted section labels, one dark card (the key
+   tool) and one strong pill a screen. Tool pictures are app/groups/tool-icons.css. */
+
+.hub-block, .hub-next, .hub-flow {
+  --hub-lift: 0 1px 2px color-mix(in oklch, var(--ink) 10%, transparent), 0 10px 28px -12px color-mix(in oklch, var(--ink) 28%, transparent);
+  --hub-lift-hi: 0 2px 4px color-mix(in oklch, var(--ink) 12%, transparent), 0 20px 40px -14px color-mix(in oklch, var(--ink) 34%, transparent);
+  --hub-tint: color-mix(in oklch, var(--ink) 6%, var(--paper));
+  --hub-hair: color-mix(in oklch, var(--ink) 12%, transparent);
+  --hub-r: 16px; --hub-ease: cubic-bezier(.16, 1, .3, 1);
+}
+.hub-block { margin-top: 34px; }
+
+/* A section's name is a tinted pill on a hairline, never bare. */
+.gt .hub-lab { display: flex; align-items: center; gap: 14px; margin: 0 0 22px; }
+.gt .hub-lab > span { display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 11px; border-radius: 99px; font-size: 11.5px; font-weight: 620; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; color: var(--ink-2); background: var(--hub-tint); }
+.hub-lab i { display: inline-grid; place-items: center; min-width: 22px; height: 18px; padding: 0 7px; border-radius: 99px; font-style: normal; letter-spacing: 0; color: var(--ink); background: var(--paper); }
+.hub-lab::after { content: ''; flex: 1; height: 1px; background: var(--hub-hair); }
+
+/* Open now: one ticket an ask, its stub the bottleneck. */
+.hub-asks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 20px; }
+.hub-tk { display: grid; grid-template-rows: 1fr auto; border-radius: var(--hub-r); color: var(--ink); text-decoration: none; background: var(--paper); box-shadow: var(--hub-lift); overflow: hidden; transition: translate .3s var(--hub-ease), box-shadow .3s var(--hub-ease); }
+.hub-tk:hover { translate: 0 -3px; box-shadow: var(--hub-lift-hi); }
+.hub-tk:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+.hub-face { display: grid; gap: 6px; align-content: start; padding: 20px 22px 18px; }
+.hub-kind { font-size: 13px; color: var(--mute); }
+.hub-face b { margin-top: 6px; font-size: 18px; font-weight: 560; letter-spacing: -0.02em; line-height: 1.25; text-wrap: balance; }
+.hub-n { display: flex; align-items: baseline; gap: 7px; margin-top: 10px; font-size: 14.5px; color: var(--mute); }
+.hub-n strong { font-size: 40px; font-weight: 440; letter-spacing: -0.035em; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.hub-meter { display: block; height: 6px; margin-top: 10px; border-radius: 99px; background: var(--hub-tint); overflow: hidden; }
+.hub-meter i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.hub-stub { display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-top: 1px solid var(--hub-hair); font-size: 14.5px; font-weight: 560; background: var(--hub-tint); }
+.hub-stub::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.hub-tk[data-is="short"] .hub-stub, .hub-tk[data-is="host"] .hub-stub { color: var(--action); background: color-mix(in oklch, var(--action) 9%, var(--paper)); }
+.hub-tk[data-is="short"] .hub-meter i { background: var(--action); }
+.hub-tk[data-is="ready"] .hub-stub { color: var(--ink); background: color-mix(in oklch, var(--field) 35%, var(--paper)); }
+
+/* One line, one pill: the empty Open now and the next job. */
+.hub-empty, .hub-next { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 14px 14px 22px; border-radius: var(--hub-r); font-size: 15px; color: var(--ink-2); background: var(--paper); box-shadow: var(--hub-lift); }
+.hub-next { margin: 18px 0 0; } .hub-next b { font-weight: 600; color: var(--ink); }
+
+/* Pills. */
+.hub-mini, .hub-change, .hub-start { display: inline-flex; align-items: center; justify-content: center; gap: 10px; flex: none; border: 0; border-radius: 99px; font: inherit; white-space: nowrap; text-decoration: none; cursor: pointer; transition: box-shadow .2s var(--hub-ease), scale .2s var(--hub-ease); }
+.hub-mini { height: 36px; padding: 0 16px; font-size: 14px; font-weight: 560; color: var(--ink); background: var(--paper); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 22%, transparent); }
+.hub-mini:hover { box-shadow: inset 0 0 0 1px var(--ink-2); }
+.hub-mini[data-is="soon"] { color: var(--mute); cursor: default; box-shadow: inset 0 0 0 1px var(--hub-hair); background: var(--hub-tint); }
+.hub-change { height: 46px; padding: 0 20px; font-size: 14.5px; font-weight: 540; color: var(--ink-2); background: var(--paper); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 22%, transparent); }
+.hub-change:hover { box-shadow: inset 0 0 0 1px var(--ink-2); }
+.hub-start { height: 48px; padding: 0 22px; font-size: 15px; font-weight: 560; color: var(--paper); background: var(--ink); }
+.hub-start svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: translate .3s var(--hub-ease); }
+.hub-start:hover svg { translate: 3px 0; } .hub-start:active { scale: .97; }
+.hub-start:disabled { opacity: .45; cursor: default; }
+.hub-start kbd { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 6px; font: 600 11.5px/1 inherit; color: inherit; background: color-mix(in oklch, var(--paper) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--paper) 25%, transparent); }
+:is(.hub-mini, .hub-change, .hub-start):focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+.hub-more { display: flex; justify-content: center; margin: 26px 0 0; }
+
+/* Tools: the key tool is the page's one dark card. */
+.hub-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.hub-tl { position: relative; display: grid; align-content: start; gap: 8px; padding: 26px 24px 24px; border-radius: var(--hub-r); color: var(--ink); text-decoration: none; background: var(--paper); box-shadow: var(--hub-lift); transition: translate .3s var(--hub-ease), box-shadow .3s var(--hub-ease); }
+a.hub-tl:hover { translate: 0 -3px; box-shadow: var(--hub-lift-hi); }
+a.hub-tl:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+.hub-tl .ti { margin-bottom: 14px; }
+.gt .hub-tl h3 { margin: 0; font-size: 19px; font-weight: 560; letter-spacing: -0.025em; }
+.gt .hub-tl p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink-2); max-width: 36ch; }
+.hub-tl[data-soon] { background: color-mix(in oklch, var(--paper) 70%, transparent); box-shadow: inset 0 0 0 1px var(--hub-hair); }
+.hub-tl[data-soon] h3, .hub-tl[data-soon] p { opacity: .75; }
+.hub-badge { position: absolute; top: -12px; right: 18px; display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: 99px; font-size: 12.5px; font-weight: 600; color: var(--ink); background: var(--field); }
+.hub-badge[data-quiet] { color: var(--ink-2); background: var(--paper); box-shadow: inset 0 0 0 1px var(--hub-hair); }
+.hub-tl[data-key] { grid-column: span 2; grid-template-columns: 112px minmax(0, 1fr); column-gap: 28px; align-content: center; color: var(--paper);
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in oklch, var(--ink) 82%, white), var(--ink) 60%); box-shadow: inset 0 1px 0 color-mix(in oklch, white 14%, transparent), var(--hub-lift-hi); }
+.hub-tl[data-key] .ti { grid-row: 1 / 4; margin: 0; align-self: center; }
+.gt .hub-tl[data-key] h3 { align-self: end; font-size: 27px; letter-spacing: -0.03em; color: var(--paper); }
+.gt .hub-tl[data-key] p { color: color-mix(in oklch, var(--paper) 80%, transparent); max-width: 46ch; }
+.hub-tl[data-key] .hub-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 10px; }
+.hub-tl[data-key] .hub-start { color: var(--ink); background: var(--field); }
+.hub-tl[data-key] .hub-change { color: var(--paper); background: transparent; box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--paper) 40%, transparent); }
+.hub-tl[data-key] .hub-change:hover { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--paper) 80%, transparent); }
+
+/* The headache question on Tools: the answers side by side as pills. */
+.hub-ask .emba-form { display: grid; gap: 14px; padding: 22px 24px; border-radius: var(--hub-r); background: var(--paper); box-shadow: var(--hub-lift); }
+.hub-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.hub-pick legend { width: 100%; margin-bottom: 12px; font-size: 19px; font-weight: 560; letter-spacing: -0.02em; color: var(--ink); }
+.hub-pick label { display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 99px; font-size: 14.5px; font-weight: 540; cursor: pointer; background: var(--paper); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 22%, transparent); }
+.hub-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.hub-pick label:has(input:checked) { color: var(--paper); background: var(--ink); box-shadow: none; }
+.hub-pick label:has(input:focus-visible) { outline: 2px solid var(--action); outline-offset: 3px; }
+
+/* The guided flow: one question a screen. */
+.hub-page { display: grid; padding-top: 12px; }
+.hub-flow { width: min(760px, 100%); margin: 8px auto 0; border-radius: var(--hub-r); background: linear-gradient(160deg, color-mix(in oklch, var(--field) 16%, var(--paper)), var(--paper) 50%); box-shadow: var(--hub-lift-hi); overflow: hidden; }
+.hub-fhead { display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-bottom: 1px solid var(--hub-hair); }
+.hub-fhead b { flex: 1; font-size: 16px; font-weight: 560; }
+.hub-steps { display: flex; gap: 5px; } .hub-steps i { width: 26px; height: 4px; border-radius: 99px; background: var(--hub-hair); } .hub-steps i[data-on] { background: var(--ink); }
+.hub-x { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 99px; color: var(--ink-2); background: var(--paper); box-shadow: inset 0 0 0 1px var(--hub-hair); }
+.hub-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.hub-fbody { display: grid; gap: 18px; min-height: 260px; align-content: start; padding: 40px 44px 30px; }
+.gt .hub-fbody h2 { margin: 0; font-size: 34px; font-weight: 480; letter-spacing: -0.03em; line-height: 1.12; text-wrap: balance; }
+.hub-hint { margin: -8px 0 0; font-size: 15.5px; color: var(--mute); }
+.hub-field { height: 58px; padding: 0 20px; border: 0; border-radius: 14px; font: inherit; font-size: 19px; color: var(--ink); background: var(--paper); box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--ink) 30%, transparent); caret-color: var(--action); }
+.hub-field:focus { outline: none; box-shadow: inset 0 0 0 2px var(--ink); }
+.hub-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+.hub-sum { display: grid; gap: 0; margin: 4px 0 0; border-radius: 14px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--hub-hair); }
+.hub-sum div { display: flex; justify-content: space-between; gap: 16px; padding: 14px 18px; } .hub-sum div + div { border-top: 1px solid var(--hub-hair); }
+.hub-sum dt { color: var(--mute); } .hub-sum dd { margin: 0; font-weight: 560; text-align: right; }
+.hub-err { margin: 0; color: var(--action); font-weight: 560; }
+.hub-flow .hub-acts { display: flex; align-items: center; justify-content: space-between; padding: 0 44px 34px; }
+
+@media (max-width: 1000px) {
+  .hub-tools { grid-template-columns: 1fr 1fr; gap: 24px 14px; }
+  .hub-tl { padding: 22px 18px 20px; }
+  .hub-tl[data-key] { grid-column: 1 / -1; grid-template-columns: 1fr; }
+  .hub-tl[data-key] .ti { grid-row: auto; }
+  .gt .hub-tl[data-key] h3 { font-size: 23px; }
+  .hub-fbody { padding: 28px 22px; } .gt .hub-fbody h2 { font-size: 27px; } .hub-flow .hub-acts { padding: 0 22px 24px; }
+}
+@media (max-width: 560px) { .hub-tools { grid-template-columns: 1fr; } .hub-empty, .hub-next { flex-wrap: wrap; } }
+@media (prefers-reduced-motion: reduce) { .hub-tk, .hub-tl, .hub-start svg { transition: none; } }
