@@ -1,21 +1,36 @@
-## 0. Before anything (blocking)
+## 0. Before anything
 
-- [ ] 0.1 Confirm with Nat what the monthly campaign contains and what their code automated; update proposal, design D2 and the spec.
+- [x] 0.1 What Nat's campaign contains and what their code automated: answered by LaunchBrief (Nat's repo, read 2026-12-16); proposal, design and spec rewritten around the campaign kit.
 
 ## 1. Mockup (stop for the founder's yes)
 
-- [x] 1.1 `public/demo/mockups-tool-nat.html`: the job's screens with last month's counts, the editable draft, the send screen, the email a member gets.
+- [x] 1.1 `public/demo/mockups-tool-nat.html`: what it is for with the last campaign's counts, which posts, the board with Nat's November kit redrawn (edit a line and the card follows, sizes, captions per channel), members too with the email. Phone and laptop.
 - [ ] 1.2 Founder approves.
 
-## 2. Build
+## 2. Cards
 
-- [ ] 2.1 Additive table for sent campaigns (group, month, featured events, sent at). Paste the SQL.
-- [ ] 2.2 Test then write the facts builder (no names, privacy floor on wants).
-- [ ] 2.3 Draft writer on the existing gateway pattern, lengths capped and cleaned; tests with a stub writer.
-- [ ] 2.4 Send: headcount per featured event, answer links per member, pasted addresses used once and not stored, unsubscribe line.
-- [ ] 2.5 Copy and Share to WhatsApp pills for posts.
-- [ ] 2.6 Last month's counts from the log.
+- [ ] 2.1 Test first: the two layouts through `ImageResponse` at all four sizes (dot grid, seal, accent, line breaks). Settle what `next/og` cannot draw before anything else.
+- [ ] 2.2 The card component (Series: count, word, live, question; Statement), shared by the board and the PNG route; bundled fonts.
+- [ ] 2.3 PNG route per post and size, organizer only.
 
-## 3. Check
+## 3. Data
 
-- [ ] 3.1 Affected tests, `tsc --noEmit`, walk it on localhost with sending printed to the console, commit only these files on main.
+- [ ] 3.1 Additive migration: brand kit, campaigns, campaign posts (position, post date, layout, kind, lines, captions, state). Paste the SQL.
+- [ ] 3.2 Brand kit read and write, defaulting to the group's picture.
+
+## 4. The kit
+
+- [ ] 4.1 Test then write recipes and post dates (event, online, speaker, no date).
+- [ ] 4.2 Test then write the slot filler: facts from the event, "needs" markers, no names of members.
+- [ ] 4.3 The writer on the existing gateway pattern, free lines only, capped and cleaned; tests with a stub writer.
+- [ ] 4.4 Campaign kit JOBS entry on the guided flow: what it is for, which posts.
+- [ ] 4.5 The board: strip, open post, live edit, sizes, captions with Copy and Share to WhatsApp, Draft/Ready/Posted, runs-off-the-card check.
+
+## 5. Members too
+
+- [ ] 5.1 The email with answer links and the headcount on the event; Not this time sends nothing.
+- [ ] 5.2 Last campaign's counts from the log.
+
+## 6. Check
+
+- [ ] 6.1 Affected tests, `tsc --noEmit`, walk it on localhost with sending printed to the console, compare three downloaded cards against Nat's samples, commit only these files on main.
