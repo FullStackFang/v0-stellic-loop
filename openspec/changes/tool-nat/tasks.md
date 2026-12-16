@@ -4,7 +4,7 @@
 
 ## 1. Mockup (stop for the founder's yes)
 
-- [ ] 1.1 `public/demo/mockups-tool-nat.html`: the job's screens with last month's counts, the editable draft, the send screen, the email a member gets.
+- [x] 1.1 `public/demo/mockups-tool-nat.html`: the job's screens with last month's counts, the editable draft, the send screen, the email a member gets.
 - [ ] 1.2 Founder approves.
 
 ## 2. Build
