@@ -6,6 +6,7 @@ Every job on the hub ends at a member answering. The belief behind the product i
 
 - **I'm in if… on a group headcount.** The answer screen asks "Are you coming?" (yes, maybe, no), then "Does it depend on anything?". A member types it in their own words; the group's assistant turns it into conditions (fewest people, most cost, a named person going, a time window, or other) and shows them back to confirm or correct. Raw text, the parsed result and every correction are stored.
 - **Drop and repeat.** A headcount counts everyone who said yes or yes-if, removes anyone whose conditions do not hold for those remaining, and repeats until nobody drops. The hub's bottleneck uses that count. "Most people", "not if X comes" and "other" are not solved: the organizer sees "1 condition needs you" as a total.
+- **Standing conditions.** A member can save a condition to their record ("I'm in if 5+ go and it's under $20") and it prefills every headcount's answer, still confirmed per ask. Saved on My information (member-control), never shown to a group.
 - **Maybes lapse.** A maybe turns into a no at a stated time before closing, told when answering, warned once before.
 - **Nudge the group.** Any member can press it on an open ask: one reminder to those not answered, not saying who pressed, at most once per person per ask per day.
 - **My groups.** One list of everything open across a member's groups: headcounts, votes, signatures, things they owe, and "Suggest something" (a proposed session, which needs a host).

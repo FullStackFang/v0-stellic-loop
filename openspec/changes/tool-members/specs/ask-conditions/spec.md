@@ -14,6 +14,13 @@ Text a member types SHALL be turned by the group's assistant into conditions (fe
 - **WHEN** a member types "if at least five come and it's under $20" and changes the parsed 5 to 4
 - **THEN** their answer is yes-if with fewest 4 and most $20, and the correction is stored
 
+### Requirement: Standing conditions prefill, never auto-answer
+A member SHALL be able to save conditions to their own record. Saved conditions SHALL prefill the "Does it depend on anything?" step of every headcount and SHALL count only after the member confirms on that ask. Saved conditions SHALL NOT be shown to any group.
+
+#### Scenario: Prefilled
+- **WHEN** a member with the saved condition "at least 5, under $20" answers yes to a new headcount
+- **THEN** the conditions step shows those chips ready, and the answer counts once they confirm
+
 ### Requirement: Counting drops and repeats
 The count SHALL start with everyone who said yes or confirmed yes-if, remove anyone whose checked conditions fail for those remaining, and repeat until nobody drops. "Most people", "not if X comes" and "other" conditions SHALL NOT be solved and SHALL be shown to organizers as a total needing them.
 

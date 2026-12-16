@@ -2,6 +2,10 @@
 
 organizer-hub logs ask events with source and ids only. tool-members stores the plain answer and conditions separately and has a pure `settle()` function. The event log is append-only and never leaves the server (event-log).
 
+The open change people-graph already specifies field-test-data: a registry of random arms drawn once per unit within each club, conditions kept as said, parsed and corrected, and one research export by contact id. This change builds on that registry and export rather than a second one. Two differences to settle when the two meet: people-graph's export includes the condition words, and this change's export carries no free text (member-control purges raw words at 90 days); this change assigns invite versions per ask.
+
+Consent comes from member-control's join screen, not a separate sign-up screen.
+
 ## Goals / Non-Goals
 
 **Goals:** a clean test of names vs count vs neither, and threshold vs none, on real club asks; an export a researcher can use without seeing who anyone is.

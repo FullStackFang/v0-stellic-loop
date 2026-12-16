@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Consent before research rows
-Members of a pilot group SHALL see a consent screen at sign-up with the founder-supplied text. Only members who consent SHALL appear in the export or the survey. The product SHALL work the same either way.
+Members of a pilot group SHALL see the consent on the join screen ("What this group will see") with the founder-supplied text. Only members who consent SHALL appear in the export or the survey. The product SHALL work the same either way.
 
 #### Scenario: No consent
 - **WHEN** a member declines

@@ -4,7 +4,7 @@ The product rests on one belief: people show up when they know who else is in. T
 
 ## What Changes
 
-- **Consent screen** at sign-up for pilot groups, with text the founder supplies (approved by the IRB). It names that condition text is sent to an AI model for parsing. No consent, no research rows: the product works the same.
+- **Consent on the join screen** (member-control's "What this group will see") for pilot groups, with text the founder supplies (approved by the IRB). It names that condition text is sent to an AI model for parsing. No consent, no research rows: the product works the same.
 - **Count replay:** each time a headcount is counted (tool-members' drop and repeat), its inputs (ids, answers, parsed conditions, no raw text) and result are appended to the log.
 - **Random assignment behind `RESEARCH_RANDOMIZATION`, off by default:**
   - each headcount is assigned "threshold" or "no threshold", balanced within each group;

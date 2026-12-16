@@ -9,6 +9,7 @@
 - [ ] 2.2 `settle()` drop-and-repeat with chain cases; unresolved kinds flagged; hub bottleneck reads `counted`.
 - [ ] 2.3 Visibility test: no organizer path (site or connector) returns condition text.
 - [ ] 2.4 Maybe lapse and its one warning; nudge limit.
+- [ ] 2.5 Standing conditions on the person's record (member-control's My information); prefill, confirm per ask, never visible to a group.
 
 ## 3. Screens
 
