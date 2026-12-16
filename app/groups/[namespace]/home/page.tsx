@@ -152,7 +152,7 @@ function OpenNow({ open, base, keyJob }: { open: OpenAsk[]; base: string; keyJob
 function HubTools({ base, keyJob, chosen }: { base: string; keyJob: JobKey; chosen: boolean }) {
   const pinned = listed(keyJob), more = CATALOGUE.filter(entry => entry.key !== keyJob && entry.section === 'answers').slice(0, 2);
   return <section className="hub-block" aria-labelledby="tools-title"><h2 className="hub-lab" id="tools-title"><span>Tools</span></h2>
-    <div className="hub-tools">
+    <div className="hub-tools" data-row>
       <article className="hub-tl" data-key aria-label={pinned.name}><span className="hub-badge">Your key tool</span><ToolIcon tool={pinned.picture} size="key" />
         <h3>{pinned.name}</h3><p>{pinned.line}</p>
         <div className="hub-acts"><Link className="hub-start" href={pinned.href!(base)}>Start<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></Link>

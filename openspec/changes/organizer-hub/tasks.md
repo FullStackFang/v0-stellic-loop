@@ -20,5 +20,5 @@
 ## 4. Check
 
 - [x] 4.1 Run only the affected tests; `tsc --noEmit`.
-- [ ] 4.2 Walk it on localhost: create a headcount, answer as two members, see the bottleneck change, see the log rows.
+- [x] 4.2 Walk it on localhost: create a headcount, answer as two members, see the bottleneck change, see the log rows.
 - [ ] 4.3 Commit only this change's files on main.
