@@ -4,15 +4,15 @@
 TBD - created by archiving change organizer-hub. Update Purpose after archive.
 ## Requirements
 ### Requirement: Organizers start on Home
-After signing in, a person who is an owner or organizer of at least one group SHALL land on the Home of the group they last opened as organizer, or their first such group. A sign-in link carrying its own destination SHALL go there instead. Other people SHALL land where they do today.
+After signing in, a person who is an owner or organizer of at least one group SHALL land on the Home of the group they last opened as organizer, or their first such group. A sign-in link carrying its own destination SHALL go there instead. Other people SHALL land as the after-sign-in capability says.
 
 #### Scenario: Organizer of two groups
 - **WHEN** Gladys, organizer of Ezra Ventures and a member of the AI club, signs in, having last opened Ezra Ventures' Home
 - **THEN** she lands on Ezra Ventures' Home
 
 #### Scenario: Member only
-- **WHEN** a person who runs no group signs in
-- **THEN** they land where they landed before this change
+- **WHEN** a person who runs no group and is a member of one signs in
+- **THEN** they land on that group's page
 
 ### Requirement: Open now lists every open ask with one bottleneck
 Home SHALL show, first, every open ask of the group, soonest closing first, each with its title, progress, closing time, one bottleneck line and one pill that opens it. The bottleneck SHALL be the first of: "Needs a host" when a host is required and none offered; "N short of T" when a threshold T is set and not reached; "N maybes lapse tomorrow" when maybes lapse within 24 hours; "Waiting on N people" when anyone has not answered; else "Ready". The bottleneck and progress SHALL show counts only and SHALL NOT name a member.
