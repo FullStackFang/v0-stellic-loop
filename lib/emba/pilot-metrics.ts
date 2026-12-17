@@ -1,4 +1,5 @@
 import 'server-only';
+import {FLOOR} from '../people/floor';
 import type {Db} from '../db';
 import type {Principal} from './access';
 import {requireFirstParty} from './consent';
@@ -16,7 +17,7 @@ export const isOperator=(p:Principal|null,env:Record<string,string|undefined>=pr
  !!p&&p.clientId===null&&(env.LOOP_OPERATOR_SUBJECTS??'').split(',').map(subject=>subject.trim()).filter(Boolean).includes(p.subject);
 
 /** A row is shown only when it counts at least this many members, so no row describes one person. */
-export const SMALLEST=3;
+export const SMALLEST=FLOOR;
 export const ROUTES=['site','share_link','personal_link','assistant','assistant_card','whatsapp'] as const;
 export type Route=typeof ROUTES[number];
 export type HostRow={host:string;

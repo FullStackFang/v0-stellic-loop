@@ -146,7 +146,7 @@ describe('who sees whom', () => {
     expect(shown.getByRole('button', { name: 'Get Ink · $2.99' })).toBeInTheDocument();
     expect(shown.getByRole('group', { name: 'Colours' })).toBeInTheDocument();
     // In the foot the groups pages' own links, the rest under More, and the way out.
-    expect(within(shown.getByRole('navigation', { name: 'Groups' })).getAllByRole('link').map(each => each.getAttribute('href'))).toEqual(['/groups/connections', '/groups/reach']);
+    expect(within(shown.getByRole('navigation', { name: 'Groups' })).getAllByRole('link').map(each => each.getAttribute('href'))).toEqual(['/groups/me', '/groups/connections', '/groups/reach']);
     expect(shown.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
     fireEvent.click(shown.getByRole('button', { name: 'More' }));
     expect(shown.getByRole('link', { name: 'How we got here' })).toHaveAttribute('href', '/groups/archive');

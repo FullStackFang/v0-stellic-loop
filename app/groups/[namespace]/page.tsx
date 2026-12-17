@@ -20,6 +20,7 @@ import { pickedFaces } from '@/lib/campus/people';
 import { groupTile } from '@/lib/emba/group-picture';
 import { Roster, type Invited, type RoleName, type RosterPerson } from './members-panel';
 import { logged } from '@/lib/errors/logged';
+import { grantedFields } from '@/lib/people/grants';
 
 export const dynamic = 'force-dynamic';
 // Drawing a group's picture, from the card on the group's tile, can take a minute.
@@ -42,8 +43,10 @@ async function loadGroup(principal: NonNullable<Awaited<ReturnType<typeof getPor
     // Listing the roles succeeded, so this person is an owner or organizer here: they see each person's sign-in address, to tell people apart.
     clerkEmailsOf(db(), roles.map(role => role.personId)).catch(() => ({} as Record<string, string>))]) : [null, null, null, null, null];
   const picks = await picking;
+  // A member's own picture shows only where they granted it (openspec member-control); otherwise the animal their id gives them.
+  const pictured = roles ? await grantedFields(db(), scope, roles.map(role => role.personId)).catch(logged('groups/[namespace]: grantedFields', new Map())) : new Map();
   const made = await customFaces(db(), [...picks].filter(([, pick]) => pick === CUSTOM).map(([id]) => id)).catch(logged('groups/[namespace]: customFaces', new Map<string, { token: string | null }>()));
-  return { roles, invitations, requests, owner, members, tagHandle, handles, emails, picks, made, tile: await tile };
+  return { roles, invitations, requests, owner, members, tagHandle, handles, emails, picks, made, pictured, tile: await tile };
   });
   return opened && { group: opened.group, scope: opened.scope, ...opened.data };
 }
@@ -54,8 +57,8 @@ export default async function GroupPage({ params }: { params: Promise<GroupRoute
   const route = await params, base = groupPath(route.namespace, route.slug);
   const data = await loadGroup(principal, route).catch(logged('groups/[namespace]: loadGroup', null));
   if (!data) return await clubDoor(principal, route, 'members') ?? <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
-  const { group, scope, roles, invitations, requests, owner, members, tagHandle, handles, emails, picks, made, tile } = data;
-  const faceOf = (id: string) => { const pick = picks.get(id), own = made.get(id)?.token; return pick === CUSTOM && own ? customFace(own) : animal(pick === undefined || pick < 0 ? animalOf(id) : pick); };
+  const { group, scope, roles, invitations, requests, owner, members, tagHandle, handles, emails, picks, made, pictured, tile } = data;
+  const faceOf = (id: string) => { if (roles && id !== principal.personId && !pictured.get(id)?.has('photo')) return animal(animalOf(id)); const pick = picks.get(id), own = made.get(id)?.token; return pick === CUSTOM && own ? customFace(own) : animal(pick === undefined || pick < 0 ? animalOf(id) : pick); };
   const top = group.slug === ROOT_SLUG;
   const mayRemove = new Set(members?.map(member => member.personId));
   // A person who does not manage the group is shown their own row only: who else is in it stays with the owners and organizers.
@@ -64,7 +67,7 @@ export default async function GroupPage({ params }: { params: Promise<GroupRoute
         const shown = RANK.find(name => role.effectiveRoles.includes(name)) ?? 'member', isYou = role.personId === principal.personId;
         const high = shown === 'owner' || shown === 'organizer' || role.directRole === 'owner' || role.directRole === 'organizer';
         const canSetRole = owner || !high;
-        return { personId: role.personId, face: faceOf(role.personId), name: role.name, email: emails?.[role.personId] ?? null, role: shown, handle: isYou ? tagHandle : handles?.[role.personId] ?? null, isYou, canSetRole,
+        return { personId: role.personId, face: faceOf(role.personId), name: role.name, profile: isYou ? undefined : `${base}/people/${role.personId}`, email: emails?.[role.personId] ?? null, role: shown, handle: isYou ? tagHandle : handles?.[role.personId] ?? null, isYou, canSetRole,
           remove: mayRemove.has(role.personId) ? 'group' as const : !top && role.directRole && canSetRole ? 'role' as const : null };
       }).sort((a, b) => Number(b.isYou) - Number(a.isYou) || a.name.localeCompare(b.name))
     : [{ personId: principal.personId, face: faceOf(principal.personId), name: 'You', email: null, role: 'member', handle: tagHandle, isYou: true, canSetRole: false, remove: null }];

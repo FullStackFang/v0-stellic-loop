@@ -50,8 +50,17 @@ export async function exportPersonalData(db:Db,p:Principal) {
   const agent=!!(await q.query<{ok:boolean}>("select to_regclass('campus_tie') is not null as ok")).rows[0]?.ok;
   const serviceEvents=agent?await own('select l.title,l.starts_at,a.service,a.status,a.first_seen,a.last_seen,a.checked_in_at,a.hidden_at from campus_attendance a join campus_listing l on l.id=a.listing_id where a.person_id=$1 order by l.starts_at'):[];
   const joinedCodes=agent?await own('select service,at from campus_code_claim where person_id=$1'):[];
+  // Member control (openspec member-control): every group, by source. Given: LinkedIn. The class list: the entries
+  // linked to them, without the admin's private marks. Derived: groups, check-ins. Who could see what, and who looked.
+  const linkedin=await own('select profile,added_at from campus_linkedin where person_id=$1');
+  const classList=await own('select cohort,name,preferred,employer,title,location,source from contact where person_id=$1');
+  const groups=await own("select coalesce(l.name,o.name) as group_name,r.role from emba_role r join emba_loop l on l.org_id=r.org_id and l.id=r.loop_id join emba_organization o on o.id=r.org_id where r.person_id=$1 and r.revoked_at is null order by l.path");
+  const grants=await own("select coalesce(l.name,o.name) as group_name,g.field,g.granted_at,g.revoked_at from person_grant g join emba_loop l on l.org_id=g.org_id and l.id=g.loop_id join emba_organization o on o.id=g.org_id where g.person_id=$1 order by 1,2");
+  const whoLooked=await own("select coalesce((select coalesce(l.name,o.name) from emba_loop l join emba_organization o on o.id=l.org_id where l.org_id=v.org_id and l.id=v.loop_id),'a group that is gone') as group_name,v.viewer_role,v.kind,v.at from profile_view v where v.person_id=$1 order by v.at desc");
+  const conditions=await own('select s.plan_key,s.words,s.terms,s.answer,s.corrected,s.shown_at from stated_condition s join contact c on c.id=s.contact_id where c.person_id=$1 order by s.shown_at');
+  const checkIns=await own('select l.title,l.starts_at,m.joined_at,m.checked_in_at from campus_outing_member m join campus_listing l on l.id=m.listing_id where m.person_id=$1 order by l.starts_at');
   await audit(q,p,'privacy:export');
-  return {scope:'emba-pilot' as const,profile,memory,feedback,commitments,leases,inbox,audit:events,groupMemoryReceipts,teamReceipts,teamClaims,handles,eventInterests,asks,askAnswers,reachChoices,whatsappNumber,messages,travel,ideas,calendarFeeds,serviceEvents,joinedCodes};
+  return {scope:'emba-pilot' as const,linkedin,classList,groups,grants,whoLooked,conditions,checkIns,profile,memory,feedback,commitments,leases,inbox,audit:events,groupMemoryReceipts,teamReceipts,teamClaims,handles,eventInterests,asks,askAnswers,reachChoices,whatsappNumber,messages,travel,ideas,calendarFeeds,serviceEvents,joinedCodes};
  });
 }
 
@@ -110,8 +119,63 @@ async function purge(q:Q,personId:string) {
   await q.query("delete from campus_guest_code where code in (select code from campus_code_claim where person_id=$1)",[personId]);
   for(const table of ['campus_attendance','campus_attendance_change','campus_code_claim','campus_code_claim_refused','campus_consent','campus_group_suggestion_member']) await q.query(`delete from ${table} where person_id=$1`,[personId]);
  }
+ // Member control (openspec member-control D7): what groups were allowed to see, who looked, the person's own
+ // details, and the research log's link to them. The class list entry stays with its source, linked to nothing, and the
+ // words of its conditions go; the parsed terms stay as rows with no person.
+ for(const table of ['person_grant','profile_view','deletion_request','campus_linkedin']) await q.query(`delete from ${table} where person_id=$1`,[personId]);
+ await q.query('update emba_ask_event set person_id=null where person_id=$1',[personId]);
+ await q.query('update stated_condition set words=null,words_purged_at=coalesce(words_purged_at,clock_timestamp()) where contact_id in (select id from contact where person_id=$1)',[personId]);
+ await q.query('update contact set person_id=null,linked_at=null where person_id=$1',[personId]);
+ await q.query("update person set name='Member',phone=null,show_name=false where id=$1",[personId]);
  // No stable participant pseudonym is retained in plan history or audit output.
  await q.query('update emba_audit set person_id=null,client_id=null,resource_id=null,lease_id=null where person_id=$1',[personId]);
+}
+
+/** D7: how long a deletion waits before personal details are purged. Signing back in before then undoes it. */
+export const UNDO_DAYS=30;
+/**
+ * Delete with a 30-day undo. At once: hidden from every group (the sign-in identity is revoked, which every group read
+ * requires), every assistant grant revoked, and signed out of Loopd. The caller ends the provider's sessions too.
+ * After UNDO_DAYS `purgeDueDeletions` purges. Signing back in before then undoes it (`enrolClerkAccount`).
+ */
+export async function requestDeletion(db:Db,p:Principal) {
+ return db.tx(async q=>{
+  await q.query('select id from person where id=$1 for update',[p.personId]);
+  await reauthenticated(q,p);
+  await audit(q,p,'privacy:delete');
+  const {rows:[row]}=await q.query<{purgeAt:string}>(`insert into deletion_request(person_id,purge_at) values($1,clock_timestamp()+interval '${UNDO_DAYS} days')
+   on conflict(person_id) do update set purge_at=deletion_request.purge_at returning purge_at as "purgeAt"`,[p.personId]);
+  await q.query('update emba_lease set revoked_at=coalesce(revoked_at,clock_timestamp()) where person_id=$1',[p.personId]);
+  await q.query('update emba_identity set revoked_at=coalesce(revoked_at,clock_timestamp()) where person_id=$1',[p.personId]);
+  return {purgeAt:row.purgeAt};
+ });
+}
+/** Undoes a waiting deletion: the identities it revoked come back. True when there was one. Called on sign-in. */
+export async function undoDeletion(q:Q,personId:string):Promise<boolean> {
+ const {rows:[row]}=await q.query<{requestedAt:string}>('delete from deletion_request where person_id=$1 and purge_at>clock_timestamp() returning requested_at as "requestedAt"',[personId]);
+ if(!row)return false;
+ await q.query('update emba_identity set revoked_at=null where person_id=$1 and revoked_at>=$2',[personId,row.requestedAt]);
+ return true;
+}
+/** The daily job: purges every deletion whose 30 days are up. Returns how many. */
+export async function purgeDueDeletions(db:Db):Promise<number> {
+ const {rows}=await db.query<{person_id:string}>('select person_id from deletion_request where purge_at<=clock_timestamp() order by purge_at limit 200');
+ for(const {person_id} of rows)await db.tx(async q=>{
+  const {rows:still}=await q.query('select 1 from deletion_request where person_id=$1 and purge_at<=clock_timestamp() for update',[person_id]);
+  if(still.length)await purge(q,person_id);
+ });
+ return rows.length;
+}
+/**
+ * D8: the words a member typed for a condition are erased 90 days after its plan closes; the parsed terms stay. A plan
+ * on a want closes with the want; any other plan is counted from when the condition was said. Standing conditions stay.
+ */
+export async function purgeConditionWords(db:Db):Promise<number> {
+ const {rows}=await db.query<{id:string}>(`update stated_condition s set words=null,words_purged_at=clock_timestamp()
+  where s.words is not null and s.plan_key is not null and coalesce(
+   (select i.closed_at from campus_intent i where s.plan_key='want:'||i.id::text),
+   case when s.plan_key like 'want:%' then null else s.shown_at end)<clock_timestamp()-interval '90 days' returning s.id`);
+ return rows.length;
 }
 
 /** Deletes EMBA records only. The shared legacy board identity remains. */

@@ -55,5 +55,5 @@ export function TopBar({ home = '/', on, member = false, plus = false, school = 
 
 /** The groups pages' own links, for the account card: the same on every page that has the bar. */
 export function GroupLinks({ all }: { /** With "How we got here", which the admin's card already has. */ all: boolean }) {
-  return <><Link href="/groups/connections">Assistants</Link><Link href="/groups/reach">Reach</Link>{all && <Link href="/groups/archive">How we got here</Link>}</>;
+  return <><Link href="/groups/me">My information</Link><Link href="/groups/connections">Assistants</Link><Link href="/groups/reach">Reach</Link>{all && <Link href="/groups/archive">How we got here</Link>}</>;
 }

@@ -5,6 +5,8 @@ import { clerkEmailsOf } from '../emba/clerk-identity';
 import { magicToken } from '../tokens';
 import { appUrl } from '../url';
 import { duesReady, peopleIn, runsGroup, scopeSchema, ToolError, toolsReady, type Scope } from './core';
+import { recordViews } from '../people/my-information';
+import { logged } from '../errors/logged';
 
 // Google Sheets (openspec group-tools-shelf, design D4, D5). Loopd makes one private address per group that answers
 // with the roster as a table. The organizer pastes it into a sheet once, inside =IMPORTDATA("..."), and Google reads
@@ -53,6 +55,8 @@ export async function sheetRows(db: Db, token: string, emailsOf: EmailsOf = cler
     join emba_group_address a on a.org_id=t.org_id and a.loop_id=t.loop_id and a.retired_at is null where t.tool='sheet' and t.secret=$1`, [token]);
   if (!scope) return null;
   const people = (await peopleIn(db, scope)).filter(person => person.role !== 'follower'), emails = await emailsOf(db, people.map(person => person.personId));
+  // Each member sees on My information that the group's roster went to a sheet (openspec member-control D6), once a day.
+  await recordViews(db, scope, 'organizer', 'sheet', people.map(person => person.personId)).catch(logged('tools/sheet: recordViews', undefined));
   const { rows: [round] } = await duesReady(db) ? await db.query<{ id: string }>('select id from group_dues where org_id=$1 and loop_id=$2 and ended_at is null', [scope.orgId, scope.loopId]) : { rows: [] };
   const paid = new Map((round ? (await db.query<{ personId: string; way: string; on: string }>(
     "select person_id as \"personId\",way,to_char(paid_at,'YYYY-MM-DD') as \"on\" from group_dues_payment where dues_id=$1 and state='paid'", [round.id])).rows : []).map(row => [row.personId, row]));

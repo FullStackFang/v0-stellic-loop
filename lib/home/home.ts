@@ -5,7 +5,7 @@ import { there } from '../campus/there';
 import { intentsReady } from '../campus/want-plans';
 import { dollars, duesList, duesReady } from '../dues/dues';
 import { canAccessLoop, type Principal } from '../emba/access';
-import { SMALLEST } from '../emba/pilot-metrics';
+import { FLOOR as SHARED_FLOOR, floorRows } from '../people/floor';
 import { listAsks } from '../emba/team-asks';
 import { posts } from '../emba/team-core';
 import { openIdea } from '../emba/team-events';
@@ -19,7 +19,7 @@ export type Scope = { orgId: string; loopId: string };
 const scopeSchema = z.strictObject({ orgId: z.uuid(), loopId: z.uuid() });
 
 /** A count about what members chose to keep is shown only at this many members, so no row describes one person (design D4). */
-export const FLOOR = SMALLEST;
+export const FLOOR = SHARED_FLOOR;
 export const MOST = { needs: 5, wants: 5 } as const;
 /** An event this near is looked at for being short of its number, and an ask this near to closing for being half answered (design D3). */
 const NEAR = { eventDays: 7, askHours: 48, remindDays: 3 } as const;
@@ -159,6 +159,29 @@ export async function membersWant(db: Db, principal: Principal, input: unknown):
     const wants = new Map<string, Want>();
     for (const want of [...ideas, ...posted, ...kept]) { const key = want.title.trim().toLowerCase(), had = wants.get(key); if (!had || want.count > had.count) wants.set(key, want); }
     return [...wants.values()].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title)).slice(0, MOST.wants);
+  });
+}
+
+/** A condition members share, as a count over them ("3 people need at least 5"). Never the words anyone typed. */
+export type ConditionTotal = { people: number; line: string };
+/**
+ * The conditions the group's members set on its open wants (openspec member-control D5), each shown only when at least
+ * FLOOR members share it. A count under the floor is left out, and so is how many were left out.
+ */
+export async function conditionTotals(db: Db, principal: Principal, input: unknown): Promise<ConditionTotal[] | null> {
+  const scope = scopeSchema.parse(input);
+  return db.tx(async q => {
+    if (!await runs(q, principal, scope)) return null;
+    if (!await intentsReady(q)) return [];
+    const { rows } = await q.query<{ kind: 'min' | 'max'; value: number; people: number }>(`select kind,value,count(distinct person_id)::int as people from (
+        select 'min' as kind,m.min_people as value,m.person_id from campus_intent_member m join campus_intent i on i.id=m.intent_id
+         where i.org_id=$1 and i.loop_id=$2 and i.closed_at is null and m.left_at is null and m.min_people>2
+        union all
+        select 'max',m.max_cents,m.person_id from campus_intent_member m join campus_intent i on i.id=m.intent_id
+         where i.org_id=$1 and i.loop_id=$2 and i.closed_at is null and m.left_at is null and m.max_cents is not null) c
+      group by kind,value order by people desc,kind,value`, [scope.orgId, scope.loopId]);
+    return floorRows(rows, row => row.people).slice(0, MOST.wants)
+      .map(row => ({ people: row.people, line: row.kind === 'min' ? `need at least ${row.value} people going` : `can spend at most ${dollars(row.value)}` }));
   });
 }
 

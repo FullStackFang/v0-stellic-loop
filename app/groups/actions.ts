@@ -7,6 +7,7 @@ import { setMemberHandle } from '@/lib/emba/tags';
 import { acceptInvitation, acceptInvitationById, declineInvitation, revokeInvitation } from '@/lib/emba/invitations';
 import { addMemberNow } from '@/lib/emba/add-member';
 import type { PortalResult } from '@/components/emba/portal-types';
+import { applyJoinChoices, joinFields } from '@/lib/people/grants';
 
 const value = (data: FormData, key: string) => String(data.get(key) ?? '');
 async function mutate(run: (principal: NonNullable<Awaited<ReturnType<typeof getPortalPrincipal>>>) => Promise<Partial<PortalResult> | void>): Promise<PortalResult> {
@@ -35,7 +36,15 @@ export async function cancelInvite(_previous: PortalResult, data: FormData): Pro
   return mutate(principal => revokeInvitation(db(), principal, value(data, 'id')));
 }
 export async function acceptInvite(_previous: PortalResult, data: FormData): Promise<PortalResult> {
-  return mutate(principal => data.has('id') ? acceptInvitationById(db(), principal, value(data, 'id')) : acceptInvitation(db(), principal, value(data, 'token')));
+  return mutate(async principal => {
+    if (!data.has('id')) return acceptInvitation(db(), principal, value(data, 'token'));
+    await acceptInvitationById(db(), principal, value(data, 'id'));
+    // Accepted from "What this group will see": record exactly the fields the member left ticked (openspec member-control).
+    if (data.has('choices')) {
+      const { rows: [group] } = await db().query<{ orgId: string; loopId: string }>('select org_id as "orgId",loop_id as "loopId" from emba_invitation where id=$1 and accepted_at is not null', [value(data, 'id')]);
+      if (group) await applyJoinChoices(db(), principal.personId, group, joinFields(data));
+    }
+  });
 }
 export async function declineInvite(_previous: PortalResult, data: FormData): Promise<PortalResult> {
   return mutate(principal => declineInvitation(db(), principal, value(data, 'id')));

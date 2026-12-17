@@ -9,6 +9,8 @@ export type RosterPerson = {
   personId: string; /** Their animal, as on the campus screen. */ face?: string; name: string; role: RoleName; handle: string | null; isYou: boolean;
   /** Their sign-in address, for the owners and organizers to tell people apart. Null when it is not known or not theirs to see. */
   email: string | null;
+  /** The page an owner or organizer opens to see what this member shares with the group (openspec member-control). */
+  profile?: string;
   /** Whether the viewer may change this person's role here. */
   canSetRole: boolean;
   /** `group`: out of the whole top-level group. `role`: out of this group only. null: nothing the viewer may do. */
@@ -96,7 +98,7 @@ export function Roster({ scope, namespace, people, invited, isOwner, canLeave, a
       <div className="lp-mb-rows" ref={frame} tabIndex={0} aria-label="People in the group">
         {seen.map(person => <div className="lp-mb-row" data-row data-open={open === person.personId || undefined} key={person.personId} id={person.isYou ? 'tag' : undefined}>
           <Face id={person.personId} name={person.name} face={person.face} />
-          <span className="lp-mb-who">{person.name}{person.isYou && person.name !== 'You' && <span className="lp-mb-you">You</span>}{person.email && <small>{person.email}</small>}</span>
+          <span className="lp-mb-who">{person.profile ? <a href={person.profile}>{person.name}</a> : person.name}{person.isYou && person.name !== 'You' && <span className="lp-mb-you">You</span>}{person.email && <small>{person.email}</small>}</span>
           <span className="lp-mb-meta">{person.isYou
             ? <label className="lp-mb-tag">@{namespace}/<input key={person.handle ?? ''} defaultValue={person.handle ?? ''} placeholder="your-tag" maxLength={48} pattern="@?[A-Za-z0-9][A-Za-z0-9\-]{1,47}" aria-label="Your tag" disabled={pending}
                 onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}

@@ -5,6 +5,7 @@ import {headers} from 'next/headers';
 import type {Db,Q} from '../db';
 import {authenticate,type Principal} from './access';
 import {cleanName,giveDefaultHandle,nameIfUnnamed,UNNAMED} from './member-name';
+import {undoDeletion} from './privacy';
 
 /** Public issuer comes from the configured publishable key, never a request. */
 export function clerkIssuer():string|null {
@@ -152,7 +153,8 @@ export async function clerkSignIn(database:Db):Promise<{principal:Principal;inAG
 export async function enrolClerkAccount(q:Q,issuer:string,subject:string,name:string|null):Promise<string|null> {
  await q.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify([issuer,subject])]);
  const {rows:[existing]}=await q.query<{personId:string;revokedAt:string|null}>('select person_id as "personId",revoked_at as "revokedAt" from emba_identity where issuer=$1 and subject=$2',[issuer,subject]);
- if(existing?.revokedAt) return null;
+ // A sign-in revoked by a waiting deletion comes back: signing in before its 30 days are up undoes it (member-control D7).
+ if(existing?.revokedAt&&!await undoDeletion(q,existing.personId)) return null;
  const id=existing?.personId??personId(issuer,subject);
  await q.query('select id from person where id=$1 for update',[id]);
  if((await q.query('select 1 from emba_deletion_tombstone where person_id=$1',[id])).rows.length) return null;
@@ -181,4 +183,10 @@ export async function clerkAccountFor(email:string,name:string|null):Promise<str
  if(data.length)throw new Error('That address is on an account that has not verified it.');
  const [firstName,...rest]=(name??'').split(' ');
  return (await client.users.createUser({emailAddress:[email],firstName:firstName||undefined,lastName:rest.join(' ')||undefined,skipPasswordRequirement:true})).id;
+}
+/** Signs a person out on every device: ends each of their sessions with the sign-in provider. Best effort. */
+export async function endProviderSessions(subject:string):Promise<void> {
+ if(!clerkPortalConfigured())return;
+ const client=await clerkClient(),{data}=await client.sessions.getSessionList({userId:subject,status:'active'});
+ for(const session of data)await client.sessions.revokeSession(session.id);
 }

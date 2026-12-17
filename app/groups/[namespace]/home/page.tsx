@@ -12,7 +12,7 @@ import { CUSTOM, animal, animalOf, customFace } from '@/lib/campus/animals';
 import { customFaces } from '@/lib/campus/custom-face';
 import { pickedFaces } from '@/lib/campus/people';
 import { duesReady } from '@/lib/dues/dues';
-import { homeNumbers, membersWant, needsYou, setupSteps, weekNote, type Need, type StepKey } from '@/lib/home/home';
+import { conditionTotals, homeNumbers, membersWant, needsYou, setupSteps, weekNote, type Need, type StepKey } from '@/lib/home/home';
 import { noteModelOn, proFor, writeWeekNote } from '@/lib/home/pro';
 import { gatewayNote } from '@/lib/home/note-writer';
 import { ActionForm } from '@/components/emba/portal-forms';
@@ -76,12 +76,14 @@ export default async function HomePage({ params, searchParams }: { params: Promi
     // The organizer hub (openspec organizer-hub). Null until its migration has run, and then Home is as it was.
     const [open, key, after1] = await Promise.all([openNow(db(), principal, scope).catch(logged('groups/[namespace]/home: openNow', null)),
       keyTool(db(), principal, scope).catch(logged('groups/[namespace]/home: keyTool', null)), nextJob(db(), principal, scope).catch(logged('groups/[namespace]/home: nextJob', null))]);
-    return { numbers, needs, wants, steps, tile, money, picks, made, pro, go, open, key, next: after1 };
+    // Conditions members share, only where three or more share one (openspec member-control D5).
+    const shared = await conditionTotals(db(), principal, scope).catch(logged('groups/[namespace]/home: conditionTotals', null)) ?? [];
+    return { numbers, needs, wants, steps, tile, money, picks, made, pro, go, open, key, next: after1, shared };
   }).catch(logged('groups/[namespace]/home: openGroup', null));
   if (!opened) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, data } = opened;
   if (!data) return <><section className="lt-editor"><h1>Home</h1><p role="alert">Home is for this group&apos;s owners and organizers.</p></section><p><Link href={`${base}/team`}>Back to the group</Link></p></>;
-  const { numbers, wants, steps, tile, money, picks, made, pro, go, open, key, next: offered } = data, { next, members, dues, weeks } = numbers;
+  const { numbers, wants, steps, tile, money, picks, made, pro, go, open, key, next: offered, shared } = data, { next, members, dues, weeks } = numbers;
   // With Open now on the page, an ask is shown there and not again under Needs you (design D2).
   const needs = open ? data.needs.filter(need => need.kind !== 'ask') : data.needs;
   const hub = open && key;
@@ -117,6 +119,7 @@ export default async function HomePage({ params, searchParams }: { params: Promi
         {wants.length ? <div>{wants.map(want => <div className="lp-mb-mini" key={want.title}><div><b>{want.title}</b><span>{want.count === 1 ? '1 wants it' : `${want.count} want it`}</span></div>
           <Link className="lp-mb-quiet gh-plan" href={`${base}/team?tab=plans&name=${encodeURIComponent(want.title)}#new-event`} aria-label={`Plan it: ${want.title}`}>Plan it</Link></div>)}</div>
           : <p className="lp-mb-note">Nothing yet. Ideas members propose, and what three or more of them keep in Loopd, show here.</p>}
+        {shared.length > 0 && <div className="gh-shared">{shared.map(total => <div className="lp-mb-mini" key={total.line}><div><b>{total.people} people</b><span>{total.line}</span></div></div>)}</div>}
       </section>
       <section className="lp-mb-card" aria-labelledby="note-title"><h2 id="note-title">This week&apos;s note</h2>
         <p className="gh-note">{pro?.note ?? note.join(' ')}</p>

@@ -8,6 +8,7 @@ import { rebuildTies } from "@/lib/campus/agent";
 import { suggestGroups } from "@/lib/campus/suggest-groups";
 import { deriveAll } from "@/lib/people/group-profile";
 import { report } from '@/lib/errors/logged';
+import { purgeConditionWords, purgeDueDeletions } from '@/lib/emba/privacy';
 
 // The re-read of linked events fetches one page per event.
 export const maxDuration = 300;
@@ -55,5 +56,10 @@ export async function GET(req: Request) {
   try {
     await deriveAll(q);
   } catch (error) { report('cron daily: group profiles', error); }
+  // Deletions whose 30 days are up are purged, and condition words 90 days after their plan closed (openspec member-control D7, D8).
+  try {
+    await purgeDueDeletions(q);
+    await purgeConditionWords(q);
+  } catch (error) { report('cron daily: member-control purges', error); }
   return Response.json({ idled });
 }

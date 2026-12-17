@@ -16,6 +16,8 @@ import { Arrow, Rings } from '@/components/LoopGlyphs';
 import { mayStartTopLevel } from '@/lib/emba/workspaces';
 import { groupPictureMap } from '@/lib/emba/group-picture';
 import { logged } from '@/lib/errors/logged';
+import { joinPreview, type JoinPreview } from '@/lib/people/grants';
+import { WhatTheyWillSee } from '@/components/people/what-they-see';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,9 +25,10 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday
 // An invitation and the group it becomes share a name, so accepting morphs the plate into its row.
 const morph = (loopId: string) => `lp-group-${loopId}`;
 
-function InviteActions({ invite }: { invite: ReceivedInvitation }) {
+// Accepting shows what the group will see, and records the member's choices (openspec member-control). The page reads each preview first.
+function InviteActions({ invite, preview }: { invite: ReceivedInvitation; preview: JoinPreview | null | undefined }) {
   return <div className="lp-arrival-acts">
-    <ActionForm action={acceptInvite} label="Accept"><input type="hidden" name="id" value={invite.id} /></ActionForm>
+    <ActionForm action={acceptInvite} label="Accept"><input type="hidden" name="id" value={invite.id} />{preview && <><input type="hidden" name="choices" value="1" /><WhatTheyWillSee preview={preview} /></>}</ActionForm>
     <ActionForm action={declineInvite} label="Decline"><input type="hidden" name="id" value={invite.id} /></ActionForm>
   </div>;
 }
@@ -41,6 +44,7 @@ export default async function GroupsPage() {
   }
   const ownerAllowed = mayStartTopLevel(principal), pictures = await groupPictureMap(db(), groups.map(group => group.loopId));
   const [invite, ...moreInvites] = invitations;
+  const previews = new Map(await Promise.all(invitations.map(async each => [each.id, await joinPreview(db(), principal, each).catch(logged('groups: joinPreview', null))] as const)));
   // The archived groups this person may restore. Read only for someone who runs a group; a failure leaves the page without the list.
   const archived: ArchivedGroup[] = ownerAllowed || groups.some(group => group.canStart) ? await listArchivedGroups(db(), principal).catch(logged('groups: listArchivedGroups', [])) : [];
   // One way to start a group, for anyone with a verified email or an owner or organizer of any group: the start page.
@@ -58,7 +62,7 @@ export default async function GroupsPage() {
           <p className="lp-signin-kick">An invitation for you</p>
           <h1 id="invite-title">Join <em>{invite.groupName}.</em></h1>
           <p className="lp-arrival-meta">As {invite.role === 'organizer' || invite.role === 'owner' ? 'an' : 'a'} {invite.role} · Expires {day(invite.expiresAt)} · Only your verified email can accept</p>
-          <InviteActions invite={invite} />
+          <InviteActions invite={invite} preview={previews.get(invite.id)} />
         </div>
         <div className="lp-arrival-art"><Rings inline /></div>
       </section>
@@ -83,7 +87,7 @@ export default async function GroupsPage() {
       <ul className="lp-list">{moreInvites.map(more => <li key={more.id} className="lp-grouprow">
         <ViewTransition name={morph(more.loopId)} share="lp-morph" default="none"><span className="lp-grouptile"><Rings /></span></ViewTransition>
         <div><b>{more.groupName}</b><span className="emba-meta">As {more.role} · Expires {day(more.expiresAt)}</span></div>
-        <InviteActions invite={more} />
+        <InviteActions invite={more} preview={previews.get(more.id)} />
       </li>)}</ul>
     </section>}
 
