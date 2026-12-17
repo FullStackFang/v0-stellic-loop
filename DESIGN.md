@@ -67,8 +67,7 @@ One family across Loopd: **Archivo** (`--font-archivo`, `public/fonts/Archivo.wo
 and width 62 to 125%). Decided 2026-12-17. No other font is loaded, with two exceptions that stay: Source Serif 4
 on club games (the NYT look) and the handwritten signature on `/book`. Share images (`lib/og.tsx` and the
 `opengraph-image` files) draw in Archivo Black, the static file of the same face, because the image renderer cannot
-read a variable font. A canvas names it `Archivo` and waits for `document.fonts.load` before drawing. The old trip
-composer (`/trips/new`, linked from nowhere) still loads Archivo Black; it goes when that page does.
+read a variable font. A canvas names it `Archivo` and waits for `document.fonts.load` before drawing.
 
 | Role | Size | Weight | Width | Tracking |
 |---|---|---|---|---|
@@ -166,4 +165,4 @@ members, resources, assistants on the shell and form styles).
 
 Still on retired looks, and may be cut depending on the app's design (decide before
 redrawing): `/emba` and `/emba/sign-in`, `/b/[slug]` (+ `/new`, `/you`), `/p/[id]`,
-`/trips/new`, `/trips/[id]/edit`, `/trip/[slug]`.
+`/trip/[slug]`.

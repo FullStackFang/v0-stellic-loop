@@ -7,14 +7,13 @@ import {randomBytes} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import {openTestDb,makeBoard,type TestDb} from '@/test/db';
 import {world} from '@/test/world';
-import {createWorkspace} from '@/lib/trip-workspace-store';
 import {issueMagicLink} from '@/lib/tokens';
 import {signSession} from '@/lib/session';
 
 // Opt-in: run through the disposable native runner AFTER the final Next build.
 // This never supplies a first-party EMBA session or a production credential.
 describe.skipIf(process.env.EMBA_PRODUCTION_HTTP_TEST!=='1')('production HTTP legacy boundaries',()=>{
- let t:TestDb,server:ChildProcess,origin:string,cookie:string,slug:string,publicSlug:string,proposalId:string,fileId:string,workspaceId:string,editToken:string,documentId:string,magicPath:string;
+ let t:TestDb,server:ChildProcess,origin:string,cookie:string,slug:string,publicSlug:string,proposalId:string,fileId:string,magicPath:string;
  const canary='PRIVATE_HTTP_CANARY_7fb0',secret=randomBytes(32).toString('hex');
  beforeAll(async()=>{
   const url=new URL(process.env.SUPABASE_TEST_DB_URL??'about:blank');
@@ -30,9 +29,6 @@ describe.skipIf(process.env.EMBA_PRODUCTION_HTTP_TEST!=='1')('production HTTP le
   await t.db.query('insert into trip(board_id,owner_id) values($1,$2)',[w.board.id,owner.id]);
   const {rows:[file]}=await t.db.query<{id:string}>("insert into trip_item(board_id,owner_id,kind,title,shared,filename,file_data) values($1,$2,'document',$3,true,'private.txt',$4) returning id",[w.board.id,owner.id,canary,Buffer.from(canary)]);fileId=file.id;
   await t.db.query('update board set name=$3,pilot_loop_id=$2 where id=$1',[w.board.id,loop.id,canary]);
-  const ws=await createWorkspace(t.db);workspaceId=ws.id;editToken=ws.token;
-  const {rows:[doc]}=await t.db.query<{id:string}>("insert into trip_document(workspace_id,name,mime,file_data) values($1,$2,'text/plain',$3) returning id",[ws.id,canary,Buffer.from(canary)]);documentId=doc.id;
-  await t.db.query('update trip_workspace set pilot_loop_id=$2 where id=$1',[ws.id,loop.id]);
   publicSlug=(await makeBoard(t.db)).slug;
   const probe=createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');
   const port=(probe.address() as {port:number}).port;await new Promise<void>(resolve=>probe.close(()=>resolve()));origin=`http://127.0.0.1:${port}`;
@@ -66,11 +62,7 @@ describe.skipIf(process.env.EMBA_PRODUCTION_HTTP_TEST!=='1')('production HTTP le
   expect(image.headers.get('cache-control')).toContain('no-store');
   expect(Buffer.from(await image.arrayBuffer())).toEqual(Buffer.from(await generic.arrayBuffer()));
  });
- it('rejects old workspace tokens and does not redeem a classified magic link',async()=>{
-  for(const [path,method] of [[`/api/trips/${workspaceId}`,'GET'],[`/api/trips/${workspaceId}`,'POST'],[`/api/trips/${workspaceId}/parse`,'POST'],[`/api/trips/${workspaceId}/documents`,'POST'],[`/api/trips/${workspaceId}/documents/${documentId}`,'GET']] as const){
-   const response=await fetch(origin+path,{method,headers:{authorization:`Bearer ${editToken}`}});
-   expect(response.status,path).toBe(404);expect(await response.text()).not.toContain(canary);
-  }
+ it('does not redeem a classified magic link',async()=>{
   const magic=await fetch(origin+magicPath,{redirect:'manual'});
   expect(new URL(magic.headers.get('location')!,origin).pathname).toBe('/');
   expect(magic.headers.get('set-cookie')??'').not.toMatch(/(?:^|[,;]\s*)qb=/);

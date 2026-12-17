@@ -12,6 +12,5 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
   if (!trip) notFound();
   const me = await viewer(q), items = await tripItems(q, board.id, me?.id ?? null);
   const { rows: [written] } = await q.query<{ id: string; writer: string }>('select id,writer from trip_workspace where board_id=$1', [board.id]);
-  const { rows: documents } = written ? await q.query<{ id: string; name: string }>('select id,name from trip_document where workspace_id=$1 order by created_at', [written.id]) : { rows: [] as { id: string; name: string }[] };
-  return <TripView board={board} trip={trip} items={items} me={me ? { id: me.id, name: me.name } : null} written={written ? { id: written.id, text: written.writer, documents } : null} />;
+  return <TripView board={board} trip={trip} items={items} me={me ? { id: me.id, name: me.name } : null} written={written ? { id: written.id, text: written.writer } : null} />;
 }

@@ -1,14 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { makeBoard, openTestDb, type TestDb } from '@/test/db';
 import { boardBySlug, allBoards } from '../load';
-import { createWorkspace, saveWorkspace, workspace } from '../trip-workspace-store';
-import { emptyTripDraft } from '../trip-draft';
-import { GET, POST } from '@/app/api/trips/[id]/route';
-import { GET as document } from '@/app/api/trips/[id]/documents/[documentId]/route';
 import { GET as file } from '@/app/api/trip/[slug]/files/[id]/route';
 import { POST as upload } from '@/app/api/trip/[slug]/files/route';
-import { POST as parse } from '@/app/api/trips/[id]/parse/route';
-import { POST as uploadDraft } from '@/app/api/trips/[id]/documents/route';
 import { GET as ics } from '@/app/p/[id]/invite.ics/route';
 import { GET as og } from '@/app/p/[id]/og/route';
 import { generateMetadata } from '@/app/b/[slug]/page';
@@ -49,25 +43,6 @@ it('hides explicitly classified boards without changing unrelated public boards'
   expect(await boardBySlug(t.db, pilot.slug)).toBeNull();
   expect((await allBoards(t.db)).map(b => b.id)).toEqual([publicBoard.id]);
   expect(await boardBySlug(t.db, publicBoard.slug)).not.toBeNull();
-});
-
-it.each([false, true])('denies draft, publish, save and document access with old edit token (published=%s)', async published => {
-  const { id, token } = await createWorkspace(t.db);
-  const request = () => new Request('https://loop.test', { headers: { Authorization: `Bearer ${token}` } });
-  const params = Promise.resolve({ id });
-  if (published) expect((await POST(request(), { params })).status).toBe(200);
-  const { rows: [doc] } = await t.db.query<{ id: string }>("insert into trip_document(workspace_id,name,mime,file_data) values ($1,'private-name.txt','text/plain',decode('c2VjcmV0','base64')) returning id", [id]);
-  await t.db.query('update trip_workspace set pilot_loop_id=$2 where id=$1', [id, loop]);
-  expect(await workspace(t.db, id, token)).toBeNull();
-  expect(await saveWorkspace(t.db, id, token, 'overwrite', emptyTripDraft(), {}, 1)).toBe(false);
-  expect((await GET(request(), { params })).status).toBe(404);
-  expect((await POST(request(), { params })).status).toBe(404);
-  expect((await parse(request(), { params })).status).toBe(404);
-  expect((await uploadDraft(request(), { params })).status).toBe(404);
-  const response = await document(request(), { params: Promise.resolve({ id, documentId: doc.id }) });
-  expect(response.status).toBe(404);
-  expect(await response.text()).not.toContain('secret');
-  if (published) expect(await allBoards(t.db)).toEqual([]);
 });
 
 it('rejects public previews, file bytes, actions and low-level primitives for all legacy callers', async () => {
@@ -129,16 +104,10 @@ it('rechecks classification before replaying an already issued OTP', async () =>
   expect((await t.db.query('select * from response where proposal_id=$1', [id])).rows).toEqual([]);
 });
 
-it('inherits board classification into published workspaces and excludes pilot cron writes', async () => {
-  const { id, token } = await createWorkspace(t.db);
-  const request = () => new Request('https://loop.test', { headers: { Authorization: `Bearer ${token}` } });
-  const params = Promise.resolve({ id });
-  await POST(request(), { params });
-  const { rows: [w] } = await t.db.query<{board_id:string}>('select board_id from trip_workspace where id=$1', [id]);
-  await t.db.query('update board set pilot_loop_id=$2 where id=$1', [w.board_id, loop]);
-  await t.db.query("insert into proposal(board_id,title,deadline) values ($1,'Private expired plan','2020-01-01')", [w.board_id]);
-  expect((await GET(request(), { params })).status).toBe(404);
-  expect(await saveWorkspace(t.db, id, token, 'overwrite', emptyTripDraft(), {}, 1)).toBe(false);
+it('excludes classified boards from cron writes, and a classified group cannot be deleted', async () => {
+  const board = await makeBoard(t.db);
+  await t.db.query('update board set pilot_loop_id=$2 where id=$1', [board.id, loop]);
+  await t.db.query("insert into proposal(board_id,title,deadline) values ($1,'Private expired plan','2020-01-01')", [board.id]);
   const result = await cron(new Request('https://loop.test', { headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` } }));
   expect(await result.json()).toEqual({ idled: 0 });
   await expect(t.db.query('delete from emba_loop where id=$1', [loop])).rejects.toThrow();

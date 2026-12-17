@@ -2,7 +2,7 @@
 import { SeatsWord } from '@/components/loading/seats';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, useSyncExternalStore, useTransition, type FormEvent } from 'react';
+import { useState, useTransition, type FormEvent } from 'react';
 import { changeTrip, joinTrip } from '@/actions/trip';
 import { verifyCode } from '@/actions/verifyCode';
 import { IdentityFields, type Ident } from './IdentityFields';
@@ -11,13 +11,12 @@ import { tripDate, type Trip, type TripItem } from '@/lib/trip';
 import './TripView.css';
 
 type Panel = 'activity' | 'arrival' | 'stay' | 'document' | 'settings' | 'signin' | null;
-export function TripView({ board, trip, items, me, written = null }: { board: Board; trip: Trip; items: TripItem[]; me: { id: string; name: string } | null; written?: { id: string; text: string; documents: { id: string; name: string }[] } | null }) {
+export function TripView({ board, trip, items, me, written = null }: { board: Board; trip: Trip; items: TripItem[]; me: { id: string; name: string } | null; written?: { id: string; text: string } | null }) {
   const router = useRouter();
   const [tab, setTab] = useState('Itinerary'), [panel, setPanel] = useState<Panel>(null);
   const [busy, start] = useTransition(), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [stage, setStage] = useState<'identity' | 'code'>('identity');
   const [ident, setIdent] = useState<Ident>({ name: '', phone: '', code: '' });
-  const canEdit = useSyncExternalStore(() => () => {}, () => !!written && !!localStorage.getItem(`loop:trip:edit:${written.id}`), () => false);
   const own = items.filter(i => i.owner_id === me?.id);
   const activities = items.filter(i => i.kind === 'activity');
   const visible = tab === 'My travel' ? own.filter(i => i.kind !== 'activity') : tab === 'Files' ? items.filter(i => i.kind === 'document') : items.filter(i => i.kind !== 'document' && (i.shared || i.owner_id === me?.id));
@@ -73,13 +72,11 @@ export function TripView({ board, trip, items, me, written = null }: { board: Bo
         <div className="lt-ticket"><span>One trip. Your own way there.</span><p>Flights, stays, and the things you’ll do together. Keep it all here.</p>{trip.owner_id === me?.id ? <button onClick={() => open('settings')}>Edit trip details</button> : !me ? <button onClick={() => open('signin')}>Join the trip</button> : <span>Welcome, {me.name}</span>}</div>
       </section>
       <div className="lt-columns">
-        {canEdit && written && <Link className="lt-write-edit" href={`/trips/${written.id}/edit`}>Edit trip draft</Link>}
         <div className="lt-content">
           <div className="lt-toolbar"><nav aria-label='Trip views'>{['Itinerary', 'My travel', 'Files'].map(label => <button key={label} aria-current={tab === label ? 'page' : undefined} onClick={() => { setTab(label); setPanel(null); setError(''); }}>{label}</button>)}</nav><button className="lt-primary" onClick={() => open(tab === 'Files' ? 'document' : tab === 'My travel' ? 'arrival' : 'activity')}>{tab === 'Files' ? 'Upload file' : tab === 'My travel' ? 'Add travel' : '+ Add activity'}</button></div>
           <p className="lt-caption">{tab === 'Itinerary' ? 'The shared plan, with room to do your own thing. Times are local to each place.' : tab === 'My travel' ? 'Your flights, accommodation, and documents. Private unless you choose to share.' : 'Original itineraries, tickets, and useful details. Private files are visible only to you.'}</p>
           {notice && <p className="lt-notice" role='status'>{notice}</p>}
           {tab === 'Itinerary' && written?.text && <p className="lt-written">{written.text}</p>}
-          {tab === 'Files' && !!written?.documents.length && <section className="lt-written-files"><h2>Trip documents</h2>{written.documents.map(doc => <a key={doc.id} href={`/api/trips/${written.id}/documents/${doc.id}`} target="_blank" rel="noreferrer">{doc.name}</a>)}</section>}
           {error && <p className="lt-error" role='alert'>{error}</p>}
           {panel && <section className="lt-editor" aria-label={titles[panel]}><div className="lt-sectionHead"><h2>{titles[panel]}</h2><button onClick={() => { setPanel(null); setError(''); }} disabled={busy}>Cancel</button></div>
             {panel === 'signin' ? <IdentityFields signedIn={false} stage={stage} value={ident} onChange={setIdent} onSubmit={signIn} busy={busy} cta='Send sign-in code' /> : <form onSubmit={submit}>

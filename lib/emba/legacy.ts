@@ -10,12 +10,6 @@ export async function legacyBoardAllowed(q: Q, id: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-export async function legacyWorkspaceAllowed(q: Q, id: string): Promise<boolean> {
-  const { rows } = await q.query<{ board_id: string | null }>(
-    'select board_id from trip_workspace where id::text=$1 and pilot_loop_id is null', [id]);
-  return !!rows[0] && (!rows[0].board_id || await legacyBoardAllowed(q, rows[0].board_id));
-}
-
 export async function legacyProposalAllowed(q: Q, id: string): Promise<boolean> {
   const { rows } = await q.query<{ board_id: string }>('select board_id from proposal where id::text=$1', [id]);
   return !!rows[0] && await legacyBoardAllowed(q, rows[0].board_id);
