@@ -8,6 +8,8 @@ import { groupHref, treeOrder } from '../emba/group-path';
 
 /** The cookie a Home sets so the next sign-in comes back to it. It holds a group's address and nothing else. */
 export const LAST_HOME = 'loopd_home';
+/** The cookie the side panel's switcher sets: the address of the group it showed last, shown again on a page that is no group's. */
+export const PANEL_GROUP = 'loopd_panel';
 /** The two places sign-in went before this change. */
 export const ELSEWHERE = ['/', '/groups'] as const;
 /** The one value of `then` the sign-in pages carry: the person pressed "Start your group". */

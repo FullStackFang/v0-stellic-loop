@@ -28,15 +28,35 @@
 .cs-dock-mk { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-left: -6px; overflow: hidden; border-radius: 9px 9px 9px 3px;
   font-style: normal; font-size: 12.5px; font-weight: 760; color: var(--cs-ink); background: color-mix(in oklch, var(--cs-field) 70%, var(--cs-paper)); }
 .cs-dock-mk img { width: 100%; height: 100%; object-fit: cover; }
-.cs-dock-grp { display: flex; flex-direction: column; gap: 4px; }
-.cs-dock-grp.in { padding-left: 14px; }
-/* the open group's sections, under its name */
-.cs-dock-sub { display: flex; flex-direction: column; gap: 3px; margin: 0 0 4px 19px; padding-left: 10px; box-shadow: inset 2px 0 0 var(--cs-hair); }
-.cs-dock-sub a { display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 99px; font-size: 13.5px; font-weight: 580; color: var(--cs-ink);
-  background: color-mix(in oklch, var(--cs-paper) 40%, transparent); }
-.cs-dock-sub a:hover { background: var(--cs-paper); }
-.cs-dock-sub a[aria-current] { font-weight: 700; background: var(--cs-ink); color: var(--cs-field); }
-.cs-dock .cs-dock-start { align-self: flex-start; margin: 4px 0 0; }
+/* the switcher: a card for the group shown, which opens the picker (openspec group-switcher, mockups-group-picker.html A) */
+.cs-dock-switch { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 12px 9px 9px; border-radius: 18px; text-align: left; color: var(--cs-ink);
+  background: var(--cs-paper); box-shadow: inset 0 0 0 1px var(--cs-hair), var(--cs-soft); cursor: pointer; }
+.cs-dock-switch[aria-expanded=true] { box-shadow: inset 0 0 0 2px var(--cs-ink), var(--cs-soft); }
+.cs-dock-switch .cs-dock-mk, .cs-dock-pk .cs-dock-mk { width: 36px; height: 36px; margin: 0; border-radius: 11px 11px 11px 4px; font-size: 14.5px; }
+.cs-dock-switch > span, .cs-dock-pk > span { flex: 1; min-width: 0; }
+.cs-dock-switch b, .cs-dock-pk b { display: block; font-size: 14.5px; font-weight: 740; line-height: 1.2; overflow-wrap: anywhere; }
+.cs-dock-switch b .cs-seal, .cs-dock-pk b .cs-seal { margin-left: 6px; vertical-align: -3px; }
+.cs-dock-switch small, .cs-dock-pk small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--cs-mute); }
+.cs-dock-ud { flex: none; width: 26px; height: 26px; padding: 7px; border-radius: 99px; background: color-mix(in oklch, var(--cs-ink) 6%, transparent); }
+/* its sections, full rows under it */
+.cs-dock-sub { display: flex; flex-direction: column; gap: 5px; margin: 4px 0 6px; }
+.cs-dock .cs-dock-sub .cs-dock-item[aria-current] { font-weight: 700; color: var(--cs-field); background: var(--cs-ink); box-shadow: none; }
+.cs-dock-ic { flex: none; width: 18px; height: 18px; opacity: .8; }
+.cs-dock-item[aria-current] .cs-dock-ic { opacity: 1; }
+/* the picker, beside the panel where On you opens */
+.cs-dock-pick { position: fixed; z-index: 52; left: 276px; top: 64px; width: 330px; max-height: calc(100dvh - 80px); overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 3px;
+  padding: 10px; border-radius: 22px; background: var(--cs-paper); box-shadow: inset 0 0 0 1px var(--cs-hair), 0 2px 4px color-mix(in oklch, var(--cs-ink) 14%, transparent), 0 28px 50px -18px color-mix(in oklch, var(--cs-ink) 26%, transparent);
+  animation: cs-dock-in .16s var(--cs-ease); }
+.cs-dock-pick::-webkit-scrollbar { display: none; }
+.cs-dock-find { height: 38px; margin-bottom: 4px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-size: 13.5px; color: var(--cs-ink); background: var(--cs-page); }
+.cs-dock-pk { display: flex; align-items: center; gap: 11px; min-height: 48px; padding: 6px 12px 6px 8px; border-radius: 16px; color: var(--cs-ink); background: color-mix(in oklch, var(--cs-field) 8%, var(--cs-paper)); }
+.cs-dock-pk:hover { background: color-mix(in oklch, var(--cs-field) 24%, var(--cs-paper)); }
+.cs-dock-pk[aria-current] { background: color-mix(in oklch, var(--cs-field) 36%, var(--cs-paper)); }
+.cs-dock-pk.in { margin-left: 24px; }
+.cs-dock-pk.in .cs-dock-mk { width: 28px; height: 28px; font-size: 12px; }
+.cs-dock-pk .cs-oy-n { min-width: 22px; height: 22px; padding: 0 6px; font-size: 12.5px; animation: none; }
+.cs-dock-pick .cs-dock-label { margin: 8px 4px 2px; }
+.cs-dock-pick-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 10px; box-shadow: 0 -1px 0 var(--cs-hair); }
 .cs-dock-links { display: flex; flex-direction: column; gap: 5px; }
 .cs-dock-links a[aria-current] { font-weight: 700; }
 /* the foot: Assistants, Ink, the account */
@@ -67,6 +87,8 @@
   .cs-dock-body { display: none; }
   .cs-dock[data-open] .cs-dock-body { display: flex; position: fixed; z-index: 51; top: 60px; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(20px + env(safe-area-inset-bottom));
     background: color-mix(in oklch, var(--cs-field) 30%, var(--cs-page)); animation: cs-dock-in .2s var(--cs-ease); }
+  /* the picker is a sheet from below */
+  .cs-dock-pick { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 75dvh; padding: 14px 12px calc(18px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; }
   .cs-dock .cs-oy-drop, .cs-dock .cs-acct .cs-lvl { left: 12px; right: 12px; top: 70px; bottom: auto; width: auto; max-width: none; max-height: calc(100dvh - 84px); overflow-y: auto; scrollbar-width: none; }
 }
 @keyframes cs-dock-in { from { opacity: 0; transform: translateY(-6px); } }
