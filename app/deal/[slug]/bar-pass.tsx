@@ -65,8 +65,10 @@ const load = (src: string) => new Promise<HTMLImageElement>((done, fail) => { co
 /** The card as one picture, drawn on this phone: the headline, the code, who it is and where. */
 async function savePicture(p: BarPassProps) {
   const W = 1080, H = 1500, c = document.createElement('canvas'), x = c.getContext('2d')!;
+  // The page's one font (Archivo): made ready before it is drawn, else the canvas falls back unseen.
+  await Promise.all([800, 600].map(weight => document.fonts?.load(`${weight} 40px Archivo`).catch(() => null)));
   c.width = W; c.height = H;
-  const word = (text: string, y: number, size: number, weight = 800) => { x.font = `${weight} ${size}px system-ui, -apple-system, sans-serif`; x.textAlign = 'center'; x.fillStyle = '#0d2240'; x.fillText(text, W / 2, y); };
+  const word = (text: string, y: number, size: number, weight = 800) => { x.font = `${weight} ${size}px Archivo, system-ui, sans-serif`; x.textAlign = 'center'; x.fillStyle = '#0d2240'; x.fillText(text, W / 2, y); };
   x.fillStyle = '#eaff55'; x.fillRect(0, 0, W, H);
   word(p.headline, 170, 112); word(p.dated, 245, 42, 600);
   const box = 820, left = (W - box) / 2, top = 330;

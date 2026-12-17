@@ -29,7 +29,7 @@ body:has(.sp) .sitenav { display: none; }
 .sp-acts { display: flex; flex-wrap: wrap; gap: 10px; }
 .cs .sp-acts .cs-btn:not(.go):hover { background: var(--cs-paper); translate: -1px -1px; box-shadow: 0 0 0 1.5px var(--cs-ink) inset, 3px 3px 0 var(--cs-field-shadow); }
 .cs .sp-acts .cs-btn.go { box-shadow: 0 0 0 1.5px var(--cs-on-ink) inset, 3px 3px 0 var(--cs-field-shadow); }
-.sp-code { gap: 10px; background: var(--cs-stub); font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; font-size: 13.5px; letter-spacing: 0; }
+.sp-code { gap: 10px; background: var(--cs-stub); font-family: var(--font-archivo), Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; font-size: 13.5px; letter-spacing: 0; }
 .sp-code b { padding-left: 10px; border-left: 1.5px solid var(--cs-ink); font-family: var(--font-archivo), Archivo, system-ui, sans-serif; font-weight: 640; letter-spacing: -0.012em; }
 /* a hint is a bubble that overlaps the plate it is about */
 .sp-hint { position: absolute; left: 26px; bottom: -13px; padding: 4px 14px 5px; border-radius: 99px; background: var(--cs-field); color: var(--cs-ink); box-shadow: inset 0 0 0 1.5px var(--cs-ink); font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; }

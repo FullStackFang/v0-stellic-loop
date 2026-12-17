@@ -63,12 +63,23 @@ Rules:
 
 ## Type
 
-One family: **Archivo** (`--font-archivo`, local variable font), weights 400 to 600.
-- Body 14 to 15px, line-height 1.45, tracking −0.02em, `tabular-nums` everywhere.
-- Headings weight 480 to 520, tracking −0.035em; display (plate headlines) −0.055em,
-  line-height 0.95, max-width about 10ch.
+One family across Loopd: **Archivo** (`--font-archivo`, `public/fonts/Archivo.woff2`, variable weight 100 to 900
+and width 62 to 125%). Decided 2026-12-17. No other font is loaded, with two exceptions that stay: Source Serif 4
+on club games (the NYT look) and the handwritten signature on `/book`. Share images (`lib/og.tsx` and the
+`opengraph-image` files) draw in Archivo Black, the static file of the same face, because the image renderer cannot
+read a variable font. A canvas names it `Archivo` and waits for `document.fonts.load` before drawing. The old trip
+composer (`/trips/new`, linked from nowhere) still loads Archivo Black; it goes when that page does.
+
+| Role | Size | Weight | Width | Tracking |
+|---|---|---|---|---|
+| Display (landing, sign-in, campus headlines) | clamp 30 to 60px, line-height 0.95 to 1.05 | 800 to 860 | 112 to 118% | −0.035 to −0.055em |
+| Organizer headings (groups, Home, Tools) | 20 to 32px | 480 to 520 | 100% | −0.035em |
+| Body | 14 to 15px, line-height 1.45 | 400 to 640 | 100% | −0.02em |
+| Meta | 12.5 to 13.5px, in `--muted` | 400 to 540 | 100% | 0 |
+| Handles and record numbers (`--mono`) | 12.5px | 400 to 540 | 100% | 0, `tabular-nums` |
+
+- `tabular-nums` everywhere figures line up. No monospace: `--mono` is Archivo.
 - Two-tone headline: aqua, with the last phrase in lime (`<em>`), on teal only.
-- Meta 12.5 to 13.5px in `--muted`. Mono (`--mono`) only for record numbers and handles.
 - No all-caps labels, no tracked-out eyebrows. A kicker is sentence case in aqua with a lime dot.
 
 ## Shape and space

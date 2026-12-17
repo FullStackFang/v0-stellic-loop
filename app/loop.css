@@ -15,7 +15,8 @@ body:has(.lp){display:block;place-items:normal;padding:0;background:oklch(96.2% 
   --on-dark:oklch(99.4% 0.003 230); --on-dark-78:oklch(99.4% 0.003 230 / .78); --on-dark-66:oklch(99.4% 0.003 230 / .66);
   --float:0 14px 32px -14px oklch(35.4% 0.095 252 / .28),0 2px 6px oklch(35.4% 0.095 252 / .08);
   --r-lg:24px 24px 24px 6px; --r-md:16px 16px 16px 4px; --pill:56px; --ease:cubic-bezier(.22,1,.36,1);
-  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  /* Handles and record numbers: Archivo with even figures, no monospace (one font, DESIGN.md Type). */
+  --mono:var(--font-archivo),Archivo,system-ui,sans-serif;
   --lp-ring-bg:var(--canvas);
   min-height:100dvh;background:var(--canvas);color:var(--navy);
   font-family:var(--font-archivo),system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.45;letter-spacing:-.02em;font-variant-numeric:tabular-nums;
