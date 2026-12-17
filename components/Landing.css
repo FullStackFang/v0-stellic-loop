@@ -262,3 +262,24 @@ html:has(.ld)::-webkit-scrollbar, body:has(.ld)::-webkit-scrollbar { display: no
   .ld .vn .c > b { font-size: 12.5px; height: 27px; padding: 0 10px; }
   .ld .vn .ask { width: 124px; padding: 9px 11px; } .ld .vn .ask strong { font-size: 14px; } .ld .vn .ask em { font-size: 12px; }
 }
+
+/* Sign-in for organizers (components/SignInDoor.tsx): one card on the landing page’s ground. */
+.ld.sid { display: flex; flex-direction: column; }
+.ld .sid-main { flex: 1; display: grid; place-items: center; padding: 48px 20px 72px; }
+.ld .sid-card { display: grid; justify-items: center; gap: 14px; width: min(460px, 100%); padding: 36px 28px 28px; border-radius: 28px; text-align: center; background: var(--paper); box-shadow: inset 0 1px 0 oklch(100% 0 0 / .9), var(--lift-hi); }
+.ld .sid-mark { display: block; width: 56px; height: 56px; padding: 8px; border-radius: 16px 16px 16px 4px; background: var(--page); color: var(--ink); }
+.ld .sid-mark svg { display: block; width: 100%; height: 100%; }
+.ld .sid-mark svg g path { stroke-width: 2.2; }
+.ld .sid-card h1 { font-size: clamp(30px, 4vw, 40px); font-weight: 820; line-height: 1.05; }
+.ld .sid-card > p { max-width: 26em; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+.ld .sid-in.cs { width: 100%; min-height: 0; margin-top: 6px; padding: 0; text-align: left; background: none; }
+.ld.sid .ld-bar .end .pill:first-child { display: inline-flex; }
+.ld .sid-in .cs-door-in { box-shadow: none; background: none; }
+.ld .sid-in .cs-door-in-top { display: none; }
+.ld .sid-in .cs-door-in-body { padding: 0; }
+.ld .sid-card { position: relative; padding-bottom: 48px; }
+.ld .sid-card .sid-in .cs-door-in { position: static; }
+.ld .sid-card .sid-in .cs-door-in .cl-footer { top: auto; bottom: 14px; left: 0; right: 0; display: flex; justify-content: center; }
+.ld .sid-free { display: grid; gap: 4px; width: 100%; padding: 14px 16px; border-radius: 16px; text-align: left; background: color-mix(in oklch, var(--field) 22%, var(--paper)); }
+.ld .sid-free small { font-size: 13px; color: var(--ink-2); }
+.ld .sid-free b { font-size: 15px; font-weight: 680; line-height: 1.35; }

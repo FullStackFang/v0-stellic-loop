@@ -16,6 +16,8 @@ import './Landing.css';
  */
 
 const SIGN_IN = '/sign-in';
+/** Sign-up for someone who came to start a group: after it, the start page (openspec after-sign-in, D2). */
+const START = '/sign-in?then=start';
 type View = 'home' | 'clubs' | 'pricing' | 'faq';
 const VIEWS: View[] = ['home', 'clubs', 'pricing', 'faq'];
 /** The headline's role, in a school's colours each. */
@@ -161,7 +163,7 @@ export function Landing() {
           <div className="tab"><a href="#pricing" aria-current={view === 'pricing' ? 'page' : undefined}>Pricing</a></div>
           <Menu menu={MENUS[2]} open={open === MENUS[2].label} setOpen={setOpen} />
         </nav>
-        <div className="end"><Link className="pill sm" href={SIGN_IN}>Sign up</Link><Link className="pill sm go" href={SIGN_IN}>Log in</Link></div>
+        <div className="end"><Link className="pill sm" href={START}>Sign up</Link><Link className="pill sm go" href={SIGN_IN}>Log in</Link></div>
       </div></header>
 
       <main data-view="home" className={on('home')}>
@@ -175,7 +177,7 @@ export function Landing() {
               <li><i><svg viewBox="0 0 20 20" fill="none" strokeWidth={1.8}><path d="M3 10h4l2 4 3-8 2 4h3" /></svg></i>Track every ask until it’s done.</li>
               <li><i><svg viewBox="0 0 20 20" fill="none" strokeWidth={1.8}>{BUBBLE}</svg></i>Let your assistant do the chasing.</li>
             </ul>
-            <div className="ctas"><Link className="pill go" href={SIGN_IN}>Start your group</Link><a className="pill" href="#clubs">See the tools</a></div>
+            <div className="ctas"><Link className="pill go" href={START}>Start your group</Link><a className="pill" href="#clubs">See the tools</a></div>
           </div>
           <div className="stage">
             <div className="drift" aria-hidden="true">
@@ -197,7 +199,7 @@ export function Landing() {
           <h2>Your members are asking their agents</h2>
           <p>A website made a group visible to people. Now people hand errands to AI agents, and an agent finds only your group’s name. Loopd gives your group something agents can read and act on.</p>
           <p className="type">what’s on this weekend at <b>{typed}</b><i /></p>
-          <div className="ctas"><Link className="pill go" href={SIGN_IN}>Give your group an assistant</Link><a className="pill" href="#clubs/assistant">How the assistant works</a></div>
+          <div className="ctas"><Link className="pill go" href={START}>Give your group an assistant</Link><a className="pill" href="#clubs/assistant">How the assistant works</a></div>
         </div></div></section>
 
         <section className="block" id="layers" style={{ paddingTop: 0 }}><div className="wrap"><div className="ld-head">
@@ -251,13 +253,13 @@ export function Landing() {
         <section className="close"><div className="wrap"><div className="closer">
           <h2>A team for your <span>{GROUPS[group]}</span></h2>
           <p>Keep people, and their agents, in the loop.</p>
-          <Link className="pill go" href={SIGN_IN}>Start your group</Link></div></div></section>
+          <Link className="pill go" href={START}>Start your group</Link></div></div></section>
       </main>
 
       <main data-view="clubs" className={on('clubs')}>
         <section className="ph glow"><div className="wrap"><span className="chip">For organizers</span><h1>Run your group without the chasing</h1>
           <p>Your group gets a home on Loopd, on top of the tools it already uses. Pick the jobs that eat your week and pin them.</p>
-          <div className="ctas"><Link className="pill go" href={SIGN_IN}>Start your group</Link><a className="pill" href="#pricing/orgs">For organizations</a></div></div></section>
+          <div className="ctas"><Link className="pill go" href={START}>Start your group</Link><a className="pill" href="#pricing/orgs">For organizations</a></div></div></section>
         <section className="block" id="tools" style={{ paddingTop: 40 }}><div className="wrap">
           <div className="ld-head"><h2>Ready-made jobs</h2><p>One tool for each job. Pin the one you use most and Loopd puts it first.</p></div>
           <div className="tracks">
@@ -280,7 +282,7 @@ export function Landing() {
         </div></section>
         <section className="block tint" id="members"><div className="wrap"><div className="ld-head"><span className="chip">Your members’ data</span><h2>Members keep control of their own information</h2>
           <p>Each member can see what Loopd holds about them, edit it, export it and delete it. Organizers see what members choose to share.</p>
-          <div className="ctas"><Link className="pill go" href={SIGN_IN}>Start your group</Link><a className="pill" href="#faq/privacy">How privacy works</a></div></div></div></section>
+          <div className="ctas"><Link className="pill go" href={START}>Start your group</Link><a className="pill" href="#faq/privacy">How privacy works</a></div></div></div></section>
       </main>
 
       <main data-view="pricing" className={on('pricing')}>
@@ -292,7 +294,7 @@ export function Landing() {
               <Link className="pill" href={SIGN_IN}>Join a group</Link></div>
             <div className="plan mid"><h3>Organizers</h3><div className="price"><b>$0</b><span>this spring</span></div>
               <ul><li><Tick />Every tool</li><li><Tick />Your group’s assistant</li><li><Tick />Home with every open ask</li></ul>
-              <Link className="pill go" href={SIGN_IN}>Start your group</Link></div>
+              <Link className="pill go" href={START}>Start your group</Link></div>
             <div className="plan"><h3>Organizations</h3><div className="price"><b>Let’s talk</b><span>for groups with a budget</span></div>
               <ul><li><Tick />Alumni chapters</li><li><Tick />Professional associations</li><li><Tick />Every chapter or committee on one platform</li></ul>
               <a className="pill" href="#pricing/orgs">Talk to us</a></div>

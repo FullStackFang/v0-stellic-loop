@@ -18,6 +18,8 @@ export type ListGroup = {
   canArchive: boolean;
   /** The picture the group wears, when one has been drawn and kept. */
   picture?: string;
+  /** How many things in it wait on the person (openspec after-sign-in). */
+  waits?: number;
 };
 const names = new Intl.ListFormat('en', { type: 'conjunction' });
 const chevron = <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6l4 4 4-4" /></svg>;
@@ -39,7 +41,7 @@ export function GroupList({ groups }: { groups: ListGroup[] }) {
           <Link className="lp-grouprow" href={group.href} data-menu={group.canRename || undefined}>
             {/* eslint-disable-next-line @next/next/no-img-element -- a drawing served from the database at its own address */}
             <span className={`lp-grouptile ${group.picture ? 'gp-has' : ''}`}>{group.picture ? <img src={groupPictureSrc(group.picture)} alt="" /> : <Rings />}</span>
-            <div><b>{group.name}</b><span className="lp-handle">{group.handle}</span>{shut && <span className="lp-handle"> · {inside.length} inside</span>}</div>
+            <div><b>{group.name}</b><span className="lp-handle">{group.handle}</span>{shut && <span className="lp-handle"> · {inside.length} inside</span>}{!!group.waits && <span className="lp-handle"> · <em>{group.waits} on you</em></span>}</div>
             <span className="lp-go"><Arrow /></span>
           </Link>
         </ViewTransition>

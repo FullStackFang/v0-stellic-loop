@@ -48,8 +48,9 @@ describe('the door', () => {
     expect(screen.getByRole('heading', { level: 1, name: /^A team for every club president\.$/ })).toBeInTheDocument();
     for (const name of ['Product', 'For organizers', 'Resources']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '#pricing');
-    for (const name of ['Sign up', 'Log in']) expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/sign-in');
-    expect(screen.getAllByRole('link', { name: 'Start your group' }).every(link => link.getAttribute('href') === '/sign-in')).toBe(true);
+    expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/sign-in');
+    expect(screen.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/sign-in?then=start');
+    expect(screen.getAllByRole('link', { name: 'Start your group' }).every(link => link.getAttribute('href') === '/sign-in?then=start')).toBe(true);
     // The examples say they are examples; the closing line is the pitch's.
     expect(screen.getByText(/These three are examples, not real groups/)).toBeInTheDocument();
     expect(screen.getByText('Keep people, and their agents, in the loop.')).toBeInTheDocument();
@@ -59,10 +60,10 @@ describe('the door', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Free while we start' }).closest('main')).toHaveClass('on');
     act(() => { location.hash = ''; dispatchEvent(new HashChangeEvent('hashchange')); });
   });
-  it('/sign-in shows the pitch, a few of this week\'s events with no people, and the sign-in card', async () => {
+  it('the ticket door shows the pitch, a few of this week\'s events with no people, and the sign-in card', async () => {
     const [cornell] = (await listCampuses(t.db)).filter(campus => campus.slug === 'cornell');
     await addHandListing(t.db, { campusId: cornell.id, title: 'Blitz night', host: 'Chess Club', startsAt: new Date(Date.now() + 3 * 3600000).toISOString() });
-    render(await drawn(Promise.resolve(SignInPage())));
+    render(await DoorPage({ routing: 'path' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Go together at Cornell.');
     expect(screen.getByText('Blitz night')).toBeInTheDocument();
     // The foot is there too, in the colours of the school on the ticket, with the small print and no colours to pick.
@@ -76,7 +77,7 @@ describe('the door', () => {
   it('the ticket can be tried: two presses fill the seats and unlock the reward, and a seat can be given up', async () => {
     const [cornell] = (await listCampuses(t.db)).filter(campus => campus.slug === 'cornell');
     await addHandListing(t.db, { campusId: cornell.id, title: 'Blitz night', host: 'Chess Club', startsAt: new Date(Date.now() + 3 * 3600000).toISOString() });
-    render(await drawn(Promise.resolve(SignInPage())));
+    render(await DoorPage({ routing: 'path' }));
     // No reward was entered for this event, so the one shown says it is an example.
     expect(screen.getByText('For example, a group of 3 gets')).toBeInTheDocument();
     expect(screen.getByText('2 more and it unlocks')).toBeInTheDocument();
@@ -88,7 +89,7 @@ describe('the door', () => {
     expect(screen.getByText('2 more and it unlocks')).toBeInTheDocument();
   });
   it('a school with nothing on this week shows a ticket that says it is an example', async () => {
-    render(await drawn(Promise.resolve(SignInPage())));
+    render(await DoorPage({ routing: 'path' }));
     expect(screen.getByText('Example')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'I’m in' })).toBeInTheDocument();
   });
@@ -124,7 +125,24 @@ describe('the door', () => {
     await makeClub(t.db, { principal: owner, personId: owner.personId, admin: true }, { cohort: 'emba-nyc-2027', name: 'EMBA NYC 2027', namespace: 'emba-nyc-2027' });
     await expect(withPortalTestSession(await signedIn('Jo', 'jo@gmail.com'), () => FrontDoor())).rejects.toEqual(sentTo('/groups/emba-nyc-2027/games'));
   });
-  it('/sign-in is the same door', async () => {
+  it('/sign-in speaks to organizers: Welcome back, or Start your group when they came to start one (openspec after-sign-in)', async () => {
+    render(await drawn(SignInPage({ searchParams: Promise.resolve({}) })));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Welcome back$/);
+    expect(screen.getByRole('link', { name: 'Start your group' })).toHaveAttribute('href', '/sign-in?then=start');
+    expect(screen.queryByText('Free for organizers and members')).toBeNull();
+    cleanup();
+    render(await drawn(SignInPage({ searchParams: Promise.resolve({ then: 'start' }) })));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Start your group$/);
+    expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/sign-in');
+    expect(screen.getByText('Free for organizers and members')).toBeInTheDocument();
+    // No ticket here.
+    expect(screen.queryByRole('button', { name: 'I’m in' })).toBeNull();
+    cleanup();
+    // Any other value is not read.
+    render(await drawn(SignInPage({ searchParams: Promise.resolve({ then: '/c/admin' }) })));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Welcome back$/);
+  });
+  it('the ticket door has its own sign-in card', async () => {
     render(await DoorPage({ routing: 'path' }));
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^Sign in$/);
   });
@@ -136,12 +154,12 @@ describe('the door', () => {
       expect(kept.asked.get('door-pitch')).toEqual({ revalidate: 60 });
       const [cornell] = (await listCampuses(t.db)).filter(campus => campus.slug === 'cornell');
       await addHandListing(t.db, { campusId: cornell.id, title: 'Blitz night', host: 'Chess Club', startsAt: new Date(Date.now() + 3 * 3600000).toISOString() });
-      render(await drawn(Promise.resolve(SignInPage())));
+      render(await DoorPage({ routing: 'path' }));
       expect(screen.getByText('Blitz night')).toBeInTheDocument();
       cleanup();
       // Posted after the first visit: not read again until the minute is up.
       await addHandListing(t.db, { campusId: cornell.id, title: 'Board games', host: 'Games Club', startsAt: new Date(Date.now() + 2 * 3600000).toISOString() });
-      render(await drawn(Promise.resolve(SignInPage())));
+      render(await DoorPage({ routing: 'path' }));
       expect(screen.getByText('Blitz night')).toBeInTheDocument();
       expect(screen.queryByText('Board games')).toBeNull();
     });
@@ -153,7 +171,7 @@ describe('the door', () => {
       expect(JSON.parse(JSON.stringify(tickets))).toEqual(tickets);
     });
     it('still sends a signed-in member on to their campus', async () => {
-      await drawn(Promise.resolve(SignInPage()));
+      await DoorPage({ routing: 'path' });
       await expect(withPortalTestSession(await signedIn('Noor', 'noor@stern.nyu.edu'), () => FrontDoor())).rejects.toEqual(sentTo('/c/nyu'));
     });
   });

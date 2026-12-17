@@ -12,6 +12,9 @@ import { GroupList } from './group-list';
 import { restoreGroupAction } from './organize-actions';
 import { InvitationLink } from './invitation-link';
 import { InvitationPaste } from './invitation-paste';
+import { DOODLES_PAGE } from '@/lib/campus/doodles';
+import { waitingFirst } from '@/lib/home/landing';
+import { onYouRead } from '@/app/c/on-you';
 import { Arrow, Rings } from '@/components/LoopGlyphs';
 import { mayStartTopLevel } from '@/lib/emba/workspaces';
 import { groupPictureMap } from '@/lib/emba/group-picture';
@@ -42,6 +45,9 @@ export default async function GroupsPage() {
   } catch {
     return <section className="lt-editor"><h1>Groups unavailable</h1><p role="alert">Your access may have changed. Reload to try again.</p></section>;
   }
+  // What waits on the person in each group, from the bar's own read (shared within the page view): those groups come first.
+  const waits = new Map(((await onYouRead().catch(logged('groups: onYouRead', null)))?.mine ?? []).map(group => [group.id, group.on] as const));
+  groups = waitingFirst(groups, waits);
   const ownerAllowed = mayStartTopLevel(principal), pictures = await groupPictureMap(db(), groups.map(group => group.loopId));
   const [invite, ...moreInvites] = invitations;
   const previews = new Map(await Promise.all(invitations.map(async each => [each.id, await joinPreview(db(), principal, each).catch(logged('groups: joinPreview', null))] as const)));
@@ -70,10 +76,12 @@ export default async function GroupsPage() {
     : groups.length === 0 ? <section className="lp-arrival" aria-labelledby="wait-title">
       <div>
         <p className="lp-signin-kick">Signed in</p>
-        <h1 id="wait-title">{first ? <>Start <em>your group.</em></> : <>Waiting for <em>your invitation.</em></>}</h1>
-        <p className="lp-arrival-meta">{first ? 'Name it, drop in what the group needs, and invite people. Invited to someone else’s group? Paste the link here.' : 'Groups are invite-only. When someone invites your email, it shows up right here. Got the link already? Paste it.'}</p>
-        {first && <p><Link className="lp-ng-create" href="/groups/new">Start your group</Link></p>}
+        {/* Not in a group yet (openspec after-sign-in): start one, or open the invitation; the games one row down. */}
+        <h1 id="wait-title">{first ? <>Start <em>your group.</em></> : <>You’re not in a group <em>yet.</em></>}</h1>
+        <p className="lp-arrival-meta">{first ? 'Name it, drop in what the group needs, and invite people. Invited to someone else’s group? Paste the link here.' : ownerAllowed ? 'Start your own, or wait for an invitation: when someone invites your email, it shows up right here. Got the link already? Paste it.' : 'Groups are invite-only. When someone invites your email, it shows up right here. Got the link already? Paste it.'}</p>
+        {ownerAllowed && <p><Link className="lp-ng-create" href="/groups/new">Start your group</Link></p>}
         <InvitationPaste />
+        {!first && <p className="lp-arrival-meta">While you wait: <Link className="lp-btn" href={DOODLES_PAGE}>Play the games</Link></p>}
       </div>
       <div className="lp-arrival-art"><Rings inline /></div>
     </section>
@@ -93,14 +101,14 @@ export default async function GroupsPage() {
 
     {groups.length > 0 ? <section className="lp-section" aria-labelledby="list-title">
       <div className="lp-sechead"><h2 id="list-title">{invite ? 'Your groups' : 'Groups'} <span>{groups.length}</span></h2>{create}</div>
-      <GroupList groups={groups.map(group => ({ id: group.loopId, parent: group.parentLoopId, orgId: group.orgId, depth: group.depth, name: group.orgName, handle: groupHandle(group), href: groupHref(group), canRename: group.canStart, canArchive: group.canArchive, picture: pictures[group.loopId] }))} />
+      <GroupList groups={groups.map(group => ({ id: group.loopId, parent: group.parentLoopId, orgId: group.orgId, depth: group.depth, name: group.orgName, handle: groupHandle(group), href: groupHref(group), canRename: group.canStart, canArchive: group.canArchive, picture: pictures[group.loopId], waits: waits.get(group.loopId) ?? 0 }))} />
       <InvitationLink />
     </section>
     : <section className="lp-help" aria-label="If your invitation hasn't arrived">
       <div><b>Invited at another email?</b><p>Sign out from your account menu and sign in with that one. An invitation only opens for the address it went to.</p></div>
       <div><b>Connect your assistant now</b><p>It can reach each group once you join and grant it access.</p><Link href="/groups/connections">Assistants</Link></div>
-      {ownerAllowed && !first ? <div><b>Running a group?</b><p>Start one, drop in what it needs and invite people.</p>{create}</div>
-        : <div><b>Who sends invitations?</b><p>The person who runs your group, from the group’s Members page.</p></div>}
+      {/* Starting a group is on the plate above; here only who sends invitations. */}
+      <div><b>Who sends invitations?</b><p>The person who runs your group, from the group’s Members page.</p></div>
       {invite && <InvitationLink />}
     </section>}
 

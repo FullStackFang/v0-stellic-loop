@@ -37,10 +37,12 @@ it('reads only a real invitation link out of what is pasted', () => {
   expect(tokenFrom('abcdefghij_KLMNOP-1234')).toBeNull();
 });
 
-it('with nothing to accept, the plate waits for an invitation and takes a pasted link', async () => {
+it('in no group with nothing to accept: not in a group yet, start one, paste a link, or the games one row down (openspec after-sign-in)', async () => {
   const me = await person('me@example.test');
   await view(me);
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Waiting for your invitation.');
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('You’re not in a group yet.');
+  expect(screen.getByRole('link', { name: 'Start your group' })).toHaveAttribute('href', '/groups/new');
+  expect(screen.getByRole('link', { name: 'Play the games' })).toHaveAttribute('href', '/c/doodles');
   const accept = screen.getByRole('button', { name: 'Accept' });
   expect(accept).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Invitation link'), { target: { value: 'https://loop.example/groups#invite=abcdefghij_KLMNOP-1234' } });

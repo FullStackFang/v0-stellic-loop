@@ -26,8 +26,10 @@ const still = () => () => {};
  * On the front door the page's colours belong to the ticket: there `kit` is the school showing, and `onSpot` is told
  * which school the email is at (or none) in place of the card setting the colours itself.
  * On a page that someone signs in from without leaving it (a poll), `back` is that page: signing in lands there.
+ * `start`: the person pressed "Start your group" and lands on the start page (openspec after-sign-in, D2). `plain`: the
+ * page around the card says what it is for, so the card draws no heading of its own.
  */
-export function DoorSignIn({ schools, routing, configured, kit, onSpot, back }: { schools: School[]; routing: 'hash' | 'path'; configured: boolean; kit?: string; onSpot?: (slug: string | null) => void; back?: string }) {
+export function DoorSignIn({ schools, routing, configured, kit, onSpot, back, start = false, plain = false }: { schools: School[]; routing: 'hash' | 'path'; configured: boolean; kit?: string; onSpot?: (slug: string | null) => void; back?: string; start?: boolean; plain?: boolean }) {
   const [slug, setSlug] = useState(''), [seen, setSeen] = useState(''), card = useRef<HTMLDivElement>(null), last = useRef('');
   const [byEmail, setByEmail] = useState(false);
   // Read from the address in the browser only: the server draws the usual words.
@@ -49,12 +51,13 @@ export function DoorSignIn({ schools, routing, configured, kit, onSpot, back }: 
   useEffect(() => { const again = setInterval(read, 500); return () => clearInterval(again); });
   const ink = (KITS.find(each => each.slug === (kit ?? slug)) ?? KITS[0]).ink;
   const label = { fontSize: 0, '&::before': { content: `"${school ? `${school.name} email` : 'Email'}"`, fontSize: '13px', fontWeight: 600 } };
+  const after = `/groups/start?else=/${start ? '&then=start' : ''}`;
   const shared = {
     // Google shows its list of accounts every time. Left to itself it signs in with the one the browser last used, and a
     // student with a personal account beside their school one lands on the wrong one without being asked.
     oidcPrompt: 'select_account',
-    // Someone who runs a group starts on its Home (openspec organizer-hub, D6); everyone else on '/' as before.
-    fallbackRedirectUrl: '/groups/start?else=/', signUpFallbackRedirectUrl: '/', ...(back ? { forceRedirectUrl: back, signUpForceRedirectUrl: back } : {}), fallback: <span className="cs-door-wait"><SeatsSmall size={22} /></span>,
+    // Signing in and signing up land alike, by /groups/start (openspec after-sign-in, D1).
+    fallbackRedirectUrl: after, signUpFallbackRedirectUrl: after, ...(back ? { forceRedirectUrl: back, signUpForceRedirectUrl: back } : {}), fallback: <span className="cs-door-wait"><SeatsSmall size={22} /></span>,
     appearance: {
       options: { socialButtonsPlacement: 'top' as const, socialButtonsVariant: 'blockButton' as const },
       variables: { colorBackground: paper, colorForeground: ink, colorMutedForeground: mute, colorPrimary: ink, colorPrimaryForeground: paper, colorInput: paper, colorInputForeground: ink, fontFamily: 'var(--font-archivo), system-ui, sans-serif', borderRadius: '8px' },
@@ -69,7 +72,7 @@ export function DoorSignIn({ schools, routing, configured, kit, onSpot, back }: 
     },
   };
   return <div className="cs-door-in" ref={card} onInput={read} data-email={byEmail || undefined}>
-    <div className="cs-door-in-top"><h2>{school ? `Sign in at ${school.name}` : forSchool ? 'Use your school email' : 'Sign in'}</h2>{/* A spotted school has the tab on the edge to say so. The line beside the heading is not drawn on a phone, so the heading itself asks for the school email. */}{!school && !forSchool && <p>Any email works.</p>}<Rings /><span className="seen" aria-live="polite">{seen}</span></div>
+    <div className="cs-door-in-top">{plain ? <span className="seen" aria-live="polite">{seen}</span> : <><h2>{school ? `Sign in at ${school.name}` : forSchool ? 'Use your school email' : 'Sign in'}</h2>{/* A spotted school has the tab on the edge to say so. The line beside the heading is not drawn on a phone, so the heading itself asks for the school email. */}{!school && !forSchool && <p>Any email works.</p>}<Rings /><span className="seen" aria-live="polite">{seen}</span></>}</div>
     <div className="cs-door-in-body">
       {configured ? (routing === 'path' ? <SignIn routing="path" path="/sign-in" {...shared} /> : <SignIn routing="hash" {...shared} />)
         : <p role="status">Sign-in is not configured for this deployment.</p>}
