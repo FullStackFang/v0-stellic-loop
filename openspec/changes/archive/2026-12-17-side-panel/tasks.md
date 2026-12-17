@@ -12,4 +12,4 @@
 
 - [x] 2.1 Tests for the panel's sections (organizer, member, official club) and signed-out top bar
 - [x] 2.2 Browser: campus and group pages at 1440, 1280 and 390, signed in and out
-- [ ] 2.3 The founder's look in the browser
+- [x] 2.3 The founder's look in the browser
