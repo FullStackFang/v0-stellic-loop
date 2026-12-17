@@ -6,7 +6,7 @@
 
 - [x] 1.1 `public/demo/mockups-tool-nat.html`: what it is for with the last campaign's counts, which posts, the board with Nat's November kit redrawn (edit a line and the card follows, sizes, captions per channel), members too with the email. Phone and laptop.
 - [ ] 1.2 Founder approves.
-- [ ] 1.3 Mockup catches up with the function list: the crimson Event card, a Message card with a QR, an Asset, a line worded for one size, the schedule with Copy all and Download all, a copy check.
+- [x] 1.3 Mockup catches up with the function list: the crimson Event card and Save the date at LaunchBrief's own numbers, a Message card with a real QR, two Assets, a headline worded for the Link card only, the four sizes, the runs-off-the-card check, the schedule with Copy all captions and Download all, a copy check, and earlier campaigns with Bring in a LaunchBrief campaign in place of the invented counts.
 
 ## 2. Cards
 

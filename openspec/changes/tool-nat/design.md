@@ -51,14 +51,18 @@ Nat gave the tool to be recreated inside Loopd. The layouts and rules are recrea
 
 ## Open Questions
 
-- Does Nat still open cards in Canva? If yes, keep a PDF or SVG download.
-- Which layouts does she use most now: the crimson Event card, the cream speaker cards, or the photo cards? That sets which are built first.
-- How often does she need a brand-new layout? If monthly, Loopd needs a way to add one without us.
-- Are holding slides and QR cards for the room (Asset) still part of every event?
-- Who posts, from which accounts, and is anything scheduled?
-- The brand canon: can the voice rules be brought in as the brand kit's voice?
+The founder's call (Dec 17): take the answers from LaunchBrief itself, not from a round of questions to Nat. What its code and docs say:
 
-- Which optional posts Nat wants in the default speaker recipe (sold out, thank you) and how many question cards.
+- **Which layouts first.** The three its code draws: Event card, Save the date, Message. The cream Series and Statement cards come next, redrawn from the sample kit, because the part of her tool that drew them was not handed over.
+- **Cards for the room.** Yes. Message cards (countdown, holding slide, QR) and the Asset state are first-class in the code, so every recipe may carry them.
+- **Who posts.** Nat, by hand. LaunchBrief only ever copies a caption and hands over a picture; its own roadmap lists scheduling as later. Loopd posts nothing and schedules nothing.
+- **A new layout.** Rare and gated: LaunchBrief has a sketch, approve, promote path and locks the design file. Here a new layout is a code change by us.
+- **The voice.** LaunchBrief points to a brand canon that was not in the handover. Until it arrives the brand kit's voice is a short line and an avoid list the organizer types, and copy checks only warn.
+
+Still open, and none of them blocks the build:
+
+- PDF. LaunchBrief makes a PDF beside every PNG by default. This change makes PNG only; add PDF if Nat misses it.
+- How many question cards the default speaker recipe carries, and whether Sold out and Thank you start on.
 - Whether the photo anchor card and the recruiting photo layout are needed for the pilot.
 
 ## What LaunchBrief does, and where each part lands
