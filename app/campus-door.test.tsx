@@ -9,6 +9,7 @@ import { listCampuses } from '@/lib/campus/listings';
 import { addHandListing } from '@/lib/campus/manage';
 import { campusViewer, lookingAt } from '@/lib/campus/session';
 import { DoorPage, FrontDoor, pitchTickets } from './door';
+import SignInPage from './sign-in/[[...sign-in]]/page';
 import { addEventAction, joinTagAction, saveRewardAction, setHiddenAction, setTagKindAction, splitTagAction } from './c/admin/actions';
 import { GET as readCampusFeeds } from './api/cron/campus-feeds/route';
 
@@ -42,10 +43,26 @@ const drawn = async (node: Promise<React.ReactElement>) => { const element = awa
 const signedIn = async (name: string, email: string, subject = `user_${name.toLowerCase()}`) => ({ personId: (await makePerson(t.db, name)).id, issuer: 'https://issuer.test', subject, verifiedEmail: email }) as Principal;
 
 describe('the door', () => {
-  it('signed out, shows the pitch, a few of this week\'s events with no people, and the sign-in card', async () => {
+  it('signed out, the front page is the landing page: the organizer pitch, the tabs\' views, and sign-up and log-in to /sign-in', async () => {
+    render(await FrontDoor());
+    expect(screen.getByRole('heading', { level: 1, name: /^A team for every club president\.$/ })).toBeInTheDocument();
+    for (const name of ['Product', 'For organizers', 'Resources']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '#pricing');
+    for (const name of ['Sign up', 'Log in']) expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/sign-in');
+    expect(screen.getAllByRole('link', { name: 'Start your group' }).every(link => link.getAttribute('href') === '/sign-in')).toBe(true);
+    // The examples say they are examples; the closing line is the pitch's.
+    expect(screen.getByText(/These three are examples, not real groups/)).toBeInTheDocument();
+    expect(screen.getByText('Keep people, and their agents, in the loop.')).toBeInTheDocument();
+    // A tab's view opens from the address's hash.
+    expect(screen.getByRole('heading', { level: 1, name: 'Free while we start' }).closest('main')).not.toHaveClass('on');
+    act(() => { location.hash = '#pricing'; dispatchEvent(new HashChangeEvent('hashchange')); });
+    expect(screen.getByRole('heading', { level: 1, name: 'Free while we start' }).closest('main')).toHaveClass('on');
+    act(() => { location.hash = ''; dispatchEvent(new HashChangeEvent('hashchange')); });
+  });
+  it('/sign-in shows the pitch, a few of this week\'s events with no people, and the sign-in card', async () => {
     const [cornell] = (await listCampuses(t.db)).filter(campus => campus.slug === 'cornell');
     await addHandListing(t.db, { campusId: cornell.id, title: 'Blitz night', host: 'Chess Club', startsAt: new Date(Date.now() + 3 * 3600000).toISOString() });
-    render(await drawn(FrontDoor()));
+    render(await drawn(Promise.resolve(SignInPage())));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Go together at Cornell.');
     expect(screen.getByText('Blitz night')).toBeInTheDocument();
     // The foot is there too, in the colours of the school on the ticket, with the small print and no colours to pick.
@@ -59,7 +76,7 @@ describe('the door', () => {
   it('the ticket can be tried: two presses fill the seats and unlock the reward, and a seat can be given up', async () => {
     const [cornell] = (await listCampuses(t.db)).filter(campus => campus.slug === 'cornell');
     await addHandListing(t.db, { campusId: cornell.id, title: 'Blitz night', host: 'Chess Club', startsAt: new Date(Date.now() + 3 * 3600000).toISOString() });
-    render(await drawn(FrontDoor()));
+    render(await drawn(Promise.resolve(SignInPage())));
     // No reward was entered for this event, so the one shown says it is an example.
     expect(screen.getByText('For example, a group of 3 gets')).toBeInTheDocument();
     expect(screen.getByText('2 more and it unlocks')).toBeInTheDocument();
@@ -71,7 +88,7 @@ describe('the door', () => {
     expect(screen.getByText('2 more and it unlocks')).toBeInTheDocument();
   });
   it('a school with nothing on this week shows a ticket that says it is an example', async () => {
-    render(await drawn(FrontDoor()));
+    render(await drawn(Promise.resolve(SignInPage())));
     expect(screen.getByText('Example')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'I’m in' })).toBeInTheDocument();
   });
@@ -119,12 +136,12 @@ describe('the door', () => {
       expect(kept.asked.get('door-pitch')).toEqual({ revalidate: 60 });
       const [cornell] = (await listCampuses(t.db)).filter(campus => campus.slug === 'cornell');
       await addHandListing(t.db, { campusId: cornell.id, title: 'Blitz night', host: 'Chess Club', startsAt: new Date(Date.now() + 3 * 3600000).toISOString() });
-      render(await drawn(FrontDoor()));
+      render(await drawn(Promise.resolve(SignInPage())));
       expect(screen.getByText('Blitz night')).toBeInTheDocument();
       cleanup();
       // Posted after the first visit: not read again until the minute is up.
       await addHandListing(t.db, { campusId: cornell.id, title: 'Board games', host: 'Games Club', startsAt: new Date(Date.now() + 2 * 3600000).toISOString() });
-      render(await drawn(FrontDoor()));
+      render(await drawn(Promise.resolve(SignInPage())));
       expect(screen.getByText('Blitz night')).toBeInTheDocument();
       expect(screen.queryByText('Board games')).toBeNull();
     });
@@ -136,7 +153,7 @@ describe('the door', () => {
       expect(JSON.parse(JSON.stringify(tickets))).toEqual(tickets);
     });
     it('still sends a signed-in member on to their campus', async () => {
-      await drawn(FrontDoor());
+      await drawn(Promise.resolve(SignInPage()));
       await expect(withPortalTestSession(await signedIn('Noor', 'noor@stern.nyu.edu'), () => FrontDoor())).rejects.toEqual(sentTo('/c/nyu'));
     });
   });

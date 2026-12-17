@@ -1,7 +1,7 @@
 import { unstable_cache } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { Door, type DoorSchool } from '@/components/campus/door';
-import { CampusShell } from '@/components/campus/shell';
+import { Landing } from '@/components/Landing';
 import { db } from '@/lib/db';
 import { clerkPortalConfigured } from '@/lib/emba/clerk-identity';
 import { listCampuses, weekListings, type Campus } from '@/lib/campus/listings';
@@ -45,8 +45,8 @@ export async function DoorPage({ routing }: { routing: 'hash' | 'path' }) {
 }
 
 /**
- * The front door when the campus screen is the front of the site (the default). Signed out: the pitch and the
- * sign-in card. Signed in: on to the campus they were last looking at, or else their own. Someone at no school goes to the games; the admin goes to the default campus.
+ * The front door when the campus screen is the front of the site (the default). Signed out: the landing page
+ * (components/Landing.tsx), whose sign-up and log-in go to /sign-in. Signed in: on to the campus they were last looking at, or else their own. Someone at no school goes to the games; the admin goes to the default campus.
  */
 export async function FrontDoor() {
   const viewer = await campusViewer();
@@ -57,5 +57,5 @@ export async function FrontDoor() {
   if (club) redirect(gamesHref(club.namespace));
   // Signed in at no school: the games are theirs, and the thanks is there (public/demo/mockups-any-email.html, B).
   if (viewer) redirect(DOODLES_PAGE);
-  return <CampusShell><DoorPage routing="hash" /></CampusShell>;
+  return <Landing />;
 }
