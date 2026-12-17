@@ -19,7 +19,7 @@ Which posts a campaign has and their posting dates SHALL come from a fixed recip
 - **THEN** "7 days" is dated Nov 12, "3 days" Nov 16, "Tonight" the morning of Nov 19, "1 hour" 6:00pm and "We're live" 7:00pm
 
 ### Requirement: Every post is a graphic in a locked layout
-Each post SHALL be drawn in one of the locked layouts (Series, Statement) in the group's brand kit, and SHALL be downloadable as a PNG at 1080×1080, 1920×1080, 2160×1080 and 1200×630. The picture on the board and the downloaded PNG SHALL come from the same component. A line break SHALL be written `|` and an accent `*word*`.
+Each post SHALL be drawn in one of the locked layouts (Event card, Save the date, Message, Series, Statement) in the group's brand kit, and SHALL be downloadable as a PNG at 1080×1080, 1920×1080, 2160×1080 and 1200×630, exported at twice those pixels. Save the date SHALL be square only. A Message card SHALL carry a QR code when given a link. A line SHALL be able to have a different wording for one size. The picture on the board and the downloaded PNG SHALL come from the same component. A line break SHALL be written `|` and an accent `*word*`.
 
 #### Scenario: Download
 - **WHEN** Nat presses PNG on the "3 days" post with Wide chosen
@@ -40,7 +40,7 @@ Each post SHALL have a LinkedIn caption and a WhatsApp caption, editable, each w
 - **THEN** that caption with the full event link is on the clipboard and nothing is sent anywhere
 
 ### Requirement: The board and post states
-The kit SHALL open on a board showing every post in posting order with its picture, date and state. Opening a post SHALL show its picture, its editable lines and its captions, and the picture SHALL follow the lines as they are typed. A post SHALL be Draft until a person marks it Ready, and Posted only when a person marks it so. Editing the lines of a Ready post SHALL return it to Draft. A post whose text runs off the card SHALL say so and SHALL NOT be marked Ready.
+The kit SHALL open on a board showing every post in posting order with its picture, date and state. Opening a post SHALL show its picture, its editable lines and its captions, and the picture SHALL follow the lines as they are typed. A post SHALL be Draft until a person marks it Ready, and Posted only when a person marks it so. A card marked Asset SHALL have no posting date or caption and SHALL be left out of the schedule. A post SHALL list its channels and SHALL NOT be marked Ready while one of them has no caption. A kit SHALL be Ready when every post in it is Ready or Posted. Editing the lines of a Ready post SHALL return it to Draft. A post whose text runs off the card SHALL say so and SHALL NOT be marked Ready.
 
 #### Scenario: Rendering is not approval
 - **WHEN** a kit is made
@@ -67,3 +67,24 @@ After the board the job SHALL offer, as an optional step, one email to members b
 #### Scenario: Not this time
 - **WHEN** Nat presses "Not this time"
 - **THEN** no email is sent, no headcount is opened and the board stays as it was
+
+### Requirement: The whole kit at once
+The board SHALL offer a schedule of every post in posting order with its date, channels and state, Copy all captions in posting order, and Download all as one zip of every picture and caption. The job's first screen SHALL list the group's earlier kits.
+
+#### Scenario: Hand-off
+- **WHEN** Nat presses Download all on a kit of ten posts
+- **THEN** one zip downloads with a folder per post holding its pictures in every chosen size and a text file per caption
+
+### Requirement: Copy checks from the brand kit
+The brand kit SHALL hold copy rules (by default: no em or en dashes, at most one exclamation mark, at most one emoji). A caption or card line that breaks one SHALL be marked with the rule it breaks. The mark SHALL warn and SHALL NOT refuse Ready.
+
+#### Scenario: A dash
+- **WHEN** a drafted caption contains an em dash
+- **THEN** the caption shows "No dashes" beside it and can still be marked Ready
+
+### Requirement: Bring in a LaunchBrief campaign
+An organizer SHALL be able to bring in a LaunchBrief campaign file with its card files. Event, Save the date and Message cards SHALL become posts with the same lines, sizes, channels, captions, posting dates and states.
+
+#### Scenario: The example campaign
+- **WHEN** the example campaign (an event card and a countdown) is brought in
+- **THEN** the kit has two entries: a Draft Event card post for LinkedIn dated 2027-01-15 in three sizes, and an Asset Message card reading 30 minutes

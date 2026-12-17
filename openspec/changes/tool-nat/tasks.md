@@ -6,11 +6,12 @@
 
 - [x] 1.1 `public/demo/mockups-tool-nat.html`: what it is for with the last campaign's counts, which posts, the board with Nat's November kit redrawn (edit a line and the card follows, sizes, captions per channel), members too with the email. Phone and laptop.
 - [ ] 1.2 Founder approves.
+- [ ] 1.3 Mockup catches up with the function list: the crimson Event card, a Message card with a QR, an Asset, a line worded for one size, the schedule with Copy all and Download all, a copy check.
 
 ## 2. Cards
 
 - [ ] 2.1 Test first: the two layouts through `ImageResponse` at all four sizes (dot grid, seal, accent, line breaks). Settle what `next/og` cannot draw before anything else.
-- [ ] 2.2 The card component (Series: count, word, live, question; Statement), shared by the board and the PNG route; bundled fonts.
+- [ ] 2.2 The card component, shared by the board and the PNG route; bundled fonts. Event card, Save the date and Message (with QR from `lib/qr.ts`) first, then Series (count, word, live, question) and Statement; a line worded differently for one size.
 - [ ] 2.3 PNG route per post and size, organizer only.
 
 ## 3. Data
@@ -24,7 +25,9 @@
 - [ ] 4.2 Test then write the slot filler: facts from the event, "needs" markers, no names of members.
 - [ ] 4.3 The writer on the existing gateway pattern, free lines only, capped and cleaned; tests with a stub writer.
 - [ ] 4.4 Campaign kit JOBS entry on the guided flow: what it is for, which posts.
-- [ ] 4.5 The board: strip, open post, live edit, sizes, captions with Copy and Share to WhatsApp, Draft/Ready/Posted, runs-off-the-card check.
+- [ ] 4.4a Test then write bringing in a LaunchBrief campaign file; her example campaign is the fixture.
+- [ ] 4.5 The board: strip, open post, live edit, sizes, captions with Copy and Share to WhatsApp, Draft/Ready/Posted/Asset, channels per post, runs-off-the-card check, copy checks.
+- [ ] 4.6 Schedule view, Copy all captions, Download all as a zip, earlier kits on the first screen.
 
 ## 5. Members too
 

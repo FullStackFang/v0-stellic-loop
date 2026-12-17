@@ -16,13 +16,13 @@ Nat gave the tool to be recreated inside Loopd. The layouts and rules are recrea
 
 **D1. One card component, two outputs.** A card is one React component taking `{ layout, kind, lines, brand, size }`, written in the flex-only subset `next/og` accepts. The board shows it in the page; the PNG route renders the same component through `ImageResponse` at the real pixel size. Alternative: keep Puppeteer as LaunchBrief does. Rejected: a browser on the server is heavy, and two renderers drift.
 
-**D2. Two locked layouts first.** Series (kinds: count, word, live, question) and Statement cover ten of the eleven cards in Nat's speaker kit. Sizes are the same component at 1080×1080, 1920×1080, 2160×1080 and 1200×630. A layout is changed for every card or not at all; per-card fitting is by line breaks (`|`) and an accent (`*word*`), as LaunchBrief's `titleBySize` did.
+**D2. Five locked layouts, in two groups.** What the code Nat handed over draws: the **Event card** (crimson ground; eyebrow, title, lede, accent note, a When block), its **Save the date** variant (weekday, a giant date, rule, event name, detail, seats; square only) and the **Message** card (centred stack of optional parts: eyebrow, headline, giant hero, unit, sub, body paragraphs, rule, question, QR code, optional lockup), used for countdowns, holding slides shown on screen during a session, QR and feedback cards and thank-yous. What her posted November kit shows, from a part of her tool that was not handed over: **Series** (cream; lockup, pill and date, one huge thing, a call with the arrow) and **Statement** (cream; eyebrow, headline with an accent line, paired lines, rule and foot). Sizes are the same component at 1080×1080, 1920×1080, 2160×1080 and 1200×630, exported at twice those pixels as hers are. A layout is changed for every card or not at all. Per-card fitting is by line breaks (`|`), an accent (`*word*`) and, as her `titleBySize` and `contentBySize` do, a different wording of a line for one size.
 
 **D3. Recipes are code, not the model.** A recipe is a list of `{ kind, daysBefore or time, optional }` per campaign kind (event, online event, speaker event, no date). Post dates are computed from the event's start. The model never decides how many posts or when.
 
 **D4. Slots: code fills facts, the assistant fills words.** The writer returns only the free lines (headline, question, paired lines, caption hooks and bodies), capped and cleaned as the week note is. Dates, times, places, the link, the group's name and a speaker's name are inserted by code from the event. If a fact is absent the post carries a "needs" marker and cannot be Ready. The writer gets no member names, addresses or answers.
 
-**D5. Draft, Ready, Posted, set only by a person.** A new or edited post is Draft. Ready and Posted are presses. Nothing is sent or posted because a kit was made. Editing a Ready post's lines returns it to Draft.
+**D5. Draft, Ready, Posted, set only by a person.** A new or edited post is Draft. A fourth state, Asset, marks a card that is not a post (a holding slide, a QR card for the room): it has no posting date or caption and is left out of the schedule. A post lists its channels and cannot be Ready while one of them has no caption. A kit is Ready when every post in it is Ready or Posted. Ready and Posted are presses. Nothing is sent or posted because a kit was made. Editing a Ready post's lines returns it to Draft.
 
 **D6. Text that runs off the card blocks Ready.** The board measures the shown card; a line wider or taller than its box marks the post "runs off the card" until it is shortened or broken. This replaces LaunchBrief's Chromium layout checks.
 
@@ -52,8 +52,38 @@ Nat gave the tool to be recreated inside Loopd. The layouts and rules are recrea
 ## Open Questions
 
 - Does Nat still open cards in Canva? If yes, keep a PDF or SVG download.
+- Which layouts does she use most now: the crimson Event card, the cream speaker cards, or the photo cards? That sets which are built first.
+- How often does she need a brand-new layout? If monthly, Loopd needs a way to add one without us.
+- Are holding slides and QR cards for the room (Asset) still part of every event?
 - Who posts, from which accounts, and is anything scheduled?
 - The brand canon: can the voice rules be brought in as the brand kit's voice?
 
 - Which optional posts Nat wants in the default speaker recipe (sold out, thank you) and how many question cards.
 - Whether the photo anchor card and the recruiting photo layout are needed for the pilot.
+
+## What LaunchBrief does, and where each part lands
+
+Read from the code (`make-card.js`, `make-campaign.js`, `lib/build.js`, `event-card.css`), its tests and its docs. "Here" means this change.
+
+| LaunchBrief | Here |
+|---|---|
+| A card is a config: copy, sizes, formats, post details, captions | A post row: layout, lines, sizes, channels, captions, state |
+| Event card, Save the date, Message (with QR) | Same three layouts, same parts (D2) |
+| Cream speaker-kit and recruiting cards (samples only, code not handed over) | Series and Statement redrawn from the samples; the photo layouts later |
+| Four sizes; PNG at 2x | Same |
+| PDF with live text, for Canva | Not built. Open question below |
+| `titleBySize`, `contentBySize` | A line can be worded differently for one size |
+| Validation before anything renders (bad sizes, missing caption for a listed channel, duplicates) | The same rules as checks that refuse Ready, said in words |
+| Layout checks: fonts loaded, text outside the card, sections overlapping | Runs-off-the-card and overlap checks on the board (D6) |
+| Post details: title, post date, channels, RSVP link, event, state, which size is the thumbnail | Same fields |
+| DRAFT, READY, POSTED, ASSET; campaign READY when all posts are | Same (D5) |
+| Board per campaign: picture, state, post on, channels, RSVP, copy caption per channel, download per size | The board |
+| Library of all campaigns | A list of the group's kits on the job's first screen |
+| Run-of-show table; `copy.txt` with every caption in posting order; a complete "ready" folder | Schedule view; Copy all captions; Download all as one zip |
+| A failed build never replaces the last good package | Not needed: there is no build step; a save either happens or does not |
+| Brand rules on copy (no em or en dashes, at most one "!", at most one emoji, no hype; short name in the header, full name on first mention) | Copy checks on the brand kit, shown beside the caption; they warn, a person decides |
+| Speaker package: anchor card with headshot, credentials and registration QR; wide version for Eventbrite with a phone-safe left half; question, countdown, day-of and thank-you cards; one page of all copy | Question, countdown, day-of, thank-you now. Anchor cards later: they need a photo upload and the speaker's consent |
+| New layouts: sketch, Nat approves, promote into the shared templates (about fifteen styles added this way) | Not self-serve. A new layout is added in code after Nat approves a sketch. This is the largest thing her tool does that Loopd will not |
+| Cards written by hand or with Claude Code in the repo | Lines drafted by the assistant from the event, then edited in place |
+
+A LaunchBrief card or campaign file can be brought in as a kit (Event, Save the date and Message map field for field). That is also the test that the functions match: her example campaign and her sample cards, made here, set beside hers.
