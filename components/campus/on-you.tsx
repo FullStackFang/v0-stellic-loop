@@ -8,13 +8,15 @@ import { readDue } from '@/lib/campus/line';
 import type { OnYouClaim, OnYouGroup, OnYouItem, OnYouView } from '@/lib/campus/on-you';
 import { usePressWait } from '@/components/loading/press-wait';
 import { Seal, type BarClub } from './club';
+import type { BarGroup } from '@/lib/campus/bar-groups';
+import { groupPath } from '@/lib/emba/group-path';
+import { SeatsSmall } from '@/components/loading/seats';
 import '@/app/c/on-you.css';
 
-// "Groups" and "On you" (openspec loop-on-you, design D4 and D12): two counters in the top bar. Groups opens every group the
-// person is in and what they are going to, each a row that opens its page. The current group is the first row, dark, under a
-// tab: the group whose page this is, else the official club opened last. On you is a counter, and behind it what the person's groups need from
-// them, soonest first. A row is acted on where it is. When it is done it says so, fades, and the rows under it slide up:
-// nothing jumps, and the list keeps its place.
+// On you and the person's groups, at the top of the side panel (openspec loop-on-you, then side-panel). Each group is a row
+// that opens its page, with how many things in it wait on the person; the group whose page is open unfolds into its
+// sections. On you is a counter, and behind it what the person's groups need from them, soonest first. A row is acted on
+// where it is. When it is done it says so, fades, and the rows under it slide up: nothing jumps, and the list keeps its place.
 
 const LABEL = { vote: 'Vote', do: 'Do', show: 'Show up', missed: 'Missed' } as const;
 /** How a finished row leaves: it says what was recorded, fades, then the space it held closes. */
@@ -34,26 +36,59 @@ function withLeaving<T extends { id: string }>(listed: T[], leaving: Leaving[], 
 /** A group's address without the page it opens on. */
 const base = (href: string) => href.replace(/\/(team|games)$/, '');
 
-export function OnYouPanel({ view, going = [], club = null }: { view: OnYouView; going?: Going[]; /** The person's official clubs, the one opened last first: one they are on the list of and have not joined has a row too, to its Games. */ club?: BarClub | null }) {
-  const [open, setOpen] = useState<'oy' | 'gr' | null>(view.claims.length > 0 ? 'oy' : null), [asking, setAsking] = useState(false), [busy, start] = useTransition();
+/** One of the person's groups as the side panel draws it. */
+type DockGroup = { id: string; href: string; name: string; inside: boolean; picture: string | null; on: number; official: boolean; runs: boolean };
+/** The group whose page is open: the deepest that holds the address. */
+const currentOf = <T extends { href: string }>(groups: T[], path: string) => groups.filter(group => path === base(group.href) || path.startsWith(`${base(group.href)}/`)).sort((a, b) => b.href.length - a.href.length)[0];
+
+/**
+ * Groups in the side panel, each a row to its page with how many things in it wait on the person. Only the group whose page
+ * is open unfolds into its sections (openspec side-panel, D4): the ones its head has (app/groups/suite-nav.tsx), Home first
+ * for someone who runs it. Money and Games come last: they are known only once On you is read, so arriving they add a row
+ * at the end and move nothing.
+ */
+function DockGroups({ list, current, path, money }: { list: DockGroup[]; current?: DockGroup; path: string; money: boolean }) {
+  const sections = (group: DockGroup) => { const at = base(group.href);
+    return ([group.runs && ['Home', `${at}/home`], ['Team', `${at}/team`], ['Members', at, `${at}/add`], group.runs && ['Tools', `${at}/tools`], money && [group.runs ? 'Money' : 'Dues', `${at}/money`], group.official && ['Games', `${at}/games`]]
+      .filter(Boolean) as string[][]).map(([label, href, also]) => <Link key={label} href={href} aria-current={path === href || path === also ? 'page' : undefined}>{label}</Link>); };
+  return list.map(group => <div key={group.id} className={`cs-dock-grp${group.inside ? ' in' : ''}`}>
+    <Link className="cs-dock-item" href={group.href} aria-current={group.id === current?.id ? 'true' : undefined}>
+      <i className="cs-dock-mk" aria-hidden="true">{group.picture
+        // eslint-disable-next-line @next/next/no-img-element -- the group's drawn picture, served from /animals and cached
+        ? <img src={group.picture} alt="" />
+        : group.name.trim().slice(0, 1).toUpperCase()}</i>
+      <span>{group.name}</span>{group.official && <Seal />}{group.on > 0 && <b className="cs-oy-n">{group.on}<span className="cs-gr-sr"> on you</span></b>}</Link>
+    {group.id === current?.id && <nav className="cs-dock-sub" aria-label={`${group.name} sections`}>{sections(group)}</nav>}</div>);
+}
+
+/**
+ * The side panel's top while On you is still being read: the person's groups as the bar already has them, so the panel
+ * does not empty and fill again on every page. Counts, pictures and Money arrive with On you.
+ */
+export function OnYouWait({ groups }: { groups: BarGroup[] }) {
+  const path = usePathname() ?? '';
+  const list: DockGroup[] = groups.map(group => ({ id: group.id, href: `${groupPath(group.namespace, group.slug)}/team`, name: group.name, inside: group.depth > 0, picture: null, on: 0, official: false, runs: group.runs }));
+  if (!list.length) return <SeatsSmall size={16} first />;
+  return <div className="cs-oy-pair cs-dock-oy">
+    <div className="cs-oy"><span className="cs-dock-item cs-oy-pill"><span>On you</span><SeatsSmall size={16} first /></span></div>
+    <span className="cs-dock-label">Your groups</span><DockGroups list={list} current={currentOf(list, path)} path={path} money={false} />
+    <Link className="cs-btn sm cs-dock-start" href="/groups/new">Start a group</Link>
+  </div>;
+}
+
+export function OnYouPanel({ view, going = [], club = null, money = false }: { view: OnYouView; going?: Going[]; /** Dues are set up on this server, so a group has Money (Dues for a member). */ money?: boolean; /** The person's official clubs, the one opened last first: one they are on the list of and have not joined has a row too, to its Games. */ club?: BarClub | null }) {
+  const [open, setOpen] = useState<'oy' | null>(view.claims.length > 0 ? 'oy' : null), [asking, setAsking] = useState(false), [busy, start] = useTransition();
   usePressWait(busy);
   const [leaving, setLeaving] = useState<Leaving[]>([]), [notes, setNotes] = useState<Record<string, string>>({});
   // What has left stays gone, also while the list the server sent is a moment behind.
   const [finished, setFinished] = useState<string[]>([]), listed = <T extends { id: string }>(all: T[]) => all.filter(each => !finished.includes(each.id) || leaving.some(one => one.id === each.id));
   const box = useRef<HTMLDivElement>(null), timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  // The Groups panel draws its rows only when it opens, so their pictures are fetched with the page: open, they are already
-  // in the browser (their addresses never change, and are cached for a year), not still on their way.
   const path = usePathname() ?? '', clubs = club ? [club, ...club.more] : [];
+  // An official club the person is on the list of and has not joined comes first, to its Games; then their groups, a group inside another after it.
   const groups = [
-    ...clubs.filter(each => !view.mine.some(group => base(group.href) === base(each.href))).map(each => ({ id: each.href, href: each.href, name: each.name, tag: 'Official club', inside: false, faces: [] as string[], picture: each.picture, people: 0, on: 0, line: 'Play today’s games', official: true, joined: false })),
-    ...view.mine.map(group => ({ id: group.id, href: group.href, name: group.name, tag: group.inside ? `In ${group.inside}` : group.handle, inside: !!group.inside, faces: group.faces, picture: group.picture, people: group.people, on: group.on, line: group.next ?? 'Nothing waiting', official: clubs.some(each => base(each.href) === base(group.href)), joined: true }))];
-  // The page's own group, the deepest that holds it; on any other page, the club opened last.
-  const current = groups.filter(group => path === base(group.href) || path.startsWith(`${base(group.href)}/`)).sort((a, b) => b.href.length - a.href.length)[0] ?? (club ? groups.find(group => base(group.href) === base(club.href)) : undefined);
-  const row = (group: typeof groups[number], here = false) => <GroupRow key={group.id} href={group.href} mark={group.name} name={group.name} tag={group.tag} inside={group.inside && !here} here={here} official={group.official} faces={group.faces} picture={group.picture} people={group.people} on={group.on} line={group.line} />;
-  const joined = groups.filter(group => group.joined && group !== current), onList = groups.filter(group => !group.joined && group !== current);
-  const pictures = [...groups.flatMap(group => group.picture ? [group.picture] : group.faces), ...going.flatMap(each => each.faces)].join(' ');
-  useEffect(() => { for (const src of new Set(pictures.split(' ').filter(Boolean))) new Image().src = src; }, [pictures]);
+    ...clubs.filter(each => !view.mine.some(group => base(group.href) === base(each.href))).map(each => ({ id: each.href, href: each.href, name: each.name, inside: false, picture: each.picture, on: 0, official: true, joined: false, runs: false })),
+    ...view.mine.map(group => ({ id: group.id, href: group.href, name: group.name, inside: !!group.inside, picture: group.picture, on: group.on, official: clubs.some(each => base(each.href) === base(group.href)), joined: true, runs: group.runs }))];
   // A panel shuts the moment a link in it is pressed: the page is on its way, and an open panel over it reads as stuck.
   const shut = (event: { target: EventTarget }) => { if ((event.target as Element).closest('a[href]')) setOpen(null); };
   useEffect(() => {
@@ -109,22 +144,12 @@ export function OnYouPanel({ view, going = [], club = null }: { view: OnYouView;
     </>);
   };
 
-  const member = view.mine.length > 0;
-  return <div className="cs-oy-pair" ref={box}>
-    <div className="cs-oy">
-      <button className="cs-oy-pill" aria-expanded={open === 'gr'} aria-controls="cs-gr-panel" onClick={() => setOpen(open === 'gr' ? null : 'gr')}>Groups<span className="cs-oy-n q">{groups.length + going.length}</span></button>
-      {open === 'gr' && <div className="cs-oy-drop" id="cs-gr-panel" role="region" aria-label="Your groups" onClick={shut}>
-        <div className="cs-oy-head"><h2>Your groups</h2>{member && <Link className="cs-btn sm go" href="/groups/new">Start a group</Link>}</div>
-        <div className="cs-oy-list cs-gr-list">
-          {current && <><span className="cs-gr-sec tab">Current group</span>{row(current, true)}</>}
-          {joined.length > 0 && <><span className="cs-gr-sec">You belong to</span>{joined.map(group => row(group))}</>}
-          {onList.length > 0 && <><span className="cs-gr-sec">Official clubs</span>{onList.map(group => row(group))}</>}
-          {going.length > 0 && <><span className="cs-gr-sec">You are going</span>{going.map(each => <GroupRow key={each.id} href={each.href} mark={each.title} name={each.title} tag="Outing" tone="out" faces={each.faces} people={each.people} line={[each.when, each.place].filter(Boolean).join(', ')} />)}</>}
-        </div>
-      </div>}
-    </div>
+  const member = view.mine.length > 0, waiting = view.count + view.claims.length;
+  const current = currentOf(groups, path);
+  const joined = groups.filter(group => group.joined), onList = groups.filter(group => !group.joined);
+  return <div className="cs-oy-pair cs-dock-oy" ref={box}>
     {member && <div className="cs-oy">
-    <button className="cs-oy-pill" aria-expanded={open === 'oy'} aria-controls="cs-oy-panel" onClick={() => setOpen(open === 'oy' ? null : 'oy')}>On you{view.count + view.claims.length > 0 && <span className="cs-oy-n" key={view.count + view.claims.length}>{view.count + view.claims.length}</span>}</button>
+    <button className="cs-dock-item cs-oy-pill" aria-expanded={open === 'oy'} aria-controls="cs-oy-panel" onClick={() => setOpen(open === 'oy' ? null : 'oy')}><span>On you</span>{waiting > 0 && <span className="cs-oy-n" key={waiting}>{waiting}</span>}</button>
     {open === 'oy' && <div className="cs-oy-drop" id="cs-oy-panel" role="region" aria-label="On you" onClick={shut}>
       <div className="cs-oy-head"><h2>On you</h2>{view.count > 0 && <span className="cs-oy-n">{view.count}</span>}
         {view.groups.length > 0 && <button className="cs-btn sm" aria-expanded={asking} onClick={() => setAsking(!asking)}>{asking ? 'Close' : 'Ask a group'}</button>}</div>
@@ -133,20 +158,11 @@ export function OnYouPanel({ view, going = [], club = null }: { view: OnYouView;
       {view.more > 0 && <p className="cs-oy-more">{view.more} more after these</p>}
     </div>}
     </div>}
+    {joined.length > 0 && <><span className="cs-dock-label">Your groups</span><DockGroups list={joined} current={current} path={path} money={money} /></>}
+    {member && <Link className="cs-btn sm cs-dock-start" href="/groups/new">Start a group</Link>}
+    {onList.length > 0 && <><span className="cs-dock-label">Official clubs</span><DockGroups list={onList} current={current} path={path} money={money} /></>}
+    {going.length > 0 && <><span className="cs-dock-label">You are going</span>{going.map(each => <Link key={each.id} className="cs-dock-item" href={each.href}><i className="cs-dock-mk" aria-hidden="true">{each.title.trim().slice(0, 1).toUpperCase()}</i><span>{each.title}<small>{[each.when, each.place].filter(Boolean).join(', ')}</small></span></Link>)}</>}
   </div>;
-}
-
-/** One group, or one outing, in the Groups panel: the whole row opens its page. */
-function GroupRow({ href, mark, name, tag, tone = '', inside = false, here = false, official = false, faces, picture = null, people, on = 0, line }: { href: string; mark: string; name: string; tag: string; tone?: string; inside?: boolean; /** The current group: the dark row. */ here?: boolean; /** An official club: its name carries the seal. */ official?: boolean; faces: string[]; /** A group's drawn picture: shown in place of the faces, with the count laid over it. */ picture?: string | null; people: number; on?: number; line: string }) {
-  return <Link className={`cs-gr-row ${inside ? 'in' : ''} ${here ? 'here' : ''} ${tone}`} href={href} aria-current={here ? 'true' : undefined}>
-    <i className="cs-gr-mk" aria-hidden="true">{mark.trim().slice(0, 1).toUpperCase()}</i>
-    <span className="cs-gr-name"><b>{name}</b>{official && <Seal />}<em>{tag}</em></span>
-    <span className="cs-gr-end">{picture ? /* eslint-disable-next-line @next/next/no-img-element */
-      <span className="cs-gr-pic"><img src={picture} alt="" />{people > 0 && <b>{people}<span className="cs-gr-sr"> people</span></b>}</span>
-      : <>{faces.map((src, at) => /* eslint-disable-next-line @next/next/no-img-element */
-      <img key={at} src={src} alt="" />)}{people > 0 && <small>{people}<span className="cs-gr-sr"> people</span></small>}</>}{on > 0 && <span className="cs-oy-n">{on}<span className="cs-gr-sr"> on you</span></span>}</span>
-    <span className="cs-gr-line">{line}</span>
-  </Link>;
 }
 
 const KINDS = [['done', 'Something to do'], ['one', 'Pick one'], ['text', 'Written answer']] as const;

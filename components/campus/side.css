@@ -1,0 +1,73 @@
+/* The side panel: signed in, the app's bar runs down the left side (openspec side-panel, public/demo/mockups-one-bar.html B).
+   Every clickable in it is a pill; the labels between its parts are filled bubbles; it scrolls with no bar drawn. */
+.cs:has(> .cs-dock) { padding-left: 264px; }
+.cs-dock { position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: 264px; display: flex; flex-direction: column; color: var(--cs-ink);
+  background: color-mix(in oklch, var(--cs-field) 30%, var(--cs-page)); box-shadow: inset -1px 0 0 var(--cs-hair); }
+.cs-dock-top { display: flex; align-items: center; gap: 8px; padding: 16px 14px 10px; }
+.cs-dock .cs-wm { gap: 10px; padding: 0; font-size: 22px; }
+.cs-dock .cs-wm svg { width: 38px; height: 38px; padding: 5px; }
+.cs-dock .cs-burger { display: none; }
+/* the middle scrolls, with no bar drawn; the foot stays */
+.cs-dock-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 14px; }
+.cs-dock-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; padding: 4px 0 12px; overflow-y: auto; scrollbar-width: none; }
+.cs-dock-scroll::-webkit-scrollbar { display: none; }
+.cs-dock-label { display: inline-flex; align-items: center; width: max-content; height: 22px; margin: 12px 2px 2px; padding: 0 10px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 680; color: var(--cs-ink); background: color-mix(in oklch, var(--cs-ink) 8%, transparent); }
+
+/* a row: a pill the width of the panel */
+.cs-dock .cs-dock-oy, .cs-dock .cs-dock-oy > .cs-oy { display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+.cs-dock .cs-dock-item, .cs-dock-links a, .cs-dock-foot :is(a.cs-ft-asst, a.cs-inktab) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 5px 12px; border-radius: 99px;
+  font-size: 14px; font-weight: 600; text-align: left; color: var(--cs-ink); background: color-mix(in oklch, var(--cs-paper) 55%, transparent); box-shadow: inset 0 0 0 1px var(--cs-hair); transition: background-color .15s; }
+.cs-dock .cs-dock-item:hover, .cs-dock-links a:hover, .cs-dock-foot :is(a.cs-ft-asst, a.cs-inktab):hover { background: var(--cs-paper); }
+.cs-dock .cs-dock-item[aria-current], .cs-dock-links a[aria-current], .cs-dock-foot a.cs-inktab[aria-current] { background: var(--cs-paper); box-shadow: inset 0 0 0 1px var(--cs-hair), var(--cs-soft); }
+.cs-dock .cs-dock-item > span:not(.cs-seal) { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.cs-dock .cs-dock-item small { display: block; font-size: 12px; font-weight: 500; color: var(--cs-mute); }
+.cs-dock .cs-dock-item .cs-oy-n { min-width: 22px; height: 22px; padding: 0 6px; font-size: 12.5px; animation: none; }
+.cs-dock .cs-oy-pill { padding-left: 14px; }
+.cs-dock .cs-oy-pill[aria-expanded=true] { background: var(--cs-ink); color: var(--cs-field); box-shadow: none; }
+.cs-dock-mk { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-left: -6px; overflow: hidden; border-radius: 9px 9px 9px 3px;
+  font-style: normal; font-size: 12.5px; font-weight: 760; color: var(--cs-ink); background: color-mix(in oklch, var(--cs-field) 70%, var(--cs-paper)); }
+.cs-dock-mk img { width: 100%; height: 100%; object-fit: cover; }
+.cs-dock-grp { display: flex; flex-direction: column; gap: 4px; }
+.cs-dock-grp.in { padding-left: 14px; }
+/* the open group's sections, under its name */
+.cs-dock-sub { display: flex; flex-direction: column; gap: 3px; margin: 0 0 4px 19px; padding-left: 10px; box-shadow: inset 2px 0 0 var(--cs-hair); }
+.cs-dock-sub a { display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 99px; font-size: 13.5px; font-weight: 580; color: var(--cs-ink);
+  background: color-mix(in oklch, var(--cs-paper) 40%, transparent); }
+.cs-dock-sub a:hover { background: var(--cs-paper); }
+.cs-dock-sub a[aria-current] { font-weight: 700; background: var(--cs-ink); color: var(--cs-field); }
+.cs-dock .cs-dock-start { align-self: flex-start; margin: 4px 0 0; }
+.cs-dock-links { display: flex; flex-direction: column; gap: 5px; }
+.cs-dock-links a[aria-current] { font-weight: 700; }
+/* the foot: Assistants, Ink, the account */
+.cs-dock-foot { flex: none; display: flex; flex-direction: column; gap: 5px; padding-top: 10px; box-shadow: 0 -1px 0 var(--cs-hair); }
+.cs-dock-foot .cs-asst { display: flex; }
+.cs-dock .cs-inktab span:not(.seats-linkwait) { display: inline; }
+.cs-dock-foot :is(a.cs-ft-asst, a.cs-inktab) svg { width: 22px; height: 22px; flex: none; }
+.cs-dock-me { display: flex; align-items: center; padding: 6px 4px 0; }
+/* what opens from the panel opens beside it, never under it */
+.cs-dock .cs-oy-drop { position: fixed; left: 276px; right: auto; top: 14px; }
+.cs-dock .cs-acct .cs-lvl { position: fixed; left: 276px; right: auto; top: auto; bottom: 14px; transform-origin: 0 100%; }
+.cs-dock .cs-live { flex-wrap: wrap; border-radius: 18px; }
+
+/* a group page's row of sections: in the panel on a laptop, so not drawn twice (a locked club keeps its row, which explains the lock) */
+@media (min-width: 901px) {
+  .cs:has(> .cs-dock) .gt-suite .gt-facts:not(.gs-locked) { display: none; }
+  /* and the head is then one piece: no stub, no perforation, no notches */
+  .cs:has(> .cs-dock) .gt-suite > div:has(> .gt-facts:not(.gs-locked)) { grid-template-columns: minmax(0, 1fr); -webkit-mask: none; mask: none; }
+  .cs:has(> .cs-dock) .gt-suite > div:has(> .gt-facts:not(.gs-locked))::after { display: none; }
+}
+
+/* phone: a strip along the top; its menu opens the whole panel over the page */
+@media (max-width: 900px) {
+  .cs:has(> .cs-dock) { padding-left: 0; }
+  .cs-dock { position: sticky; z-index: 51; bottom: auto; width: auto; box-shadow: 0 1px 0 var(--cs-hair); }
+  .cs-dock-top { padding: 10px 16px; }
+  .cs-dock .cs-burger { display: grid; place-items: center; margin-left: auto; width: 42px; height: 38px; border-radius: 99px; background: var(--cs-paper); color: var(--cs-ink); }
+  .cs-dock-body { display: none; }
+  .cs-dock[data-open] .cs-dock-body { display: flex; position: fixed; z-index: 51; top: 60px; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(20px + env(safe-area-inset-bottom));
+    background: color-mix(in oklch, var(--cs-field) 30%, var(--cs-page)); animation: cs-dock-in .2s var(--cs-ease); }
+  .cs-dock .cs-oy-drop, .cs-dock .cs-acct .cs-lvl { left: 12px; right: 12px; top: 70px; bottom: auto; width: auto; max-width: none; max-height: calc(100dvh - 84px); overflow-y: auto; scrollbar-width: none; }
+}
+@keyframes cs-dock-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .cs-dock[data-open] .cs-dock-body { animation: none; } }

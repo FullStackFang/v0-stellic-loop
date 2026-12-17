@@ -10,8 +10,8 @@ import { schoolOf } from '@/lib/campus/schools';
 import type { Door } from '@/components/campus/sign-in-here';
 import { barScreen } from '@/lib/campus/screen';
 import { signInHref, type CampusViewer } from '@/lib/campus/session';
-import { SeatsSmall } from '@/components/loading/seats';
 import { OnYou, startOnYou } from './on-you';
+import { OnYouWait } from '@/components/campus/on-you';
 
 /** What the bar's "Sign in" opens over the page: the sign-in card, landing on `back` (the page it was pressed on, when not said). */
 export async function barDoor(back?: string): Promise<Door> {
@@ -28,6 +28,6 @@ export async function siteBar({ campus, viewer, back, on, lean }: { campus: Camp
   if (viewer) startOnYou();
   // The bar draws no week: it reads the account card alone (lib/campus/screen.ts, barScreen).
   const [screen, groups, door] = await Promise.all([barScreen(db(), campus, viewer && { personId: viewer.personId, admin: viewer.admin, groups: [] }), viewer ? barGroups(viewer.principal) : [], viewer ? undefined : barDoor(back)]);
-  const bar = <CampusBar screen={screen} groups={groups} on={on} lean={lean} signInHref={signInHref(back ?? '/')} door={door} signOut={viewer && clerkPortalConfigured() ? <SignOut /> : null}>{viewer && <Suspense fallback={<SeatsSmall size={16} first />}><OnYou /></Suspense>}</CampusBar>;
+  const bar = <CampusBar screen={screen} groups={groups} on={on} lean={lean} signInHref={signInHref(back ?? '/')} door={door} signOut={viewer && clerkPortalConfigured() ? <SignOut /> : null}>{viewer && <Suspense fallback={<OnYouWait groups={groups} />}><OnYou /></Suspense>}</CampusBar>;
   return { bar, foot: <SiteFoot home={lean ? null : `/c/${campus.slug}`} /> };
 }

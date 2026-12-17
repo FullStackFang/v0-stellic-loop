@@ -438,7 +438,7 @@ export const atSchool = (viewer: Screen['viewer']) => !viewer || viewer.admin ||
 export function CampusBar({ screen, groups = [], signInHref, door, signOut = null, on, swap, lean, children }: { screen: Screen; /** A shared event's page: the bar without its links (TopBar lean). */ lean?: boolean; /** The person's groups, named in the bar as on the groups pages. */ groups?: BarGroup[]; signInHref: string; /** With it, "Sign in" opens the sign-in card over the page in place of going to the sign-in page. */ door?: Door; signOut?: ReactNode; on?: 'week' | 'ink' | 'doodles' | 'organizers'; swap?: SwapCampus[]; children?: ReactNode }) {
   const { campus, viewer } = screen;
   // The groups pages' links are in the card for anyone who has a group, as they are on those pages.
-  return <TopBar home={`/c/${campus.slug}`} on={on} member={groups.length > 0} plus={viewer?.plan === 'plus' || viewer?.admin} school={atSchool(viewer)} lean={lean} exit={!!viewer}
+  return <TopBar inside={!!viewer && !lean} home={`/c/${campus.slug}`} on={on} member={groups.length > 0} plus={viewer?.plan === 'plus' || viewer?.admin} school={atSchool(viewer)} lean={lean} exit={!!viewer}
     account={viewer ? <Account screen={screen} signOut={signOut} swap={swap} groups={groups.length > 0} /> : door ? <SignInHere {...door} quiet={lean} /> : <Link className={`cs-btn sm${lean ? '' : ' go'}`} href={signInHref}>Sign in</Link>}>{children}</TopBar>;
 }
 

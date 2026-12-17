@@ -3,6 +3,8 @@ import { OnYouPanel, type Going } from '@/components/campus/on-you';
 import { onYouView } from '@/lib/campus/on-you';
 import { campusViewer } from '@/lib/campus/session';
 import { barClub } from '@/lib/clubs/bar';
+import { db } from '@/lib/db';
+import { duesReady } from '@/lib/dues/dues';
 import { logged } from '@/lib/errors/logged';
 
 /**
@@ -26,6 +28,6 @@ export async function OnYou({ going = [] }: { going?: Going[] } = {}) {
   // A failure here must not turn a page that is already drawn into the error page: the bar is drawn without its counters.
   const viewer = await campusViewer().catch(logged('counters: who is signed in', null));
   if (!viewer) return null;
-  const [view, club] = await Promise.all([onYouRead().catch(logged('counters: on you', null)), barClub(viewer.personId)]);
-  return view || going.length || club ? <OnYouPanel view={view ?? { count: 0, items: [], more: 0, claims: [], groups: [], mine: [] }} going={going} club={club} /> : null;
+  const [view, club, money] = await Promise.all([onYouRead().catch(logged('counters: on you', null)), barClub(viewer.personId), duesReady(db()).catch(logged('counters: dues ready', false))]);
+  return view || going.length || club ? <OnYouPanel view={view ?? { count: 0, items: [], more: 0, claims: [], groups: [], mine: [] }} going={going} club={club} money={money} /> : null;
 }

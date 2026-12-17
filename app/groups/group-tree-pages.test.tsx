@@ -186,13 +186,15 @@ it('gives a long roster a find box and a filter by role, inside one frame', asyn
 
 it('names in the bar the top groups a person can open, and the one they are in', async () => {
   const f = await tree();
-  const rail = async (p: Principal) => treeOrder(await listGroupTree(t.db, p)).map(group => ({ id: group.loopId, parent: group.parentLoopId, namespace: group.namespace, slug: group.slug, name: group.orgName, handle: groupHandle(group), depth: group.depth }));
+  const rail = async (p: Principal) => treeOrder(await listGroupTree(t.db, p)).map(group => ({ id: group.loopId, parent: group.parentLoopId, namespace: group.namespace, slug: group.slug, name: group.orgName, handle: groupHandle(group), depth: group.depth, runs: group.canStart }));
   expect((await rail(f.outer)).map(group => `${group.depth} ${group.name}`)).toEqual(['0 EMBA 2027', '1 Team 1', '2 NBAE 6830', '1 Team 2']);
   const mine = await rail(f.inner);
   expect(mine.map(group => `${group.depth} ${group.name} ${group.handle}`)).toEqual(['0 Team 1 @emba-2027/team-1', '1 NBAE 6830 @emba-2027/nbae-6830']);
   at.params = { namespace: 'emba-2027', slug: 'nbae-6830' }; at.path = '/groups/emba-2027/in/nbae-6830/team';
   render(<Bar groups={mine} face={null} account={null} />);
-  // The bar names no group: the Groups counter is the way to each of them. Someone in a group has Assistants there.
+  // Signed in, the bar is the side panel (openspec side-panel). Its groups come with On you, which this test does not draw.
+  expect(screen.getByRole('complementary', { name: 'Loopd' })).toHaveClass('cs-dock');
+  expect(document.querySelector('header.cs-nav')).toBeNull();
   expect(screen.queryByRole('link', { name: /Team 1/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'All groups' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: /Assistants/ })).toHaveAttribute('href', '/groups/connections');

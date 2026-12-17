@@ -90,6 +90,9 @@ describe('signed out', () => {
     expect(screen.getByRole('heading', { name: 'Blitz night' })).toBeInTheDocument();
     expect(screen.getByText('Skip the door')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Sign in' })[0]).toHaveAttribute('href', '/sign-in?redirect_url=%2Fc%2Fcornell');
+    // Signed out the bar stays along the top: the side panel is for someone signed in (openspec side-panel).
+    expect(container.querySelector('header.cs-nav')).not.toBeNull();
+    expect(container.querySelector('.cs-dock')).toBeNull();
     // Posting needs sign-in: for a signed-out visitor the "+" leads to sign-in and back.
     expect(screen.getByRole('link', { name: 'Post a plan' })).toHaveAttribute('href', '/sign-in?redirect_url=%2Fc%2Fcornell');
     // Nobody is named: not the people going, not who posted a plan.

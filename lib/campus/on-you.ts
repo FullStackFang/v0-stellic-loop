@@ -23,7 +23,7 @@ export type OnYouGroup = { tag: string; name: string; scope: Scope; timezone: st
 export type OnYouView = { count: number; items: OnYouItem[]; /** How many more wait than are listed. */ more: number; claims: OnYouClaim[]; /** The groups the person may ask. */ groups: OnYouGroup[];
   /** Every group the person is in, a group inside another after its parent. */ mine: OnYouMine[] };
 /** One of the person's groups: its page, who is in it, the next thing in it that waits on them, and how many do. */
-export type OnYouMine = { id: string; name: string; handle: string; href: string; /** The group this one is inside, by name. */ inside: string | null; people: number; faces: string[]; /** The group's drawn picture, when it has one: shown in place of the faces. */ picture: string | null; next: string | null; on: number };
+export type OnYouMine = { id: string; name: string; handle: string; href: string; /** The group this one is inside, by name. */ inside: string | null; people: number; faces: string[]; /** The group's drawn picture, when it has one: shown in place of the faces. */ picture: string | null; next: string | null; on: number; /** The person runs it: owner or organizer on it or on a group it sits in. */ runs: boolean };
 /** "@club" is at /groups/club; "@club/vietnam" is the group inside it. */
 const hrefOf = (handle: string) => { const [namespace, slug] = handle.slice(1).split('/'); return `${groupPath(namespace, slug ?? ROOT_SLUG)}/team`; };
 
@@ -61,15 +61,16 @@ async function membersOf(loopIds: string[]): Promise<Map<string, { people: numbe
 /** Everything on this person across their groups. Null when they are in no group. */
 export async function onYouView(principal: Principal, now = Date.now()): Promise<OnYouView | null> {
   // The groups come from the page view's one listing (the bar and the page share it), not from a second one.
-  const read = await onYou(db(), principal, portalGroupTree(principal));
+  const tree = portalGroupTree(principal), read = await onYou(db(), principal, tree);
   if (!read.groups.length) return null;
   // Two reads that do not wait on each other: together, not one after the other.
   const [members, pictures] = await Promise.all([membersOf(read.groups.map(group => group.scope.loopId)).catch(logged('lib/campus/on-you: membersOf', new Map<string, { people: number; faces: string[] }>())), groupPictureMap(db(), read.groups.map(group => group.scope.loopId))]);
   const waits = (loopId: string) => [...read.claims.filter(claim => claim.scope.loopId === loopId).map(claim => claim.record.what ?? ''), ...read.rows.filter(row => row.scope.loopId === loopId && row.kind !== 'missed').map(row => 'ask' in row ? row.ask.question : row.event.name)];
+  const runs = new Set((await tree).filter(group => group.canStart).map(group => group.loopId));
   const byHandle = [...read.groups].sort((a, b) => a.team.handle.localeCompare(b.team.handle));
   return { count: read.count, items: read.rows.map(row => item(row, now)), more: read.more.reduce((sum, rest) => sum + rest.count, 0), 
     mine: byHandle.map(group => { const on = waits(group.scope.loopId), parent = group.team.handle.includes('/') ? byHandle.find(each => each.team.handle === group.team.handle.split('/')[0]) : null;
-      return { id: group.scope.loopId, name: group.team.name, handle: group.team.handle, href: hrefOf(group.team.handle), inside: parent?.team.name ?? null, ...(members.get(group.scope.loopId) ?? { people: 0, faces: [] }), picture: pictures[group.scope.loopId] ? groupPictureSrc(pictures[group.scope.loopId]) : null, next: on[0] || null, on: on.length }; }),
+      return { id: group.scope.loopId, name: group.team.name, handle: group.team.handle, href: hrefOf(group.team.handle), inside: parent?.team.name ?? null, ...(members.get(group.scope.loopId) ?? { people: 0, faces: [] }), picture: pictures[group.scope.loopId] ? groupPictureSrc(pictures[group.scope.loopId]) : null, next: on[0] || null, on: on.length, runs: runs.has(group.scope.loopId) }; }),
     claims: read.claims.map(({ team, scope, record }) => ({ id: `${scope.loopId}:c:${record.number}`, scope, number: record.number, what: record.what ?? '', group: team.name, by: record.by.handle ?? 'A teammate', due: record.dueOn ?? null })),
     // "@club" is the tag "club"; "@club/vietnam" is "club-vietnam": a tag has no slash.
     groups: read.groups.filter(group => group.posts).map(group => ({ tag: group.team.handle.slice(1).replace('/', '-'), name: group.team.name, scope: group.scope, timezone: group.timezone })) };

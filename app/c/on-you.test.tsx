@@ -122,7 +122,8 @@ it('says an ask has closed and lets the row go, and keeps a row whose write was 
   await t.db.query("update emba_role set role='follower' where person_id=$1", [f.ben.personId]);
   fireEvent.click(within(rowOf('Pay the fee')).getByRole('button', { name: 'Done' }));
   expect(await within(rowOf('Pay the fee')).findByRole('alert')).toHaveTextContent('Only members can do this');
-  expect(within(rowOf('Pay the fee')).getByRole('button', { name: 'Done' })).toBeEnabled();
+  // The row is answered first; the button comes back when the write has finished.
+  await waitFor(() => expect(within(rowOf('Pay the fee')).getByRole('button', { name: 'Done' })).toBeEnabled());
 }, 60000);
 
 it('lists something to do that passed as missed with no button, and shows work proposed for the person first', async () => {
@@ -190,79 +191,73 @@ it('shows a person in no group what they are going to this week, and nothing to 
   render((await withPortalTestSession(f.outsider, () => OnYou({ going: [run] })))!);
   // In no group there is nothing that can be on them, and no group to start one beside.
   expect(screen.queryByRole('button', { name: /^On you/ })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Groups1' }));
+  expect(screen.getByText('You are going')).toBeInTheDocument();
   const outing = screen.getByRole('link', { name: /Sunrise run/ });
   expect(outing).toHaveAttribute('href', '/o/abc');
-  expect(outing).toHaveTextContent('Outing');
-  expect(outing).toHaveTextContent('4 people');
   expect(outing).toHaveTextContent('Fri 6:30am, Beebe Lake');
   expect(screen.queryByRole('link', { name: 'Start a group' })).not.toBeInTheDocument();
 });
 
 const run = { id: 'l1', title: 'Sunrise run', when: 'Fri 6:30am', href: '/o/abc', place: 'Beebe Lake', people: 4, faces: ['/animals/07.png'] };
-it('lists every group the person is in behind the Groups counter, a group inside another under it, with who is in it and what waits', async () => {
+it('lists every group the person is in down the side panel, each with how many things in it wait on them', async () => {
   const f = await fixture();
   await f.saved(createAsk(t.db, f.ana, { ...f.club, question: 'Which weekend works?', kind: 'one', options: ['Mar 6', 'Mar 13'], closesAt: inDays(3) }));
   session.who = f.ben;
   render((await withPortalTestSession(f.ben, () => OnYou({ going: [run] })))!);
-  const pill = screen.getByRole('button', { name: /^Groups/ });
-  fireEvent.click(pill);
-  const panel = screen.getByRole('region', { name: 'Your groups' });
-  const club = within(panel).getByRole('link', { name: /Hiking club/ });
+  expect(screen.getByText('Your groups')).toBeInTheDocument();
+  const club = screen.getByRole('link', { name: /Hiking club/ });
   expect(club).toHaveAttribute('href', '/groups/hiking-club/team');
-  expect(club).toHaveTextContent('@hiking-club');
-  expect(club).toHaveTextContent('Which weekend works?');
   expect(club).toHaveTextContent('1 on you');
-  expect(club.querySelectorAll('img').length).toBeGreaterThan(0);
-  expect(within(panel).getByRole('link', { name: /Sunrise run/ })).toHaveAttribute('href', '/o/abc');
-  expect(within(panel).getByRole('link', { name: 'Start a group' })).toHaveAttribute('href', '/groups/new');
-  expect(pill).toHaveTextContent('Groups2');
-  // One panel at a time: opening On you closes Groups.
-  fireEvent.click(screen.getByRole('button', { name: /^On you/ }));
-  expect(screen.queryByRole('region', { name: 'Your groups' })).not.toBeInTheDocument();
-  expect(screen.getByRole('region', { name: 'On you' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Sunrise run/ })).toHaveAttribute('href', '/o/abc');
+  expect(screen.getByRole('link', { name: 'Start a group' })).toHaveAttribute('href', '/groups/new');
+  // Away from the group's pages it does not unfold.
+  expect(screen.queryByRole('navigation', { name: /sections/ })).not.toBeInTheDocument();
 });
 
-it('shows a group its drawn picture in place of the faces, with how many people are in it laid over the picture', async () => {
+it('shows a group its drawn picture as the mark of its row', async () => {
   const f = await fixture(), token = '6fbabc67-2e01-4e24-b12c-ee135e4d7055';
   await t.db.query("insert into emba_group_picture(token,org_id,loop_id,made_by,ask,picks,image,small,kept_at) values($1,$2,$3,$4,gen_random_uuid(),'[]','\\x00','\\x00',now())", [token, f.club.orgId, f.club.loopId, f.ana.personId]);
   session.who = f.ben;
-  // The picture is fetched with the page, before the panel opens, so it is there when it does.
-  const asked: string[] = [];
-  vi.stubGlobal('Image', class { set src(value: string) { asked.push(value); } });
   render((await withPortalTestSession(f.ben, () => OnYou({ going: [] })))!);
-  vi.unstubAllGlobals();
-  expect(asked).toContain(`/animals/group/${token}`);
-  fireEvent.click(screen.getByRole('button', { name: /^Groups/ }));
-  const club = within(screen.getByRole('region', { name: 'Your groups' })).getByRole('link', { name: /Hiking club/ });
-  const pictures = club.querySelectorAll('img');
+  const pictures = screen.getByRole('link', { name: /Hiking club/ }).querySelectorAll('img');
   expect(pictures).toHaveLength(1);
-  expect(pictures[0]).toHaveAttribute('src', `/animals/group/${token}`);
-  expect(club.querySelector('.cs-gr-pic')).toHaveTextContent(/^\d+ people$/);
+  expect(pictures[0]).toHaveAttribute('src', '/animals/group/' + token);
 });
 
-it('puts the current group first in Groups, marked: the page’s own group, else the club opened last; a club not joined has a row to its Games', () => {
-  const mine = (name: string, handle: string, href: string, inside: string | null = null) => ({ id: handle, name, handle: `@${handle}`, href, inside, people: 2, faces: [], picture: null, next: null, on: 0 });
+it('unfolds the open group into its sections: Home and Tools for someone who runs it, Team and Members for everyone', async () => {
+  const f = await fixture();
+  nav.path = '/groups/hiking-club/team';
+  const sections = async (who: Principal) => {
+    session.who = who;
+    render((await withPortalTestSession(who, () => OnYou({ going: [] })))!);
+    const open = screen.getByRole('navigation', { name: 'Hiking club sections' }), links = within(open).getAllByRole('link');
+    const drawn = [links.map(link => link.textContent).filter(label => label !== 'Money' && label !== 'Dues'), links.find(link => link.getAttribute('aria-current') === 'page')?.textContent, screen.getByRole('link', { name: /Hiking club/ }).getAttribute('aria-current')];
+    cleanup();
+    return drawn;
+  };
+  // Money depends on dues being set up on this server, so it is left out of the comparison.
+  expect(await sections(f.owner)).toEqual([['Home', 'Team', 'Members', 'Tools'], 'Team', 'true']);
+  expect(await sections(f.ben)).toEqual([['Team', 'Members'], 'Team', 'true']);
+});
+
+it('marks the group whose page is open, the one inside winning over the club that holds it; a club not joined leads to its Games', () => {
+  const mine = (name: string, handle: string, href: string, inside: string | null = null) => ({ id: handle, name, handle: `@${handle}`, href, inside, people: 2, faces: [], picture: null, next: null, on: 0, runs: false });
   const view = { count: 0, items: [], more: 0, claims: [], groups: [], mine: [mine('Book club', 'book-club', '/groups/book-club/team'), mine('EMBA NYC 2027', 'emba-nyc-2027', '/groups/emba-nyc-2027/team'), mine('Running crew', 'running-crew', '/groups/emba-nyc-2027/in/running-crew/team', 'EMBA NYC 2027')] };
   const club = { name: 'EMBA NYC 2027', short: 'NYC 2027', href: '/groups/emba-nyc-2027/games', picture: null, more: [{ name: 'Wine club', short: 'Wine club', href: '/groups/wine-club/games', picture: null }] };
-  const rows = () => { fireEvent.click(screen.getByRole('button', { name: /^Groups/ })); return within(screen.getByRole('region', { name: 'Your groups' })).getAllByRole('link').filter(link => link.classList.contains('cs-gr-row')); };
-  // On a page that is no group's: the club opened last, with its seal. The club they have not joined leads to its Games.
+  const rows = () => screen.getAllByRole('link').filter(link => link.classList.contains('cs-dock-item')), name = (row: HTMLElement) => row.querySelector(':scope > span')!.textContent;
+  // On a page that is no group's, nothing is marked. The club they have not joined is under Official clubs, to its Games.
   render(<OnYouPanel view={view} club={club} />);
-  expect(screen.getByRole('button', { name: /^Groups/ })).toHaveTextContent('Groups4');
   let all = rows();
-  expect(all.map(row => [row.querySelector('b')!.textContent, row.getAttribute('aria-current')])).toEqual([['EMBA NYC 2027', 'true'], ['Book club', null], ['Running crew', null], ['Wine club', null]]);
-  expect(all[0].previousElementSibling).toHaveTextContent('Current group');
-  expect(all[0].querySelector('.cs-seal')).not.toBeNull();
+  expect(all.map(row => [name(row), row.getAttribute('aria-current')])).toEqual([['Book club', null], ['EMBA NYC 2027', null], ['Running crew', null], ['Wine club', null]]);
+  expect(all[1].querySelector('.cs-seal')).not.toBeNull();
   expect(all[3]).toHaveAttribute('href', '/groups/wine-club/games');
+  expect(all[3].parentElement!.previousElementSibling).toHaveTextContent('Official clubs');
+  expect(all[2].parentElement).toHaveClass('in');
   cleanup();
-  // On a group's own page, that group: the one inside wins over the club that holds it.
+  // On a group's own page, that group: the one inside wins over the club that holds it, and it alone unfolds.
   nav.path = '/groups/emba-nyc-2027/in/running-crew/team';
   render(<OnYouPanel view={view} club={club} />);
   all = rows();
-  expect(all.map(row => [row.querySelector('b')!.textContent, row.getAttribute('aria-current')])).toEqual([['Running crew', 'true'], ['Book club', null], ['EMBA NYC 2027', null], ['Wine club', null]]);
-  cleanup();
-  // In no club and on no group's page: no current group.
-  nav.path = '/c/cornell';
-  render(<OnYouPanel view={view} />);
-  expect(rows().some(row => row.hasAttribute('aria-current'))).toBe(false);
+  expect(all.filter(row => row.hasAttribute('aria-current')).map(name)).toEqual(['Running crew']);
+  expect(screen.getAllByRole('navigation').map(each => each.getAttribute('aria-label'))).toEqual(['Running crew sections']);
 });

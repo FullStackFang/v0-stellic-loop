@@ -12,11 +12,11 @@ import { campusScreen, type ShareLink } from '@/lib/campus/screen';
 import { campusViewer, mayUse, signInHref } from '@/lib/campus/session';
 import { barGroups } from '@/lib/campus/bar-groups';
 import { asksFor, intentsOn, intentsReady } from '@/lib/campus/intents';
-import { SeatsSmall } from '@/components/loading/seats';
 import { OnYou, startOnYou } from './on-you';
 import { barDoor } from './site-bar';
 import { BarCodePill } from './bar-code';
 import { passesOf } from '@/lib/deal/account';
+import { OnYouWait } from '@/components/campus/on-you';
 import { logged } from '@/lib/errors/logged';
 
 /**
@@ -44,5 +44,5 @@ export async function Week({ campus, back, link, post }: { campus: Campus; back:
   // The campuses of this school, when it has more than one: what the swap on the map offers. Counted after the screen, whose first read of the day makes the deals' listings.
   const parts = campuses.filter(each => schoolOf(each.slug) === schoolOf(campus.slug) && SWAP_TICKET[each.slug]);
   const swap = parts.length < 2 ? [] : await Promise.all(parts.map(async each => ({ slug: each.slug, ...SWAP_TICKET[each.slug], count: (await weekListings(db(), each)).length, home: !!viewer && !viewer.admin && viewer.campus?.id === each.id, here: each.id === campus.id })));
-  return <><LookingAt slug={campus.slug} /><CampusScreen screen={screen} groups={groups} swap={swap} signInHref={signInHref(back)} door={door} openId={link?.listingId ?? null} postLink={post ?? null} wants={wants} signOut={viewer && clerkPortalConfigured() ? <SignOut /> : null} code={passes.length > 0 ? <BarCodePill passes={passes} /> : null} onYou={viewer ? <Suspense key="on-you" fallback={<SeatsSmall size={16} first />}><OnYou going={screen.tickets.filter(ticket => ticket.mine).map(ticket => ({ id: ticket.id, title: ticket.title, when: `${ticket.day} ${ticket.time}`, href: `/o/${ticket.mine!.token}`, place: ticket.place, people: ticket.going, faces: ticket.mine!.members.flatMap(member => member.photo ? [member.photo] : []).slice(0, 4) }))} /></Suspense> : null} /><SiteFoot home={`/c/${campus.slug}`} /></>;
+  return <><LookingAt slug={campus.slug} /><CampusScreen screen={screen} groups={groups} swap={swap} signInHref={signInHref(back)} door={door} openId={link?.listingId ?? null} postLink={post ?? null} wants={wants} signOut={viewer && clerkPortalConfigured() ? <SignOut /> : null} code={passes.length > 0 ? <BarCodePill passes={passes} /> : null} onYou={viewer ? <Suspense key="on-you" fallback={<OnYouWait groups={groups} />}><OnYou going={screen.tickets.filter(ticket => ticket.mine).map(ticket => ({ id: ticket.id, title: ticket.title, when: `${ticket.day} ${ticket.time}`, href: `/o/${ticket.mine!.token}`, place: ticket.place, people: ticket.going, faces: ticket.mine!.members.flatMap(member => member.photo ? [member.photo] : []).slice(0, 4) }))} /></Suspense> : null} /><SiteFoot home={`/c/${campus.slug}`} /></>;
 }
