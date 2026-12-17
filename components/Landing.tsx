@@ -206,7 +206,7 @@ export function Landing() {
           <p>Loopd is the AI platform that gives every organizer a team.</p></div>
           <div className="tracks">
             <div className="trk"><span className="chip">1 · The platform</span><h3>Run your group</h3><p>Your group’s home, on top of the tools it already uses.</p></div>
-            <div className="trk"><span className="chip">2 · The tools</span><h3>Pick and pin the jobs</h3><p>Get a headcount, propose a session, collect signatures. Each one creates an ask that’s tracked until it’s done.</p></div>
+            <div className="trk"><span className="chip">2 · The tools</span><h3>Pick and pin the jobs</h3><p>Get a headcount, find a time, collect signatures. Each one creates an ask that’s tracked until it’s done.</p></div>
             <div className="trk"><span className="chip">3 · The assistant</span><h3>Answers and chases</h3><p>Answers anyone who asks, a person or their agent, and follows up on every open ask.</p></div>
             <div className="trk"><span className="chip plain">And for members</span><h3>Their data, their call</h3><p>Members can see, edit, export and delete what Loopd holds about them.</p></div>
           </div></div></section>
@@ -262,7 +262,7 @@ export function Landing() {
           <div className="ld-head"><h2>Ready-made jobs</h2><p>One tool for each job. Pin the one you use most and Loopd puts it first.</p></div>
           <div className="tracks">
             <div className="trk"><span className="chip">Headcount</span><h3>Get a headcount</h3><p>Ask who’s in by a date, with the least you need. See how many short you are.</p></div>
-            <div className="trk"><span className="chip">Time</span><h3>Propose a session</h3><p>Members mark when they’re free. You pick the time and send it.</p></div>
+            <div className="trk"><span className="chip">Time</span><h3>Find a time</h3><p>Members mark when they’re free. You pick the time and send it.</p></div>
             <div className="trk"><span className="chip">Signatures</span><h3>Collect signatures</h3><p>Send the agreement once. See who has signed while the rest get reminded.</p></div>
             <div className="trk"><span className="chip">Vote</span><h3>Get a vote</h3><p>Set a deadline. Votes come in, and anyone who hasn’t voted gets a reminder.</p></div>
           </div></div></section>

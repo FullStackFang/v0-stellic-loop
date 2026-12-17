@@ -39,9 +39,11 @@ export const jobOf = (key: string) => JOBS.find(job => job.key === key) ?? null;
 /** Every job the Tools page lists, built or not, in its sections. A job not built is shown as Soon and is not pressable. */
 export type Listed = { key: JobKey; name: string; line: string; picture: ToolPicture; section: 'answers' | 'money' | 'reach' | 'missing'; href?: (base: string) => string };
 export const SECTIONS = { answers: 'Get answers', money: 'Paperwork and money', reach: 'Reach people', missing: 'Not here yet' } as const;
+/** The group a page's base names, as Loopd When takes it (lib/when/groups.ts groupByRef): `/groups/ns` is `ns`, `/groups/ns/in/slug` is `ns/slug`. */
+const whenFor = (base: string) => `/when/new?group=${encodeURIComponent(base.replace(/^\/groups\//, '').replace('/in/', '/'))}`;
 export const CATALOGUE: readonly Listed[] = [
   { key: 'headcount', name: 'Get a headcount', line: 'Find out who is in, by when, and whether you have enough.', picture: 'count', section: 'answers', href: base => `${base}/tools/headcount` },
-  { key: 'when', name: 'Find a time', line: 'Everyone paints the hours they are free. You pick the time and send it.', picture: 'when', section: 'answers', href: () => '/when' },
+  { key: 'when', name: 'Find a time', line: 'Everyone paints the hours they are free. You pick the time and send it.', picture: 'when', section: 'answers', href: whenFor },
   { key: 'vote', name: 'Get a vote', line: 'One question and a closing time. Loopd chases the board until it is in.', picture: 'vote', section: 'answers' },
   { key: 'signatures', name: 'Collect signatures', line: 'A form to sign, a target, and who still has to.', picture: 'sign', section: 'money' },
   { key: 'dues', name: 'Collect dues', line: 'An amount, a date, who has paid. Reminders that name nobody.', picture: 'dues', section: 'money', href: base => `${base}/money` },
