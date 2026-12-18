@@ -10,7 +10,7 @@ This answers the question that blocked the first version of this proposal. Nat's
 
 - **Campaign kit** job on the hub (organizer-hub): pick one of the group's events, or "something without a date" (recruiting, an interest form, a thank-you), and get a dated set of posts.
 - **Posts in posting order.** A recipe per kind of campaign sets which posts and when (for an event: who it is for, a question to bring, 7 days, 3 days, tonight, 1 hour, we're live; a speaker event adds question cards). The organizer leaves posts out or adds the optional ones (sold out, thank you).
-- **Every post is a graphic in the club's brand** in locked layouts recreated from Nat's: Series (lockup, pill and date, one huge thing, a call with the arrow) and Statement (lockup, eyebrow, headline with an accent line, paired lines, rule and foot). Sizes: square, wide, 2:1 banner, link card. Downloaded as PNG.
+- **Every post is a graphic in the club's brand** in locked layouts recreated from Nat's: Series (lockup, pill and date, one huge thing, a call with the arrow) and Statement (lockup, eyebrow, headline with an accent line, paired lines, rule and foot). Sizes: square, wide, 2:1 banner, link card. Downloaded as PNG and as PDF with live text.
 - **A caption per channel** (LinkedIn, WhatsApp) with Copy and Share to WhatsApp. Loopd posts nothing anywhere.
 - **The board**: every post with its picture, date and state (Draft, Ready, Posted); the open post's lines and captions are edited in place and the picture follows.
 - **A brand kit per group**: logo (the group's picture), accent, paper and ink colours, the line under the name, and the voice in one line.
@@ -18,7 +18,7 @@ This answers the question that blocked the first version of this proposal. Nat's
 - **Members too (optional).** One email to members with their own answer links, which opens a Get a headcount ask (organizer-hub) on the event.
 - **Last campaign's numbers** on the first screen: opened the link, answered, came, from the log.
 
-Left out of LaunchBrief on purpose: the command line, headless Chromium, PDF export, timestamped output folders, the sketches lane. Later: the speaker-photo anchor card with its QR, and the dark photo layout used for recruiting.
+Left out of LaunchBrief on purpose: the command line, headless Chromium, timestamped output folders, the sketches lane. Later: the speaker-photo anchor card with its QR, and the dark photo layout used for recruiting.
 
 ## Capabilities
 

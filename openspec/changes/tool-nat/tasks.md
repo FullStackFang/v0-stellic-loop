@@ -13,6 +13,7 @@
 - [ ] 2.1 Test first: the two layouts through `ImageResponse` at all four sizes (dot grid, seal, accent, line breaks). Settle what `next/og` cannot draw before anything else.
 - [ ] 2.2 The card component, shared by the board and the PNG route; bundled fonts. Event card, Save the date and Message (with QR from `lib/qr.ts`) first, then Series (count, word, live, question) and Statement; a line worded differently for one size.
 - [ ] 2.3 PNG route per post and size, organizer only.
+- [ ] 2.3a PDF route per post and size: one page of the card's size, text as text, one flat background. Prove it by importing the file into Canva; both formats go in the Download all zip.
 
 ## 3. Data
 

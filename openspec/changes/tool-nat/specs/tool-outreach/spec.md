@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Campaign kit job
-The shelf SHALL offer the job Campaign kit. Its first screen SHALL ask what the campaign is for, offering the group's upcoming dated events and "something without a date", and SHALL show the last campaign's counts: opened the link, answered, came. Its second screen SHALL list the posts the recipe gives, each with its posting date, all optional posts off, and let the organizer leave posts out.
+The shelf SHALL offer the job Campaign kit. Its first screen SHALL ask what the campaign is for, offering the group's upcoming dated events and "something without a date", and SHALL list the group's earlier kits with their state. Its second screen SHALL list the posts the recipe gives, each with its posting date, all optional posts off, and let the organizer leave posts out.
 
 #### Scenario: A speaker event
 - **WHEN** Nat picks the Nov 19 speaker event
@@ -19,11 +19,15 @@ Which posts a campaign has and their posting dates SHALL come from a fixed recip
 - **THEN** "7 days" is dated Nov 12, "3 days" Nov 16, "Tonight" the morning of Nov 19, "1 hour" 6:00pm and "We're live" 7:00pm
 
 ### Requirement: Every post is a graphic in a locked layout
-Each post SHALL be drawn in one of the locked layouts (Event card, Save the date, Message, Series, Statement) in the group's brand kit, and SHALL be downloadable as a PNG at 1080×1080, 1920×1080, 2160×1080 and 1200×630, exported at twice those pixels. Save the date SHALL be square only. A Message card SHALL carry a QR code when given a link. A line SHALL be able to have a different wording for one size. The picture on the board and the downloaded PNG SHALL come from the same component. A line break SHALL be written `|` and an accent `*word*`.
+Each post SHALL be drawn in one of the locked layouts (Event card, Save the date, Message, Series, Statement) in the group's brand kit, and SHALL be downloadable at 1080×1080, 1920×1080, 2160×1080 and 1200×630 as a PNG, exported at twice those pixels, and as a one-page PDF of the card's size whose text stays text over one flat background picture. Save the date SHALL be square only. A Message card SHALL carry a QR code when given a link. A line SHALL be able to have a different wording for one size. The picture on the board and the downloaded PNG SHALL come from the same component. A line break SHALL be written `|` and an accent `*word*`.
 
 #### Scenario: Download
 - **WHEN** Nat presses PNG on the "3 days" post with Wide chosen
 - **THEN** a 1920×1080 PNG of that card downloads, matching the board
+
+#### Scenario: PDF for Canva
+- **WHEN** Nat presses PDF on the Announcement with Square chosen
+- **THEN** a one-page 1080×1080 PDF downloads in which the headline can be selected as text
 
 ### Requirement: Facts come from the event, words from the assistant
 Dates, times, places, links, the group's name and any speaker's name on a card or in a caption SHALL be filled from the event by code. The link SHALL be the event's registration link when it has one, else its public Loopd link. The assistant SHALL write only the free lines and SHALL be given no member's name, address or answer. A post that needs a fact the event lacks SHALL say which, and SHALL NOT be marked Ready until it is given.
@@ -69,11 +73,11 @@ After the board the job SHALL offer, as an optional step, one email to members b
 - **THEN** no email is sent, no headcount is opened and the board stays as it was
 
 ### Requirement: The whole kit at once
-The board SHALL offer a schedule of every post in posting order with its date, channels and state, Copy all captions in posting order, and Download all as one zip of every picture and caption. The job's first screen SHALL list the group's earlier kits.
+The board SHALL offer a schedule of every post in posting order with its date, channels and state, Copy all captions in posting order, and Download all as one zip of every picture, as PNG and PDF, and every caption.
 
 #### Scenario: Hand-off
 - **WHEN** Nat presses Download all on a kit of ten posts
-- **THEN** one zip downloads with a folder per post holding its pictures in every chosen size and a text file per caption
+- **THEN** one zip downloads with a folder per post holding its pictures in every chosen size as PNG and PDF, and a text file per caption
 
 ### Requirement: Copy checks from the brand kit
 The brand kit SHALL hold copy rules (by default: no em or en dashes, at most one exclamation mark, at most one emoji). A caption or card line that breaks one SHALL be marked with the rule it breaks. The mark SHALL warn and SHALL NOT refuse Ready.

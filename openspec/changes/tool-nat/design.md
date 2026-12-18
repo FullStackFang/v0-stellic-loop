@@ -10,7 +10,7 @@ Nat gave the tool to be recreated inside Loopd. The layouts and rules are recrea
 
 **Goals:** one press turns an event into a dated kit of on-brand graphics with captions; every word editable; replies from members land as a headcount.
 
-**Non-Goals:** posting or scheduling to LinkedIn, Instagram or any account; AI-generated pictures; PDF export; a free-form layout editor; a mailing-list manager; tracking pixels.
+**Non-Goals:** posting or scheduling to LinkedIn, Instagram or any account; AI-generated pictures; a free-form layout editor; a mailing-list manager; tracking pixels.
 
 ## Decisions
 
@@ -41,10 +41,14 @@ Nat gave the tool to be recreated inside Loopd. The layouts and rules are recrea
 
 **D10. The link is wherever people register.** Nat tickets on Eventbrite (the 2:1 banner is its header image; one post is "sold out, more tickets added"). Captions and cards carry the event's registration link when it has one (Eventbrite, Luma), else its Loopd link. The Loopd headcount is for members and does not replace her ticketing.
 
+**D11. PDF beside PNG, text kept as text.** The founder's call (Dec 17): the tool matches everything LaunchBrief does on its own; changes a marketer would want (a goal, results, members as a channel) are worked out with Nat afterwards and are not in this change. So every card also downloads as a one-page PDF of its pixel size, text as text over one flat background picture, because that is what Canva imports cleanly. Made from the same card component, by the route her README calls proven: the card to SVG with text left as text, then SVG to PDF, no browser. If that cannot keep the text live, headless Chromium prints the card, as LaunchBrief does. Task 2.3a proves it by opening the file in Canva.
+
+Still not matched, on purpose: her sketch lane for new layouts (a code change by us), and the deck exporters in `export-toolkit`, which export slide decks and are not part of making a campaign.
+
 ## What Nat already uses (from the repo; to confirm with Nat)
 
 - Channels: LinkedIn and WhatsApp (a caption each), Instagram (square cards, "link in bio"), Eventbrite (tickets, banner), a club Gmail address, an application or interest form link.
-- Finishing: Canva. LaunchBrief exports PDF with live text because Canva imports it; this change drops PDF, which may take away a step she relies on.
+- Finishing: Canva. LaunchBrief exports PDF with live text because Canva imports it; so this change keeps PDF (D11).
 - Making: Claude Code against the repo on a Mac; an earlier UI prototype on Replit.
 - Process: a brand canon (voice and naming rules, not in the repo), a per-speaker checklist (headshot, credentials, registration link, QR), Draft/Ready/Posted, layouts changed only with her approval.
 - Not in the repo: who posts and with what, whether posts are scheduled, how members are emailed, how attendance is counted.
@@ -61,7 +65,6 @@ The founder's call (Dec 17): take the answers from LaunchBrief itself, not from 
 
 Still open, and none of them blocks the build:
 
-- PDF. LaunchBrief makes a PDF beside every PNG by default. This change makes PNG only; add PDF if Nat misses it.
 - How many question cards the default speaker recipe carries, and whether Sold out and Thank you start on.
 - Whether the photo anchor card and the recruiting photo layout are needed for the pilot.
 
@@ -75,7 +78,7 @@ Read from the code (`make-card.js`, `make-campaign.js`, `lib/build.js`, `event-c
 | Event card, Save the date, Message (with QR) | Same three layouts, same parts (D2) |
 | Cream speaker-kit and recruiting cards (samples only, code not handed over) | Series and Statement redrawn from the samples; the photo layouts later |
 | Four sizes; PNG at 2x | Same |
-| PDF with live text, for Canva | Not built. Open question below |
+| PDF with live text, for Canva | Same, beside every PNG (D11) |
 | `titleBySize`, `contentBySize` | A line can be worded differently for one size |
 | Validation before anything renders (bad sizes, missing caption for a listed channel, duplicates) | The same rules as checks that refuse Ready, said in words |
 | Layout checks: fonts loaded, text outside the card, sections overlapping | Runs-off-the-card and overlap checks on the board (D6) |
