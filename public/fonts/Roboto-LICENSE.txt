@@ -1,0 +1,4 @@
+Roboto (Roboto-400.ttf, Roboto-500.ttf, Roboto-700.ttf, Roboto-900.ttf)
+Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)
+Licensed under the SIL Open Font License, Version 1.1. The licence text is OFL.txt in this folder.
+The files are the Latin subset as packaged by Fontsource.

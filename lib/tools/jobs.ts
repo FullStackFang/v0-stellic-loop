@@ -48,7 +48,7 @@ export const CATALOGUE: readonly Listed[] = [
   { key: 'signatures', name: 'Collect signatures', line: 'A form to sign, a target, and who still has to.', picture: 'sign', section: 'money' },
   { key: 'dues', name: 'Collect dues', line: 'An amount, a date, who has paid. Reminders that name nobody.', picture: 'dues', section: 'money', href: base => `${base}/money` },
   { key: 'chip', name: 'Chip in', line: 'A goal and a window. People give what they like, and see the total climb.', picture: 'chip', section: 'money' },
-  { key: 'outreach', name: 'Monthly outreach', line: 'One post a month, out to every channel your members read.', picture: 'out', section: 'reach' },
+  { key: 'outreach', name: 'Campaign kit', line: 'One event in, a dated kit of on-brand graphics and captions out.', picture: 'out', section: 'reach', href: base => `${base}/tools/kit` },
   { key: 'door', name: 'Check people in', line: 'At the door, straight from the headcount.', picture: 'door', section: 'reach' },
   { key: 'book', name: 'Book a place', line: 'You book and pay once; everyone who says I’m in gets a ticket and pays you back.', picture: 'book', section: 'reach' },
   { key: 'suggest', name: 'Suggest a tool', line: 'Tell us the job you keep doing by hand.', picture: 'new', section: 'missing' },
