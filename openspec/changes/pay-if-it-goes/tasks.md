@@ -39,6 +39,6 @@
 ## 6. Land
 
 - [x] 6.1 Only the affected tests with `--maxWorkers=3`, eslint, `tsc --noEmit`.
-- [ ] 6.2 In the sandbox on localhost: an outing that goes with one declined card, Ask again and pay, a refund; an outing that lapses; stepping out; a price change. Check each at Stripe. Needs the migration run.
-- [ ] 6.3 Compare with `public/demo/mockups-pay-if-it-goes.html` on a phone width and a laptop width and fix what differs.
+- [x] 6.2 In the sandbox on localhost: an outing that goes with one declined card, Ask again and pay, a refund; an outing that lapses; stepping out; a price change. Check each at Stripe. Needs the migration run.
+- [x] 6.3 Compare with `public/demo/mockups-pay-if-it-goes.html` on a phone width and a laptop width and fix what differs.
 - [ ] 6.4 One production build, with no dev server running. Commit on local main (no push).

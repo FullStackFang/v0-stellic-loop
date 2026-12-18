@@ -22,19 +22,21 @@ function CardForm({ go, saving, onSaved }: { /** The words on the button. */ go:
   if (state.type === 'loading') return <p className="ch-wait"><SeatsSmall line /></p>;
   if (state.type === 'error') return <p className="ch-wait" role="alert">{state.error.message}</p>;
   const { checkout } = state;
+  // Someone who has given a card on this group's account before is known to Stripe by their email, and Stripe refuses a second one.
+  const known = !!checkout.email;
   return <>
     <div className="ch-card"><PaymentElement options={{ layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never', link: 'never' } }} /></div>
     <form className="ch-side" noValidate onSubmit={async event => {
       event.preventDefault();
-      if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Type the email your receipt goes to.');
+      if (!known && !/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Type the email your receipt goes to.');
       setBusy(true); setError('');
       try {
-        const result = await checkout.confirm({ email: email.trim(), redirect: 'if_required' });
+        const result = await checkout.confirm(known ? { redirect: 'if_required' } : { email: email.trim(), redirect: 'if_required' });
         setBusy(false);
         if (result.type === 'error') setError(result.error.message); else onSaved();
-      } catch { setBusy(false); setError('That did not go through. Check your connection and try again.'); }
+      } catch (error) { console.error("book: saving a card", error); setBusy(false); setError('That did not go through. Check your connection and try again.'); }
     }}>
-      <input className="ch-in" type="email" autoComplete="email" inputMode="email" placeholder="Email for your receipt" aria-label="Email for your receipt" maxLength={120} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} />
+      {!known && <input className="ch-in" type="email" autoComplete="email" inputMode="email" placeholder="Email for your receipt" aria-label="Email for your receipt" maxLength={120} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} />}
       <button className="ch-go" disabled={busy} aria-busy={busy}><SeatsWord on={busy} word="Saving" plate>{go}</SeatsWord></button>
       <p className="ch-err" role="alert">{error}</p>
     </form>
@@ -89,6 +91,7 @@ export function CardSheet({ id, stripeKey, open: words, title, promise, go, back
 /** A press that gives money back or cannot be undone is pressed twice: the first press asks, the second does it. */
 export function Sure({ word, sure }: { word: string; sure: string }) {
   const [armed, setArmed] = useState(false), { pending } = useFormStatus();
-  return armed ? <button type="submit" className="cs-btn sm go" disabled={pending} aria-busy={pending} onBlur={() => setArmed(false)}>{sure}</button>
-    : <button type="button" className="cs-btn sm" onClick={() => setArmed(true)}>{word}</button>;
+  // Two buttons with their own keys: were it one button changing type, the press that arms it would also submit.
+  return armed ? <button key="sure" type="submit" className="cs-btn sm go" disabled={pending} aria-busy={pending} onBlur={() => setArmed(false)}>{sure}</button>
+    : <button key="ask" type="button" className="cs-btn sm" onClick={() => setArmed(true)}>{word}</button>;
 }

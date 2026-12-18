@@ -96,7 +96,7 @@ function CardBox({ view, hold, card, pay }: { view: BookingView; hold: HoldView;
   const price = money(view.priceCents), by = hold.decideAt ? stamp(hold.decideAt, view.tz) : '', end = card.last4 ? ` ending ${card.last4}` : '';
   if (card.state === 'paid') return <div className="bk-box ok"><p className="bk-big">It&apos;s on. You&apos;re going.</p><p>{price} charged to your card{end}. Your receipt is in your email.</p></div>;
   if (card.state === 'refunded') return <div className="bk-box"><p className="bk-big">Refunded</p><p>{price} is on its way back to your card{end}.</p></div>;
-  if (card.state === 'failed') return <div className="bk-box sun"><p className="bk-big">Your card did not go through</p><p>It&apos;s going ahead. Pay {price} now to keep your spot.</p>{pay}</div>;
+  if (card.state === 'failed') return <div className="bk-box bk-warn"><p className="bk-big">Your card did not go through</p><p>It&apos;s going ahead. Pay {price} now to keep your spot.</p>{pay}</div>;
   if (hold.state === 'lapsed') return <div className="bk-box"><p className="bk-big">It didn&apos;t reach {view.need}.</p><p>Nothing was charged. Your card has been forgotten.</p></div>;
   if (hold.state === 'on') return <div className="bk-box ok"><p className="bk-big">It&apos;s on.</p><p>Your card{end} is being charged {price}.</p></div>;
   return <div className="bk-box"><p className="bk-big">You&apos;re in.</p><p>Card{end} saved. Not charged unless {view.need} are in by {by}.</p></div>;
@@ -139,7 +139,7 @@ function Row({ row, children, note }: { row: DeskRow; children?: ReactNode; note
 function Desk({ view, id, hold }: { view: BookingView; id: string; hold: HoldView }) {
   const desk = view.desk ?? [], booked = !!view.bookedAt, others = desk.filter(row => row.personId !== view.organizer.personId);
   const owing = others.filter(row => row.back !== 'got'), unsigned = desk.filter(row => !row.waiver), accounts = desk.filter(row => row.account?.memberNo);
-  const share = shareText(view), names = desk.map(row => row.name);
+  const share = shareText(view, hold.state === 'open' && hold.decideAt ? stamp(hold.decideAt, view.tz) : undefined), names = desk.map(row => row.name);
   return <div className="bk-desk">
     <Panel tab="Pass it on"><p className="wn-msg">{share}</p><div className="wn-acts"><Copy text={share} /><a className="cs-btn" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a></div></Panel>
 

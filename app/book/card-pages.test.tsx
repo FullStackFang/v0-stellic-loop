@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { makePerson, openTestDb, type TestDb } from '@/test/db';
 import { authenticate, type Principal } from '@/lib/emba/access';
 import { startGroup } from '@/lib/emba/group-start';
@@ -134,6 +134,8 @@ it('the organizer sees each card, what would land, and after it goes the sums wi
   expect(within(cards).getByText('Loopd takes').previousElementSibling).toHaveTextContent('$0');
   expect(screen.queryByText('Tickets and who owes you')).toBeNull();
   expect(screen.getByText(/Everyone else pays by card, into Climb Crew's account/)).toBeInTheDocument();
+  expect(screen.getByText(/You save a card and it's charged only if we get there by/)).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/you pay me back after/);
   clean(); cleanup();
 
   refuse.add(priya.personId);
@@ -145,7 +147,10 @@ it('the organizer sees each card, what would land, and after it goes the sums wi
   expect(screen.getByText(/lands in Climb Crew's account/).previousElementSibling).toHaveTextContent('$23.97');
   expect(screen.getByText('Not paid')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Ask again' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Refund' })).toBeInTheDocument();
+  // Refund is pressed twice: the first press only asks.
+  fireEvent.click(screen.getByRole('button', { name: 'Refund' }));
+  expect(screen.getByRole('button', { name: 'Refund $25' })).toBeInTheDocument();
+  expect((await t.db.query("select 1 from booking_ticket where booking_id=$1 and card_state='paid'", [id])).rows).toHaveLength(1);
   cleanup();
   await askAgain(t.db, lead, id, { personId: priya.personId });
   await open(lead, id);

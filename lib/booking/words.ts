@@ -17,12 +17,12 @@ export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 type Facts = Pick<BookingView, 'id' | 'title' | 'venue' | 'startsAt' | 'tz' | 'priceCents' | 'usualCents' | 'need' | 'count' | 'on' | 'bookedAt' | 'includes'>;
 
 /** What to paste into the group chat now: how many are in, then going ahead, then booked. */
-export function shareText(view: Facts): string {
+export function shareText(view: Facts, /** On an outing that asks for a card: the time the number must be reached by, as words. */ cardBy?: string): string {
   const when = whenText(view.startsAt, view.tz), url = bookingUrl(view.id), price = money(view.priceCents);
   if (view.bookedAt) return `We're booked! ${view.title}, ${when} at ${view.venue}, ${view.count} of us. Your ticket is in the link, and the waiver if you haven't signed it:\n${url}`;
   if (view.on) return `We're on: ${view.count} of us for ${view.title}, ${when}, ${price} each. Booking now. Tap in for your ticket:\n${url}`;
   const left = view.need - view.count, usual = view.usualCents ? ` instead of ${money(view.usualCents)}` : '';
-  return `${view.title}, ${when} at ${view.venue}${view.includes ? ` (${view.includes})` : ''}. ${view.count} of ${view.need} so far: ${left} more and it's ${price} each${usual}. I pay the venue, you pay me back after. Tap in for your ticket:\n${url}`;
+  return `${view.title}, ${when} at ${view.venue}${view.includes ? ` (${view.includes})` : ''}. ${view.count} of ${view.need} so far: ${left} more and it's ${price} each${usual}. ${cardBy ? `You save a card and it's charged only if we get there by ${cardBy}` : 'I pay the venue, you pay me back after'}. Tap in for your ticket:\n${url}`;
 }
 
 /** A nudge to the people who still owe, with the ways to pay. */

@@ -79,5 +79,5 @@ export function proxy(req: NextRequest,event:NextFetchEvent) {
 }
 
 export const config = {
-  matcher: ["/", "/b/:path*", "/p/:path*", "/emba/:path*", "/groups/:path*", "/e/:path*", "/a/:path*","/api/emba/documents/:path*", "/c/:path*", "/o/:path*", "/places/:path*", "/sign-in/:path*", "/conga", "/conga/play", "/conga/score", "/seats", "/when/:path*", "/ext/connect", "/deal/:path*", "/if/:path*"],
+  matcher: ["/", "/b/:path*", "/p/:path*", "/emba/:path*", "/groups/:path*", "/e/:path*", "/a/:path*","/api/emba/documents/:path*", "/c/:path*", "/o/:path*", "/places/:path*", "/sign-in/:path*", "/conga", "/conga/play", "/conga/score", "/seats", "/when/:path*", "/book/:path*", "/ext/connect", "/deal/:path*", "/if/:path*"],
 };
