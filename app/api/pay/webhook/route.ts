@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 import { payApi, stripeClient } from '@/lib/pay/api';
 import { refunded, settle } from '@/lib/pay/pay';
 import { syncSub } from '@/lib/chip/settle';
+import { bookRefunded } from '@/lib/booking/hold';
 
 // What Stripe tells Loopd about payments on the groups' own Stripe accounts (openspec group-dues, design D9).
 // Set up at Stripe as an endpoint for events on connected accounts, for checkout.session.completed,
@@ -23,7 +24,8 @@ export async function POST(request: Request) {
     if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') await settle(db(), api, event.account, event.data.object.id);
     else if (event.type === 'charge.refunded' && event.data.object.refunded) {
       const intent = event.data.object.payment_intent;
-      if (intent) await refunded(db(), event.account, typeof intent === 'string' ? intent : intent.id);
+      // A refund may be of dues, a gift, or an outing's card payment (openspec pay-if-it-goes): each looks for its own.
+      if (intent) { const id = typeof intent === 'string' ? intent : intent.id; await refunded(db(), event.account, id); await bookRefunded(db(), event.account, id); }
     } else if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
       // A month of a monthly gift. The first month is the checkout's own payment, so it is not counted again here.
       const invoice = event.data.object, sub = invoice.parent?.subscription_details?.subscription;

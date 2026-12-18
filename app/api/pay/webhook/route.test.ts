@@ -87,3 +87,16 @@ it('takes a refund made at Stripe off the wall, and ignores a notice about Loopd
   await send('charge.refunded', { id: 'ch_1', object: 'charge', refunded: true, payment_intent: `pi_${id}` });
   expect((await chipPage(t.db, f.scope))!.wall).toEqual([]);
 });
+
+it('marks an outing\'s card payment refunded from a refund made at Stripe, once', async () => {
+  // openspec pay-if-it-goes: a ticket paid by card, on an outing whose money lands in this group's account.
+  const f = await live(), alex = await makePerson(t.db, 'Alex Chen');
+  const { rows: [outing] } = await t.db.query<{ id: string }>(`insert into booking(organizer_id,title,venue,starts_at,tz,price_cents,need,card,pay_org_id,pay_loop_id,decide_at,went_at)
+    values($1,'Climbing Saturday','Basecamp',now()+interval '7 days','America/New_York',2500,2,true,$2,$3,now()+interval '5 days',now()) returning id`, [f.maya.personId, f.scope.orgId, f.scope.loopId]);
+  await t.db.query("insert into booking_ticket(booking_id,person_id,spot,card_state,stripe_pay,paid_cents) values($1,$2,2,'paid','pi_outing1',2500)", [outing.id, alex.id]);
+  const read = async () => (await t.db.query<{ state: string }>('select card_state as state from booking_ticket where booking_id=$1 and person_id=$2', [outing.id, alex.id])).rows[0].state;
+  expect((await send('charge.refunded', { id: 'ch_2', object: 'charge', refunded: true, payment_intent: 'pi_outing1' }, false)).status).toBe(400);
+  expect(await read()).toBe('paid');
+  for (let again = 0; again < 2; again++) expect((await send('charge.refunded', { id: 'ch_2', object: 'charge', refunded: true, payment_intent: 'pi_outing1' })).status).toBe(200);
+  expect(await read()).toBe('refunded');
+});

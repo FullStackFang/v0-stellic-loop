@@ -19,7 +19,7 @@ const money = (cents: number) => `$${cents % 100 ? (cents / 100).toFixed(2) : ce
 const RANGE = 'Choose an amount from $1 to $500.';
 
 // Stripe draws its fields in its own frame, which cannot read this page's colours: these are the same ones, written out.
-const LOOK = { theme: 'flat' as const, variables: { colorPrimary: '#17599f', colorBackground: '#eef1f4', colorText: '#0b2444', colorDanger: '#b3261e', fontFamily: 'Archivo, system-ui, sans-serif', fontSizeBase: '15px', borderRadius: '14px', spacingUnit: '4px' },
+export const LOOK = { theme: 'flat' as const, variables: { colorPrimary: '#17599f', colorBackground: '#eef1f4', colorText: '#0b2444', colorDanger: '#b3261e', fontFamily: 'Archivo, system-ui, sans-serif', fontSizeBase: '15px', borderRadius: '14px', spacingUnit: '4px' },
   rules: { '.Input': { boxShadow: 'none', border: 'none', padding: '14px 16px' }, '.Input:focus': { boxShadow: 'inset 0 0 0 2px #0b2444', backgroundColor: '#fdfdfb' }, '.Label': { fontWeight: '620', color: '#0b2444' } } };
 
 // Apple Pay and Google Pay alone in the wallet row. Stripe's type asks for every field by name; unset ones keep its defaults.

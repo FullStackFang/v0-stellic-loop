@@ -100,3 +100,14 @@
   .bk-paper { max-width: none; padding: 0; box-shadow: none; }
   .bk-waiver { break-before: page; }
 }
+
+/* Pay only if it goes (openspec pay-if-it-goes; public/demo/mockups-pay-if-it-goes.html): I'm in with the amount on its
+   plate, the sheet a card is given in (Chip in's window, one column), and the organizer's sums. */
+.bk-card { display: grid; gap: 8px; }
+.bk-card-open { width: 100%; height: 56px; font-size: 18px; }
+.bk-card-win { width: min(520px, calc(100vw - 24px)); }
+.bk-card-win .ch-card, .bk-card-win .ch-side { grid-column: 1 / -1; }
+.bk-card-say { margin: 12px 18px 0; padding: 12px 16px; border-radius: 18px 18px 18px 4px; font-size: 14.5px; line-height: 1.4; background: color-mix(in oklch, var(--cs-third, oklch(90% 0.1 90)) 60%, var(--cs-paper, white)); }
+.bk-card-say b { font-weight: 720; }
+.bk-tag.bad { background: color-mix(in oklch, oklch(62% 0.19 27) 26%, var(--cs-paper)); color: oklch(42% 0.16 27); }
+.bk-card-sum { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }

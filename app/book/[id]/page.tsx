@@ -5,6 +5,9 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { db } from '@/lib/db';
 import { bookingReady, bookingView, type BookingView, type DeskRow, type Mine } from '@/lib/booking/booking';
+import { holdView, type CardRow, type HoldView } from '@/lib/booking/hold';
+import { holdApi } from '@/lib/pay/hold-api';
+import { CardSheet, Sure } from '../card-sheet';
 import { firstName, money, oweText, shareText, stamp, tile, venueMail, waiverText, whenText } from '@/lib/booking/words';
 import { signInHref } from '@/lib/campus/session';
 import { getSignedInPrincipal } from '@/lib/emba/portal-session';
@@ -14,7 +17,8 @@ import * as act from '../actions';
 import { Act, Press } from '../act';
 import { logged } from '@/lib/errors/logged';
 
-type Props = { params: Promise<{ id: string }>; searchParams?: Promise<{ sign?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams?: Promise<{ sign?: string; saved?: string | string[] }> };
+const NO_CARDS: HoldView = { state: 'off', decideAt: null, payGroup: null, mine: null, rows: null, money: null };
 const WAY = { venmo: 'Venmo', zelle: 'Zelle', cash: 'cash' } as const;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -87,6 +91,41 @@ function WaiverSheet({ view, id, name }: { view: BookingView; id: string; name: 
   </Panel>;
 }
 
+/** Where the holder's own card stands (openspec pay-if-it-goes; public/demo/mockups-pay-if-it-goes.html). */
+function CardBox({ view, hold, card, pay }: { view: BookingView; hold: HoldView; card: CardRow; /** The sheet to pay in, for a card that was refused. */ pay: ReactNode }) {
+  const price = money(view.priceCents), by = hold.decideAt ? stamp(hold.decideAt, view.tz) : '', end = card.last4 ? ` ending ${card.last4}` : '';
+  if (card.state === 'paid') return <div className="bk-box ok"><p className="bk-big">It&apos;s on. You&apos;re going.</p><p>{price} charged to your card{end}. Your receipt is in your email.</p></div>;
+  if (card.state === 'refunded') return <div className="bk-box"><p className="bk-big">Refunded</p><p>{price} is on its way back to your card{end}.</p></div>;
+  if (card.state === 'failed') return <div className="bk-box sun"><p className="bk-big">Your card did not go through</p><p>It&apos;s going ahead. Pay {price} now to keep your spot.</p>{pay}</div>;
+  if (hold.state === 'lapsed') return <div className="bk-box"><p className="bk-big">It didn&apos;t reach {view.need}.</p><p>Nothing was charged. Your card has been forgotten.</p></div>;
+  if (hold.state === 'on') return <div className="bk-box ok"><p className="bk-big">It&apos;s on.</p><p>Your card{end} is being charged {price}.</p></div>;
+  return <div className="bk-box"><p className="bk-big">You&apos;re in.</p><p>Card{end} saved. Not charged unless {view.need} are in by {by}.</p></div>;
+}
+
+const cardTag = (row: DeskRow, card: CardRow | undefined, hold: HoldView, organizerId: string, price: string) => row.personId === organizerId ? <span className="bk-tag ink">Organizer</span>
+  : card?.state === 'paid' ? <span className="bk-tag ok">{price} charged</span>
+  : card?.state === 'failed' ? <span className="bk-tag bad">Not paid</span>
+  : card?.state === 'refunded' ? <span className="bk-tag">Refunded</span>
+  : hold.state === 'lapsed' ? <span className="bk-tag">Nothing charged</span> : <span className="bk-tag sun">{price} if it goes</span>;
+const cardNote = (card: CardRow | undefined, hold: HoldView) => card?.state === 'paid' ? 'paid by card' : card?.state === 'failed' ? (card.asked ? 'card declined · asked again' : 'card declined when charged')
+  : card?.state === 'refunded' ? 'refunded' : hold.state === 'lapsed' ? 'card forgotten' : card?.state === 'saved' ? 'card saved, not charged' : undefined;
+
+/** The organizer's cards: each person's card, and what was or would be charged, what Stripe takes, and what lands. */
+function CardDesk({ view, hold, id }: { view: BookingView; hold: HoldView; id: string }) {
+  const desk = view.desk ?? [], sums = hold.money, price = money(view.priceCents), on = hold.state === 'on';
+  return <Panel tab="Cards">
+    {sums && <div className="bk-sum bk-card-sum"><div><b>{money(sums.cents)}</b><span>{on ? `charged, ${sums.count} × ${price}` : hold.state === 'lapsed' ? 'charged' : `if it goes, ${sums.count} × ${price}`}</span></div>
+      <div><b>{money(sums.feeCents)}</b><span>card fees (Stripe)</span></div><div><b>{money(sums.loopdCents)}</b><span>Loopd takes</span></div>
+      <div className="ok"><b>{money(sums.landsCents)}</b><span>{on ? 'lands' : 'would land'} in {hold.payGroup ?? 'your group'}&apos;s account</span></div></div>}
+    <p>{on ? 'It reached the number, so every saved card was charged.' : hold.state === 'lapsed' ? `It did not reach ${view.need} in time. Nobody was charged.` : hold.state === 'soon' ? 'Paying by card is coming soon on this site.' : `Cards are saved at I'm in and charged together at ${view.need}, if that is by ${hold.decideAt ? stamp(hold.decideAt, view.tz) : 'the time set'}.`}</p>
+    <ul className="bk-rows">{desk.map(row => { const card = hold.rows?.[row.personId]; return <Row key={row.personId} row={row} note={cardNote(card, hold)}>
+      {cardTag(row, card, hold, view.organizer.personId, price)}
+      {card?.state === 'failed' && !card.asked && <Act action={act.askAgainAction.bind(null, id)}><input type="hidden" name="personId" value={row.personId} /><Press className="cs-btn sm go">Ask again</Press></Act>}
+      {card?.state === 'paid' && <Act action={act.refundCardAction.bind(null, id)}><input type="hidden" name="personId" value={row.personId} /><Sure word="Refund" sure={`Refund ${price}`} /></Act>}
+    </Row>; })}</ul>
+  </Panel>;
+}
+
 const tagFor = (row: DeskRow, booked: boolean, organizerId: string) => row.personId === organizerId ? <span className="bk-tag ink">Organizer</span>
   : !booked ? <span className="bk-tag">Ticket #{row.spot}</span>
   : row.back === 'got' ? <span className="bk-tag ok">Paid back · {WAY[row.way ?? 'cash']}</span>
@@ -97,7 +136,7 @@ function Row({ row, children, note }: { row: DeskRow; children?: ReactNode; note
 }
 
 /** The organizer's side (the right of public/demo/mockups-climb-booking.html): each step done by hand is one press. */
-function Desk({ view, id }: { view: BookingView; id: string }) {
+function Desk({ view, id, hold }: { view: BookingView; id: string; hold: HoldView }) {
   const desk = view.desk ?? [], booked = !!view.bookedAt, others = desk.filter(row => row.personId !== view.organizer.personId);
   const owing = others.filter(row => row.back !== 'got'), unsigned = desk.filter(row => !row.waiver), accounts = desk.filter(row => row.account?.memberNo);
   const share = shareText(view), names = desk.map(row => row.name);
@@ -113,7 +152,7 @@ function Desk({ view, id }: { view: BookingView; id: string }) {
         : <p>Opens when {view.need} are in. {view.count} so far.</p>}
     </Panel>
 
-    <Panel tab="Tickets and who owes you">
+    {hold.state !== 'off' ? <CardDesk view={view} hold={hold} id={id} /> : <Panel tab="Tickets and who owes you">
       {booked && <div className="bk-sum"><div><b>{money(view.paidCents ?? 0)}</b><span>you paid {view.venue}</span></div><div className="ok"><b>{money((others.length - owing.length) * view.priceCents)}</b><span>paid back</span></div><div className="sun"><b>{money(owing.length * view.priceCents)}</b><span>still owed, {owing.length}</span></div></div>}
       {!booked && <p>{view.count} {view.count === 1 ? 'ticket' : 'tickets'} out. Nobody owes anything until you book.</p>}
       <ul className="bk-rows">{desk.map(row => <Row key={row.personId} row={row} note={row.way && row.personId !== view.organizer.personId ? `paying by ${WAY[row.way]}` : undefined}>
@@ -123,7 +162,7 @@ function Desk({ view, id }: { view: BookingView; id: string }) {
           : <Act action={act.gotAction.bind(null, id)}><input type="hidden" name="personId" value={row.personId} /><Press className={`cs-btn sm${row.back === 'said' ? ' go' : ''}`}>{row.back === 'said' ? 'I see it · Got it' : 'Got it'}</Press></Act>)}
       </Row>)}</ul>
       {booked && owing.length > 0 && <><p className="wn-msg">{oweText(view, owing.map(row => firstName(row.name)), { venmo: view.venmoHandle, zelle: view.ways.zelle, cash: view.ways.cash })}</p><div className="wn-acts"><Copy text={oweText(view, owing.map(row => firstName(row.name)), { venmo: view.venmoHandle, zelle: view.ways.zelle, cash: view.ways.cash })} /></div></>}
-    </Panel>
+    </Panel>}
 
     <Panel tab={`${view.venue} accounts`}>
       <p>Make the ones asked for on the venue&apos;s site or at its desk with their name and email, then type the member number.</p>
@@ -160,12 +199,18 @@ export default async function BookingPage({ params, searchParams }: Props) {
   if (!await bookingReady(db()).catch(logged('book/[id]: bookingReady', false))) notFound();
   const view = await bookingView(db(), who, id);
   if (!view) notFound();
+  const hold = await holdView(db(), who, id, holdApi()).catch(logged('book/[id]: holdView', NO_CARDS)), cards = hold.state !== 'off';
+  const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '', saved = typeof query.saved === 'string' ? query.saved : null, by = hold.decideAt ? stamp(hold.decideAt, view.tz) : '', each = money(view.priceCents);
+  const organizer = firstName(view.organizer.name), went = hold.state === 'on';
+  /** The sheet a card is given in: to hold a spot while it waits, or to pay now once it has gone. */
+  const sheet = (word: string) => <CardSheet id={id} stripeKey={key} back={saved} open={{ word, plate: went ? `${each} now` : `${each} if it goes` }} title={went ? 'Pay for my spot' : 'Hold my spot'} go={went ? `Pay ${each}` : 'Save my spot'}
+    promise={went ? <><b>It&apos;s going ahead.</b> Your card is charged {each} now.</> : <><b>Not charged now.</b> {each} only if {view.need} are in by {by}.</>} />;
   const mine = view.mine, me = mine ? view.holders.find(each => each.personId === who?.personId) : undefined, day = tile(view.startsAt, view.tz);
   const head = <Ticket met={view.on} tile={<Tile met={view.on} top={day.top} big={day.big} />}
-    stub={<><Seats people={view.holders} size={Math.max(view.need, view.count)} me={who?.personId ?? null} /><span>{view.bookedAt ? <><b>Booked</b> for {view.count}</> : view.on ? <><b>{view.count} in</b> · going ahead</> : <><b>{view.count} of {view.need}</b> in</>}</span></>}>
+    stub={<><Seats people={view.holders} size={Math.max(view.need, view.count)} me={who?.personId ?? null} /><span>{view.bookedAt ? <><b>Booked</b> for {view.count}</> : hold.state === 'lapsed' ? <><b>{view.count} of {view.need}</b> · it didn&apos;t go</> : view.on ? <><b>{view.count} in</b> · going ahead</> : <><b>{view.count} of {view.need}</b> in</>}</span></>}>
     <h1>{view.title}</h1>
     <p>{whenText(view.startsAt, view.tz)} · {view.venue}{view.place ? `, ${view.place}` : ''}{view.includes ? ` · ${view.includes}` : ''}</p>
-    <p className="bk-price"><b>{money(view.priceCents)}</b>{view.usualCents && <s>{money(view.usualCents)}</s>} each when {view.need} or more go · {firstName(view.organizer.name)} pays the venue</p>
+    <p className="bk-price"><b>{money(view.priceCents)}</b>{view.usualCents && <s>{money(view.usualCents)}</s>} each when {view.need} or more go · {cards ? `charged only if ${view.need} are in by ${by}` : `${organizer} pays the venue`}</p>
   </Ticket>;
 
   if (mine && me && query.sign && view.hasWaiver && !mine.signedAt) return <main className="wn">{head}<WaiverSheet view={view} id={id} name={me.name} /></main>;
@@ -176,16 +221,21 @@ export default async function BookingPage({ params, searchParams }: Props) {
     {view.hasWaiver && (mine.signedAt
       ? <div className="bk-box ok"><span className="bk-tag ok">Waiver signed</span><p>{view.venue}&apos;s release, signed {stamp(mine.signedAt, view.tz)}.</p></div>
       : <div className="bk-box"><span className="bk-tag sun">Waiver</span><p>{view.venue}&apos;s own release. Sign it here in a minute and skip the desk.</p><div className="wn-acts"><a className="cs-btn go" href={`${here}?sign=1`}>Sign the waiver</a></div></div>)}
-    <Owe view={view} mine={mine} id={id} />
+    {cards && hold.mine?.state ? <CardBox view={view} hold={hold} card={hold.mine} pay={key && went ? sheet('Pay now') : null} />
+      : cards ? <div className="bk-box"><span className="bk-tag ink">You pay the venue</span><p>Everyone else pays by card, into {hold.payGroup ?? 'your group'}&apos;s account, only if it goes.</p></div>
+      : <Owe view={view} mine={mine} id={id} />}
     <Punch view={view} visits={mine.visits} />
-    {!view.bookedAt && !view.isOrganizer && <Act action={act.leaveAction.bind(null, id)} className="wn-acts wn-mid"><Press className="cs-btn sm">I can&apos;t make it</Press></Act>}
-  </> : view.bookedAt ? <p className="wn-note">It&apos;s booked for {view.count}. Ask {firstName(view.organizer.name)} if there&apos;s room for one more.</p>
+    {!view.bookedAt && !view.isOrganizer && (!cards || hold.state === 'open') && <Act action={act.leaveAction.bind(null, id)} className="wn-acts wn-mid"><Press className="cs-btn sm">{cards ? 'Step out' : "I can't make it"}</Press></Act>}
+  </> : hold.state === 'lapsed' ? <div className="bk-box"><p className="bk-big">It didn&apos;t reach {view.need}.</p><p>Nobody was charged.</p></div>
+    : view.bookedAt ? <p className="wn-note">It&apos;s booked for {view.count}. Ask {firstName(view.organizer.name)} if there&apos;s room for one more.</p>
     : view.full ? <p className="wn-note">It&apos;s full: {view.count} have tickets.</p>
+    : who && cards ? (hold.state === 'soon' || !key ? <p className="wn-note">Paying by card is coming soon, so this one cannot be joined yet.</p>
+      : <>{sheet("I'm in")}<p className="bk-fine">{went ? `It is going ahead: ${each} is charged as you join.` : `You pay ${each} only if ${view.need} are in by ${by}. If not, nothing is charged.`}</p></>)
     : who ? <><Act action={act.joinAction.bind(null, id)}><Press className="cs-btn go wn-big">I&apos;m in</Press></Act><p className="bk-fine">You get your ticket right away. {firstName(view.organizer.name)} pays the venue; you pay {firstName(view.organizer.name)} back after.</p></>
     : <><Link className="cs-btn go wn-big" href={signInHref(here)}>Sign in for your ticket</Link><p className="bk-fine">One tap with Google or your email, then you&apos;re back here.</p></>;
 
   return <main className={`wn${view.isOrganizer ? ' bk-two' : ''}`}>
     <div className="bk-col">{head}{side}</div>
-    {view.isOrganizer && <Desk view={view} id={id} />}
+    {view.isOrganizer && <Desk view={view} id={id} hold={hold} />}
   </main>;
 }

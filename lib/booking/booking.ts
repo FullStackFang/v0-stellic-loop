@@ -8,6 +8,7 @@ import { there } from '../campus/there';
 import { validTimezone, zoned } from '../campus/time';
 import { readAmount, venmoPayLink } from '../dues/dues';
 import { facesOf } from '../when/faces';
+import { cardOn } from './card-on';
 
 // Group booking (openspec group-booking, public/demo/mockups-climb-booking.html). One outing at a venue with a group
 // price: I'm in gives a ticket, the organizer books and pays the venue for everyone, then each holder pays the organizer
@@ -152,6 +153,8 @@ export async function join(db: Db, who: Who, bookingId: string): Promise<{ spot:
     const row = await outing(q, bookingId, true);
     const { rows: [had] } = await q.query<{ spot: number; left: boolean }>('select spot,left_at is not null as left from booking_ticket where booking_id=$1 and person_id=$2', [bookingId, who.personId]);
     if (had && !had.left) return { spot: had.spot };
+    // An outing that asks for a card gives a ticket once the card is saved (lib/booking/hold.ts); its organizer pays nothing.
+    if (row.organizerId !== who.personId && (await cardOn(q, bookingId)).card) throw new CampusError('This outing asks for a card. Press I\'m in on its page.');
     if (row.bookedAt) throw new CampusError(`It's booked. Ask the organizer if there's room for one more.`);
     if (row.most !== null && await holding(q, bookingId) >= row.most) throw new CampusError(`It's full: ${row.most} have tickets.`);
     if (had) { await q.query('update booking_ticket set left_at=null,joined_at=now(),way=null,back=null,back_at=null where booking_id=$1 and person_id=$2', [bookingId, who.personId]); return { spot: had.spot }; }
@@ -168,6 +171,7 @@ export async function leave(db: Db, who: Who, bookingId: string): Promise<void> 
     await mustHold(q, bookingId, who);
     if (row.bookedAt) throw new CampusError('It\'s booked and paid for. Tell the organizer you can\'t make it.');
     if (row.organizerId === who.personId) throw new CampusError('You organize it: call it off instead.');
+    if ((await cardOn(q, bookingId)).went) throw new CampusError('It\'s going ahead and cards were charged. Ask the organizer.');
     await q.query('update booking_ticket set left_at=now() where booking_id=$1 and person_id=$2', [bookingId, who.personId]);
   });
 }

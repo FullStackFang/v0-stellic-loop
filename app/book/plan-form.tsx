@@ -6,11 +6,13 @@ import { Panel } from '../when/parts';
 // fields make one (/book/new) and change one (/book/[id]/edit).
 
 export type PlanValues = Partial<Record<'title' | 'venue' | 'place' | 'date' | 'time' | 'minutes' | 'price' | 'usual' | 'need' | 'most' | 'includes' | 'venmo' | 'zelle' | 'venueEmail' | 'waiver' | 'perk' | 'punchEvery' | 'tz', string>> & { cash?: boolean };
+/** Paying by card, only if it goes (openspec pay-if-it-goes): what the organizer may pick, and what is set. */
+export type CardValues = { /** No Stripe keys on this server. */ soon: boolean; groups: { orgId: string; loopId: string; name: string }[]; on: boolean; group: string; date: string; time: string; /** Why it could not be switched on, after making the outing. */ said?: string };
 
 const Field = ({ label, name, value, wide, ...rest }: { label: string; name: string; value?: string; wide?: boolean } & React.InputHTMLAttributes<HTMLInputElement>) =>
   <label className={`wn-f${wide ? ' wide' : ''}`}><span>{label}</span><input name={name} defaultValue={value ?? ''} {...rest} /></label>;
 
-export function PlanForm({ action, values, making }: { action: (state: Said, data: FormData) => Promise<Said>; values: PlanValues; making: boolean }) {
+export function PlanForm({ action, values, making, card }: { action: (state: Said, data: FormData) => Promise<Said>; values: PlanValues; making: boolean; card?: CardValues }) {
   return <Act action={action} className="bk-plan">
     <input type="hidden" name="tz" value={values.tz ?? 'America/New_York'} />
     <Panel tab="The outing"><div className="wn-fields">
@@ -34,6 +36,17 @@ export function PlanForm({ action, values, making }: { action: (state: Said, dat
       <label className="bk-tick wide"><input type="checkbox" name="cash" defaultChecked={values.cash ?? true} />Cash is fine too</label>
       {making && <label className="bk-tick wide"><input type="checkbox" name="going" defaultChecked />I&apos;m going too (ticket #1, nothing to pay back)</label>}
     </div></Panel>
+    {card && <Panel tab="Pay by card, only if it goes"><div className="wn-fields">
+      {card.said && <p className="wn-note bad wide" role="alert">The outing is made. Paying by card is not on yet: {card.said}</p>}
+      {card.soon ? <p className="wn-note wide">Coming soon. Until then people pay you back as above.</p>
+        : !card.groups.length ? <p className="wn-note wide">This needs a group you run with Loopd Pay set up, for the money to land in. Open that group&apos;s Money page to set it up.</p>
+        : <>
+          <label className="bk-tick wide"><input type="checkbox" name="card" defaultChecked={card.on} />Save a card at I&apos;m in and charge everyone together when the number is reached. Loopd takes nothing; Stripe&apos;s card fee comes out of what lands.</label>
+          <label className="wn-f wide"><span>The money goes to</span><select name="payGroup" defaultValue={card.group || `${card.groups[0].orgId}/${card.groups[0].loopId}`}>{card.groups.map(each => <option key={each.loopId} value={`${each.orgId}/${each.loopId}`}>{each.name}</option>)}</select></label>
+          <Field label="Decide by, day" name="decideDate" type="date" value={card.date} />
+          <Field label="Decide by, time" name="decideTime" type="time" value={card.time || '18:00'} />
+        </>}
+    </div></Panel>}
     <Panel tab="For the venue"><div className="wn-fields">
       <Field label="Venue's email (optional)" name="venueEmail" type="email" value={values.venueEmail} placeholder="groups@thegym.com" maxLength={120} wide />
       <label className="wn-f wide"><span>The venue&apos;s waiver, word for word (optional)</span><textarea name="waiver" rows={6} defaultValue={values.waiver ?? ''} maxLength={20000} placeholder="Paste the venue's release here. Everyone signs it on their ticket." /></label>

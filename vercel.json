@@ -7,6 +7,7 @@
     { "path": "/api/cron/campus-feeds", "schedule": "7 * * * *" },
     { "path": "/api/cron/team-feeds", "schedule": "37 * * * *" },
     { "path": "/api/cron/when", "schedule": "*/15 * * * *" },
+    { "path": "/api/cron/book", "schedule": "*/15 * * * *" },
     { "path": "/api/cron/intent-mail", "schedule": "*/15 * * * *" }
   ]
 }
