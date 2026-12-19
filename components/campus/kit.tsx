@@ -91,7 +91,10 @@ const FIND_PAST = 6;
  */
 export function Kits({ yours, any, className = '' }: { yours: string[]; any: boolean; className?: string }) {
   const kit = useLook().kit ?? 'loop', [open, setOpen] = useState(false), [find, setFind] = useState(''), [asking, setAsking] = useState<string | null>(null);
-  const shown = KITS.filter(each => yours.includes(each.slug) || (each.slug === kit && mayWear(kit, yours, any))), rest = KITS.filter(each => !shown.includes(each));
+  // Whoever may wear every school (Ink+, admin) sees them all as dots, so one left can be gone back to; past FIND_PAST
+  // schools, only theirs and the one worn stay out of the drop-down.
+  const free = KITS.filter(each => mayWear(each.slug, yours, any));
+  const shown = free.length > yours.length && free.length <= FIND_PAST ? free : KITS.filter(each => yours.includes(each.slug) || (each.slug === kit && mayWear(kit, yours, any))), rest = KITS.filter(each => !shown.includes(each));
   const found = rest.filter(each => each.name.toLowerCase().includes(find.trim().toLowerCase()));
   const choose = (slug: string) => { setOpen(false); setFind(''); if (mayWear(slug, yours, any)) pickKit(slug); else setAsking(slug); };
   return <div className={`cs-kits ${className}`} role="group" aria-label="Colours"><h4>Colours</h4><div>

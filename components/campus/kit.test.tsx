@@ -31,15 +31,14 @@ it('shows Loopd, your school and "Any school"; another school opens the Ink card
   expect(localStorage.getItem('loop-kit')).toBeNull();
 });
 
-it('with Ink, any school may be picked from the list, and then shows beside yours', async () => {
-  root.dataset.kit = 'cornell';
+it('with Ink, every school is a dot, so one left can be picked again', async () => {
+  root.dataset.kit = 'nyu';
   render(<Kits yours={['loop', 'cornell']} any />);
-  fireEvent.click(screen.getByRole('button', { name: 'Any school' }));
-  expect(screen.queryByRole('link', { name: /Every school/ })).toBeNull();
+  expect(pills()).toEqual(['Loopd', 'Columbia', 'Cornell', 'CUNY', 'NYU']);
+  fireEvent.click(screen.getByRole('button', { name: 'Loopd' }));
+  await act(async () => {});
   fireEvent.click(screen.getByRole('button', { name: 'NYU' }));
   expect(root.dataset.kit).toBe('nyu');
-  await act(async () => {});
-  expect(pills()).toEqual(['Loopd', 'Cornell', 'NYU', 'Any school']);
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
