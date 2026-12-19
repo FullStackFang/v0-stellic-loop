@@ -1,0 +1,67 @@
+/* The answer, one question a screen (openspec tool-members; public/demo/mockups-tool-members.html screens 1 to 4).
+   A3 HAI tokens, the group pages' own where the page has them: navy ink, a pale sunk field, lime for the one yes.
+   The card keeps one height whatever the step, so nothing pushes the page open; every press is a pill. */
+.ans {
+  --a-ink: var(--ink, oklch(35.4% 0.095 252)); --a-mute: var(--mute, oklch(50% 0.012 245)); --a-paper: var(--paper, oklch(99.3% 0.003 230));
+  --a-sunk: color-mix(in oklch, var(--a-ink) 5%, var(--a-paper)); --a-line: color-mix(in oklch, var(--a-ink) 16%, transparent);
+  --a-lime: oklch(96.4% 0.19 117); --a-blue: oklch(47.6% 0.13 250); --a-pale-blue: oklch(95.3% 0.017 245);
+  --a-plum: oklch(42.6% 0.13 322); --a-pale-plum: oklch(94.4% 0.02 320); --a-green: oklch(40% 0.09 155); --a-pale-green: oklch(95.5% 0.05 155);
+  --a-amber: oklch(45% 0.1 62); --a-pale-amber: oklch(95.5% 0.045 80);
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 18px;
+  width: 100%; max-width: 640px; height: 600px; margin: 0 auto; padding: 26px; border-radius: 24px 24px 24px 6px;
+  color: var(--a-ink); background: var(--a-paper); text-align: left;
+  box-shadow: 0 14px 32px -14px color-mix(in oklch, var(--a-ink) 22%, transparent), 0 2px 6px color-mix(in oklch, var(--a-ink) 6%, transparent);
+}
+.ans[aria-busy="true"] { cursor: progress; }
+.ans-top { padding-bottom: 14px; border-bottom: 1px solid var(--a-line); }
+.ans-ev b { display: block; font-size: 18px; font-weight: 540; letter-spacing: -0.03em; line-height: 1.2; }
+.ans-ev span { font-size: 13.5px; color: var(--a-mute); }
+.ans-q { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; min-height: 0; overflow: hidden; }
+.ans-q h2 { margin: 0; font-size: clamp(30px, 6vw, 40px); font-weight: 400; letter-spacing: -0.05em; line-height: 1.04; }
+.ans-done h2 { font-size: clamp(40px, 8vw, 54px); }
+.ans-hint { margin: 0; font-size: 14.5px; color: var(--a-mute); }
+.ans-problem { margin: 0; font-size: 14px; color: var(--a-amber); }
+.ans-sp { flex: 1; }
+.ans-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.ans-pill { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding: 0 22px; border: 0; border-radius: 99px;
+  font: inherit; font-size: 15px; font-weight: 520; white-space: nowrap; text-decoration: none; color: var(--a-paper); background: var(--a-ink); cursor: pointer; }
+.ans-pill:disabled { opacity: .4; cursor: default; }
+.ans-pill:focus-visible, .ans-step button:focus-visible, .ans-x:focus-visible { outline: 2px solid var(--a-blue); outline-offset: 3px; }
+.ans-ghost { color: var(--a-ink); background: transparent; box-shadow: inset 0 0 0 1px var(--a-line); }
+.ans-go::after { content: '→'; font-size: 17px; }
+.ans-sm { height: 40px; padding: 0 16px; font-size: 14px; }
+.ans-choices { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; } .ans-choices.ans-n2 { grid-template-columns: 1fr 1fr; }
+.ans-choices .ans-pill { height: 60px; padding: 0 10px; font-size: 17px; }
+.ans-choices .ans-yes { color: var(--a-ink); background: var(--a-lime); }
+.ans-choices .ans-maybe, .ans-choices .ans-no { color: var(--a-ink); background: transparent; box-shadow: inset 0 0 0 1px var(--a-line); }
+
+.ans-type textarea { display: block; width: 100%; min-height: 112px; padding: 18px 20px; border: 0; border-radius: 16px 16px 16px 4px; resize: none;
+  font: inherit; font-size: 22px; font-weight: 440; letter-spacing: -0.035em; line-height: 1.3; color: var(--a-ink); background: var(--a-sunk); box-shadow: inset 0 0 0 2px var(--a-blue); }
+.ans-type textarea:focus { outline: none; box-shadow: inset 0 0 0 3px var(--a-blue); }
+.ans-saved { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 16px; border-radius: 99px; font-size: 13.5px; color: var(--a-plum); background: var(--a-pale-plum); }
+.ans-saved b { font-weight: 560; } .ans svg { flex: none; width: 16px; height: 16px; }
+.ans-raw { margin: 0; padding: 12px 16px; border-radius: 16px 16px 16px 4px; font-size: 15px; color: var(--a-mute); background: var(--a-sunk); }
+.ans-raw::before { content: 'You typed  '; font-size: 12px; font-weight: 560; letter-spacing: .06em; text-transform: uppercase; }
+.ans-conds { display: grid; gap: 10px; }
+.ans-cond { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 8px 0 20px; border-radius: 99px; background: var(--a-pale-blue); }
+.ans-cond > span:first-child { flex: 1; min-width: 0; font-size: 18px; font-weight: 480; letter-spacing: -0.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ans-step { display: flex; gap: 4px; }
+.ans-step button, .ans-x { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; font: inherit; font-size: 20px; color: var(--a-ink); background: var(--a-paper); box-shadow: inset 0 0 0 1px var(--a-line); cursor: pointer; }
+.ans-x { color: var(--a-mute); }
+.ans-adds { display: flex; flex-wrap: wrap; gap: 8px; }
+.ans-foot { display: flex; align-items: center; gap: 10px; }
+
+.ans-status { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 16px 16px 16px 4px; font-size: 15px; line-height: 1.4; }
+.ans-on { color: var(--a-green); background: var(--a-pale-green); } .ans-off { color: var(--a-amber); background: var(--a-pale-amber); }
+.ans-ring { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; font-size: 22px; font-weight: 520; letter-spacing: -0.04em; background: var(--a-paper); }
+.ans-private { display: flex; gap: 10px; margin: 0; font-size: 13.5px; color: var(--a-mute); } .ans-private svg { margin-top: 2px; }
+
+@media (max-width: 520px) {
+  .ans { height: 580px; padding: 18px; gap: 14px; border-radius: 20px 20px 20px 6px; }
+  .ans-choices .ans-pill { height: 56px; font-size: 16px; }
+  .ans-foot .ans-pill { padding: 0 16px; } .ans-foot .ans-go { flex: 1; min-width: 0; }
+  .ans-cond { min-height: 56px; padding-left: 16px; } .ans-cond > span:first-child { font-size: 16px; }
+  .ans-step button, .ans-x { width: 40px; height: 40px; }
+  .ans-type textarea { font-size: 19px; min-height: 96px; }
+}

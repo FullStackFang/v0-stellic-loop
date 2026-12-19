@@ -9,9 +9,11 @@ import { createAsk, type AskResult } from '@/lib/emba/team-asks';
 import { nameOf } from '@/components/emba/ask-parts';
 import TeamPage from '../groups/[namespace]/team/page';
 import SharedAskPage, { generateMetadata } from './[token]/page';
-import { answerTeamAsk, closeTeamAsk, extendTeamAsk } from './actions';
+import { answerTeamAsk, closeTeamAsk, confirmAskConditions, extendTeamAsk, readAskConditions } from './actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+// The headcount's answer screens refresh the page after a press.
+vi.mock('next/navigation', async original => ({ ...await original<typeof import('next/navigation')>(), useRouter: () => ({ refresh: vi.fn() }) }));
 
 let t: TestDb;
 beforeAll(async () => { t = await openTestDb(); });
@@ -216,4 +218,30 @@ it('with the campus in front, opens the groups site to a member of a group, who 
   // A member whose role ended is outside again.
   await t.db.query('update emba_role set revoked_at=now() where person_id=$1', [f.ben.personId]);
   expect(await as(f.ben, () => getPortalPrincipal())).toBeNull();
+});
+
+// openspec tool-members: a headcount answers on its own screens, and its organizers see conditions as totals only.
+it('a headcount opens on "Are you coming?", and the organizer sees totals, never the words', async () => {
+  const f = await fixture();
+  const made = await createAsk(t.db, f.owner, { ...f.scope, question: 'Build night', kind: 'one', options: ["I'm in", 'Maybe', "Can't"], closesAt: soon(), job: 'headcount', minCount: 5 });
+  if (!made.saved) throw new Error('fixture ask not saved');
+  const ask = made.ask, ids = { ...f.scope, number: ask.number };
+  let view = await share(f.ana, ask);
+  expect(screen.getByRole('heading', { name: 'Are you coming?' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Maybe' })).toBeInTheDocument();
+  expect(screen.getByText(/A maybe turns into a no/)).toBeInTheDocument();
+  view.unmount();
+  const read = await as(f.ana, () => readAskConditions(ids, 'only if Ben comes and the pizza is vegan'));
+  expect(read).toMatchObject({ conditions: { with_person: f.ben.personId, other: 'only if Ben comes and the pizza is vegan' }, named: { [f.ben.personId]: 'Ben Jones' } });
+  expect(await as(f.ana, () => confirmAskConditions(ids, { with_person: f.ben.personId, other: 'the pizza is vegan' }))).toEqual({ ok: true });
+  view = await share(f.ana, ask);
+  expect(screen.getByText('Counted once Ben Jones is in.')).toBeInTheDocument();
+  view.unmount();
+  view = await share(f.owner, ask);
+  const seen = document.body.textContent ?? '';
+  expect(seen).toContain('0 counted of 1 who said yes.');
+  expect(seen).toContain('1 person needs a named member there');
+  expect(seen).toContain('1 condition needs you');
+  expect(seen).not.toMatch(/vegan|pizza/);
+  view.unmount();
 });

@@ -7,6 +7,9 @@ import { getSignedInPrincipal } from '@/lib/emba/portal-session';
 import { ASK_DENIED, askWords, type AskDeclined } from '@/lib/emba/ask-words';
 import { answerAsk, closeAsk, createAsk, extendAsk } from '@/lib/emba/team-asks';
 import type { PortalResult } from '@/components/emba/portal-types';
+import { confirmConditions, nudgeAsk, offerToHost, readAskLine } from '@/lib/emba/team-conditions';
+import { gatewayReader } from '@/lib/campus/intent-reader-gateway';
+import type { Conditions } from '@/lib/asks/settle';
 
 // Site controls for asks (group-asks spec). The signed-in person comes from the session, never the form; the services decide what that person may do.
 // These are open to any signed-in person whichever site is in front (loop-on-you, design D12): an ask belongs to its group's members, and every
@@ -49,4 +52,52 @@ export async function extendTeamAsk(_previous: PortalResult, data: FormData): Pr
 }
 export async function closeTeamAsk(_previous: PortalResult, data: FormData): Promise<PortalResult> {
   return mutateAsk(principal => closeAsk(db(), principal, { ...team(data), number: Number(value(data, 'number')) }));
+}
+
+// ---- "I'm in if…" (openspec tool-members): the answer screens call these directly, not through a form. ----
+
+type Ask = { orgId: string; loopId: string; number: number };
+const refresh = () => { revalidatePath('/a/[token]', 'page'); revalidatePath('/groups'); revalidatePath('/c/[campus]', 'page'); };
+const sorry = (error: unknown) => ({ error: error instanceof ZodError ? 'That does not look right. Check it and try again.' : 'Not saved. This may have closed, or you may not be able to answer it.' });
+
+/** Reads what the caller typed into conditions to confirm. Nothing counts yet. */
+export async function readAskConditions(ask: Ask, text: string) {
+  const principal = await getSignedInPrincipal();
+  if (!principal) return { error: 'Sign in to continue.' };
+  try {
+    const reading = await readAskLine(db(), principal, { ...ask, text }, gatewayReader);
+    return { conditions: reading.conditions, named: reading.named };
+  } catch (error) { return sorry(error); }
+}
+/** Says yes with the conditions the caller confirmed; empty conditions are a plain yes. */
+export async function confirmAskConditions(ask: Ask, conditions: Conditions) {
+  const principal = await getSignedInPrincipal();
+  if (!principal) return { error: 'Sign in to continue.' };
+  try {
+    const saved = await confirmConditions(db(), principal, { ...ask, conditions, route: 'share_link' });
+    refresh();
+    return saved.saved ? { ok: true as const } : { error: askWords(saved as AskDeclined) };
+  } catch (error) { return sorry(error); }
+}
+/** Maybe or no to a headcount, by its option number. */
+export async function chooseAskOption(ask: Ask, choice: 2 | 3) {
+  const principal = await getSignedInPrincipal();
+  if (!principal) return { error: 'Sign in to continue.' };
+  try {
+    const saved = await answerAsk(db(), principal, { ...ask, choices: [choice], route: 'share_link' });
+    refresh();
+    return saved.saved ? { ok: true as const } : { error: askWords(saved as AskDeclined) };
+  } catch (error) { return sorry(error); }
+}
+/** Reminds everyone who has not answered, once a day at most, without saying who pressed. */
+export async function nudgeGroupAsk(ask: Ask) {
+  const principal = await getSignedInPrincipal();
+  if (!principal) return { error: 'Sign in to continue.' };
+  try { return await nudgeAsk(db(), principal, ask); } catch (error) { return sorry(error); }
+}
+/** "I'll host" a suggested session. */
+export async function hostGroupAsk(ask: Ask) {
+  const principal = await getSignedInPrincipal();
+  if (!principal) return { error: 'Sign in to continue.' };
+  try { const done = await offerToHost(db(), principal, ask); refresh(); return done; } catch (error) { return sorry(error); }
 }

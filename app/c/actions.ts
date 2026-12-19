@@ -22,6 +22,7 @@ import { askForSchool, findSchools, type FoundSchool } from '@/lib/campus/school
 import { campusViewer, mayUse, type CampusViewer } from '@/lib/campus/session';
 import { askWords } from '@/lib/emba/ask-words';
 import { answerAsk, createAsk, type AnswerWrite } from '@/lib/emba/team-asks';
+import { proposeSession } from '@/lib/emba/team-conditions';
 import { setInterest } from '@/lib/emba/team-interest';
 import { amendRecord } from '@/lib/emba/team-records';
 import { report } from '@/lib/errors/logged';
@@ -287,6 +288,10 @@ export async function claimOnYouAction(scope: GroupScope, number: number, mine: 
 export async function askGroupAction(scope: GroupScope, ask: { question: string; kind: 'done' | 'one' | 'text'; options?: string[]; closesAt: string }): Promise<OnYouResult> {
   return onYouWrite(viewer => createAsk(db(), viewer.principal, { ...scopeOf(scope), question: String(ask?.question ?? ''), kind: ask?.kind, closesAt: String(ask?.closesAt ?? ''),
     ...(ask?.kind === 'one' ? { options: (ask.options ?? []).map(String) } : {}) }), askWords);
+}
+/** Suggest something (openspec tool-members, spec my-groups): a session in one of the person's groups, open until it starts, needing a host. */
+export async function suggestSessionAction(scope: GroupScope, session: { what: string; closesAt: string; least?: number }): Promise<OnYouResult> {
+  return onYouWrite(viewer => proposeSession(db(), viewer.principal, { ...scopeOf(scope), what: String(session?.what ?? ''), closesAt: String(session?.closesAt ?? ''), ...(session?.least ? { least: Number(session.least) } : {}) }), askWords);
 }
 
 /** "Subscribe" on the Ink+ plate of "Save your picture": what takes the Loopd mark off. Nothing is charged: the ask is kept, with where it was made. */

@@ -17,7 +17,11 @@ import { ReachAtJoin } from '@/components/emba/reach-control';
 import { CopyLink, CopyText } from '@/components/emba/copy-link';
 import { isTodo, nameOf, tallyText, yoursLine } from '@/components/emba/ask-parts';
 import { joinFromShareLink } from '@/app/groups/request-actions';
-import { answerTeamAsk, closeTeamAsk, extendTeamAsk } from '../actions';
+import { answerTeamAsk, chooseAskOption, closeTeamAsk, confirmAskConditions, extendTeamAsk, hostGroupAsk, nudgeGroupAsk, readAskConditions } from '../actions';
+import { conditionTotalsFor, myHeadcount, myStanding, type MyHeadcount } from '@/lib/emba/team-conditions';
+import { AnswerSteps } from '@/components/asks/answer-steps';
+import { NudgeButton } from '@/components/asks/nudge-button';
+import { HostButton } from '@/components/asks/host-button';
 
 export const dynamic = 'force-dynamic';
 const robots = { index: false, follow: false };
@@ -45,6 +49,19 @@ function AnswerForm({ ask, scope }: { ask: AskResult; scope: { orgId: string; lo
   </ActionForm>;
 }
 
+/** When a maybe lapses, as the group reads its clock: "Tue 7pm". */
+const lapseAt = (at: string, timeZone: string) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(at)).replace(':00', '').replace(' AM', 'am').replace(' PM', 'pm');
+/** The headcount's answer screens (openspec tool-members): yes, maybe or can't, then what it depends on. */
+function HeadcountAnswer({ ask, mine, kept, scope, group }: { ask: AskResult; mine: MyHeadcount; kept: { typed: string | null } | null; scope: { orgId: string; loopId: string }; group: string }) {
+  const ids = { ...scope, number: ask.number }, lapse = lapseAt(mine.maybeLapsesAt, ask.timezone);
+  const hint = `${mine.counted} ${mine.counted === 1 ? 'is' : 'are'} in${mine.least ? `; it goes ahead at ${mine.least}` : ''}. A maybe turns into a no ${lapse}.`;
+  return <AnswerSteps about={ask.question} sub={`${group} · Closes ${ask.closes}`} hint={hint} answer={mine.answer}
+    choices={[{ label: 'I’m in', tone: 'yes' }, { label: 'Maybe', tone: 'maybe', run: chooseAskOption.bind(null, ids, 2) }, { label: 'Can’t', tone: 'no', run: chooseAskOption.bind(null, ids, 3) }]}
+    conditions={{ prefill: mine.typed ?? kept?.typed ?? '', fromSaved: !mine.typed && Boolean(kept?.typed), current: mine.conditions, named: mine.named,
+      read: readAskConditions.bind(null, ids), confirm: confirmAskConditions.bind(null, ids) }}
+    standing={mine.you ? { ...mine.you, count: mine.counted } : null} />;
+}
+
 export default async function SharedAskPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // With the campus in front, an ask opens for the members and followers of its group and for nobody else (loop-on-you, design D12):
@@ -59,6 +76,11 @@ export default async function SharedAskPage({ params }: { params: Promise<{ toke
     const { scope, detail, namespace, groupSlug } = share, ask = detail.ask;
     const canPost = await db().tx(q => canAccessLoop(q, principal, scope.orgId, scope.loopId, 'post'));
     const left = ask.expected - ask.answered, reminder = askReminder(ask), message = askShareMessage(ask), todo = isTodo(ask);
+    // A headcount answers on its own screens; the organizers' view of its conditions is totals only (tool-members, design D4).
+    const ids0 = { ...scope, number: ask.number };
+    const mine = principal && canPost && ask.open ? await myHeadcount(db(), principal, ids0).catch(() => null) : null;
+    const kept = mine && principal ? await myStanding(db(), principal).catch(() => null) : null;
+    const totals = principal && ask.missing ? await conditionTotalsFor(db(), principal, ids0).catch(() => null) : null;
     const ids = <><input type="hidden" name="orgId" value={scope.orgId} /><input type="hidden" name="loopId" value={scope.loopId} /><input type="hidden" name="number" value={ask.number} /></>;
     return <div className="lp"><main className="lp-main lt-share"><div className="lp-wrap">
       <section className="lt-editor"><p className="lp-handle">{outside.group}</p><h1>{ask.question}</h1>
@@ -66,7 +88,7 @@ export default async function SharedAskPage({ params }: { params: Promise<{ toke
         <p className="emba-meta">{todo ? 'Members see who has done it.' : ask.reveal === 'named' ? 'Members see who answered what.' : 'Totals only: nobody sees who chose what.'}</p>
         <p>{tallyText(ask)}.</p>
         {(ask.yourAnswer || todo) && <p role="status">{yoursLine(ask)}</p>}
-        {ask.open && (canPost
+        {ask.open && (canPost && mine ? <><HeadcountAnswer ask={ask} mine={mine} kept={kept} scope={scope} group={outside.group} />{mine.needsHost && !mine.hasHost && <HostButton host={hostGroupAsk.bind(null, ids0)} />}{mine.youHost && <p className="emba-meta">You’re hosting it.</p>}</> : canPost
           ? <>
             <AnswerForm ask={ask} scope={scope} />
             {ask.yourAnswer && <ActionForm action={answerTeamAsk} label={todo ? 'Not done after all' : 'Take back my answer'}><input type="hidden" name="orgId" value={scope.orgId} /><input type="hidden" name="loopId" value={scope.loopId} /><input type="hidden" name="number" value={ask.number} /><input type="hidden" name="route" value="share_link" /><input type="hidden" name="remove" value="true" /></ActionForm>}
@@ -79,6 +101,8 @@ export default async function SharedAskPage({ params }: { params: Promise<{ toke
         {ask.results.length > 0 && <ul className="lp-plain">{ask.results.map(option => <li key={option.number}>{option.label}: {option.count}{option.people && option.people.length > 0 && ` (${option.people.map(nameOf).join(', ')})`}</li>)}</ul>}
         {ask.written.length > 0 && <ul className="lp-plain">{ask.written.map((answer, index) => <li key={index}>{answer.by && <strong>{nameOf(answer.by)}: </strong>}{answer.text}</li>)}</ul>}
         {!todo && ask.results.length === 0 && ask.written.length === 0 && <p className="emba-meta">No answers yet.</p>}
+        {totals && totals.yes > 0 && <><p>{totals.counted} counted of {totals.yes} who said yes.</p>{totals.totals.length > 0 && <ul className="lp-plain">{totals.totals.map(line => <li key={line}>{line}</li>)}</ul>}<p className="emba-meta">Totals only. Nobody sees what anyone typed, or whose condition is whose.</p></>}
+        {ask.open && left > 0 && canPost && <NudgeButton nudge={nudgeGroupAsk.bind(null, ids0)} />}
       </section>
       {ask.missing && <section className="lt-editor"><h2>{todo ? 'Who has not done it' : 'Who has not answered'}</h2><p>{tallyText(ask)}.</p>
         {ask.missing.length ? <ul className="lp-plain lp-names" tabIndex={0} aria-label={todo ? 'People who have not done it' : 'People who have not answered'}>{ask.missing.map((person, index) => <li key={index}>{nameOf(person)}</li>)}</ul> : <p className="emba-meta">{todo ? 'Everyone has done it.' : 'Everyone who can answer has answered.'}</p>}

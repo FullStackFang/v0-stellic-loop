@@ -13,7 +13,7 @@ const jar = new Map<string, string>();
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: (k: string) => jar.has(k) ? { value: jar.get(k) } : undefined, set: (k: string, v: string) => { jar.set(k, v); }, delete: (k: string) => { jar.delete(k); } }) }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 const missing = new Error('NEXT_NOT_FOUND');
-vi.mock('next/navigation', () => ({ notFound: () => { throw missing; } }));
+vi.mock('next/navigation', () => ({ notFound: () => { throw missing; }, useRouter: () => ({ refresh: vi.fn() }) }));
 const { default: IfPage } = await import('./[token]/page');
 const { answerAction } = await import('./[token]/actions');
 

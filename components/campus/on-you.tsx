@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { answerOnYouAction, askGroupAction, claimOnYouAction, interestOnYouAction, type OnYouResult } from '@/app/c/actions';
+import { answerOnYouAction, askGroupAction, claimOnYouAction, interestOnYouAction, suggestSessionAction, type OnYouResult } from '@/app/c/actions';
 import { readDue } from '@/lib/campus/line';
 import type { OnYouClaim, OnYouGroup, OnYouItem, OnYouView } from '@/lib/campus/on-you';
 import { usePressWait } from '@/components/loading/press-wait';
@@ -200,7 +200,11 @@ export function OnYouPanel({ view, going = [], club = null, money = false, last 
   </div>;
 }
 
-const KINDS = [['done', 'Something to do'], ['one', 'Pick one'], ['text', 'Written answer']] as const;
+// A session is Suggest something (openspec tool-members, spec my-groups): a headcount that needs a host, open until it starts.
+const KINDS = [['done', 'Something to do'], ['one', 'Pick one'], ['text', 'Written answer'], ['session', 'Suggest something']] as const;
+/** "at least 4" or "4+" in a suggested session: its fewest number, and the line without it. */
+const leastOf = (title: string) => { const found = /\s*(?:,\s*)?(?:at least (\d{1,2})|(\d{1,2})\+)(?:\s*people)?/i.exec(title), n = found ? Number(found[1] ?? found[2]) : 0;
+  return n >= 2 && n <= 50 ? { least: n, what: title.replace(found![0], '').trim() } : { least: 0, what: title }; };
 type AskKind = typeof KINDS[number][0];
 /** "2026-11-20T23:59" as "Fri 20 Nov, 11:59pm". */
 function dueWords(due: string) {
@@ -218,19 +222,21 @@ function AskLine({ groups, onAsked }: { groups: OnYouGroup[]; onAsked: () => voi
   }, [text, groups]);
   const guess: AskKind = /\b(which|vote|or)\b/i.test(read.title) ? 'one' : /\?$/.test(read.title) ? 'text' : 'done', now = kind ?? guess;
   const picks = options.split(',').map(part => part.trim()).filter(Boolean), { group, due, title } = read;
-  const ready = !!group && !!due && !!title && (now !== 'one' || picks.length >= 2);
+  const session = leastOf(title), ready = !!group && !!due && !!title && (now !== 'one' || picks.length >= 2);
   const tag = (group: OnYouGroup) => setText(`${text.replace(/\s*@[a-z0-9-]*/gi, '').trim()} @${group.tag}`.trim());
   const send = () => { if (group && due) start(async () => {
-    const result = await askGroupAction(group.scope, { question: title, kind: now, closesAt: due, ...(now === 'one' ? { options: picks } : {}) });
-    if (result.ok) { setText(''); setOptions(''); setKind(null); setMessage(`Asked. It is on the list of everyone in ${group.name}.`); setTimeout(onAsked, 1600); } else setMessage(result.message);
+    const result = now === 'session' ? await suggestSessionAction(group.scope, { what: session.what, closesAt: due, ...(session.least ? { least: session.least } : {}) })
+      : await askGroupAction(group.scope, { question: title, kind: now, closesAt: due, ...(now === 'one' ? { options: picks } : {}) });
+    if (result.ok) { setText(''); setOptions(''); setKind(null); setMessage(now === 'session' ? `Suggested. It is in ${group.name}'s Open now, needing a host.` : `Asked. It is on the list of everyone in ${group.name}.`); setTimeout(onAsked, 1600); } else setMessage(result.message);
   }); };
   return <div className="cs-oy-ask">
     <textarea aria-label="Ask a group in one line" placeholder="upload your W8 by friday @group" rows={2} value={text} onChange={event => { setText(event.target.value); setMessage(''); }} />
     <div className="cs-oy-read" aria-live="polite"><span className="kind">{KINDS.find(each => each[0] === now)![1]}</span>
-      {group ? <span>{group.name}</span> : <span className="miss">Which group? Type @</span>}{due ? <span>{now === 'done' ? 'Due' : 'Closes'} {dueWords(due)}</span> : <span className="miss">By when?</span>}</div>
+      {group ? <span>{group.name}</span> : <span className="miss">Which group? Type @</span>}{due ? <span>{now === 'done' ? 'Due' : now === 'session' ? 'On' : 'Closes'} {dueWords(due)}</span> : <span className="miss">By when?</span>}
+      {now === 'session' && <>{session.least > 0 && <span>At least {session.least}</span>}<span>Needs a host</span></>}</div>
     <div className="cs-oy-pills" role="group" aria-label="Kind of answer">{KINDS.map(([key, label]) => <button key={key} aria-pressed={now === key} onClick={() => setKind(key)}>{label}</button>)}</div>
     {now === 'one' && <input aria-label="Options, separated by commas" placeholder="Options, separated by commas" value={options} onChange={event => setOptions(event.target.value)} />}
     {groups.length > 1 && <div className="cs-oy-pills" role="group" aria-label="Your groups">{groups.map(each => <button key={each.tag} aria-pressed={group === each} onClick={() => tag(each)}>@{each.tag}</button>)}</div>}
-    <div className="cs-oy-act"><button className="cs-btn sm go" disabled={!ready || busy} onClick={send}>Ask the group</button>{message && <span className="cs-oy-note" role="status">{message}</span>}</div>
+    <div className="cs-oy-act"><button className="cs-btn sm go" disabled={!ready || busy} onClick={send}>{now === 'session' ? 'Suggest it' : 'Ask the group'}</button>{message && <span className="cs-oy-note" role="status">{message}</span>}</div>
   </div>;
 }

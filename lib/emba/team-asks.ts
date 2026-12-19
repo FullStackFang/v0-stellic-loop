@@ -120,10 +120,19 @@ export const askReminder=(ask:AskView)=>`${ask.expected-ask.answered} still to $
 const dueSql='k.org_id=$1 and k.loop_id=$2 and k.closed_at is null and k.closes_at<=clock_timestamp()';
 /** True when an ask of the team passed its closing time and the change sequence does not say so yet. */
 export async function asksDue(q:Q,team:Scope):Promise<boolean> {
- return (await q.query(`select 1 from emba_ask k where ${dueSql} limit 1`,[team.orgId,team.loopId])).rows.length>0;
+ if((await q.query(`select 1 from emba_ask k where ${dueSql} limit 1`,[team.orgId,team.loopId])).rows.length)return true;
+ return await lapseReady(q)&&(await q.query(`select 1 from emba_ask k join emba_ask_answer a on a.ask_id=k.id where ${maybeDueSql} and a.choices='{2}' limit 1`,[team.orgId,team.loopId])).rows.length>0;
 }
-/** Notes each ask that passed its closing time as closed, and adds it to the change sequence as closed by Loopd. The caller holds the team's lock. */
+/**
+ * SQL: an open headcount whose maybes have lapsed: 24 hours before it closes (openspec tool-members, design D5). Only
+ * once tool-members' migration has run, since its trigger logs each lapse as `ask.lapsed`.
+ */
+const maybeDueSql=`k.org_id=$1 and k.loop_id=$2 and k.job='headcount' and k.closed_at is null and k.closes_at>clock_timestamp() and k.closes_at-interval '24 hours'<=clock_timestamp()`;
+/** True once tool-members' migration (and organizer-hub's, which adds the job) has run. */
+const lapseReady=async(q:Q)=>(await q.query<{ok:boolean}>("select to_regclass('emba_ask_condition') is not null and exists(select 1 from information_schema.columns where table_name='emba_ask' and column_name='job') as ok")).rows[0]?.ok===true;
+/** Notes each ask that passed its closing time as closed, and adds it to the change sequence as closed by Loopd. A maybe whose time has come becomes a no. The caller holds the team's lock. */
 async function closeDue(q:Q,team:Scope):Promise<void> {
+ if(await lapseReady(q))await q.query(`update emba_ask_answer a set choices='{3}',route='loopd',client_id=null,at=clock_timestamp() from emba_ask k where a.ask_id=k.id and ${maybeDueSql} and a.choices='{2}'`,[team.orgId,team.loopId]);
  const {rows}=await q.query<{id:string}>(`update emba_ask k set closed_at=k.closes_at where ${dueSql} returning k.id,k.number`,[team.orgId,team.loopId]);
  for(const row of rows){
   await logChange(q,team,'ask_closed',{askId:row.id},null,null);

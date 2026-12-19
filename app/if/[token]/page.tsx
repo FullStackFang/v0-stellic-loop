@@ -5,13 +5,15 @@ import { db } from '@/lib/db';
 import { pactReady } from '@/lib/campus/pact';
 import { inviteView, openInvite, pactToken } from '@/lib/campus/pact-send';
 import { answerAction } from './actions';
+import { AnswerSteps } from '@/components/asks/answer-steps';
 import { DEALS } from '@/lib/deal/pledge';
 import { sharePreview } from '@/lib/share-preview';
 import { logged } from '@/lib/errors/logged';
 
 // What an invitation's buttons open (openspec im-in-if, design D11; public/demo/mockups-im-in-if.html "What Sam opens"):
 // the nudge, the event, I'm in and Not this time. Everything on it comes from inviteView, which names a sender only for
-// a close tie. Opening it records "opened" and nothing else; only a press answers.
+// a close tie. Opening it records "opened" and nothing else; only a press answers. The question is the first screen a
+// group's headcount opens with (openspec tool-members, components/asks/answer-steps.tsx), here with yes and no only.
 
 
 type Props = { params: Promise<{ token: string }> };
@@ -46,15 +48,8 @@ export default async function IfPage({ params }: Props) {
       <h1>Not this time.</h1>
       <p>{facts}<br />Thanks for saying. Change your mind any time on the event’s page.</p>
       <a className="dl-b" href={view.page}>See the event</a>
-    </> : <>
-      <span className="dl-q" aria-hidden="true">?</span>
-      <h1>{view.who} {view.one ? 'wants' : 'want'} you there.</h1>
-      <p>{facts}<br />{deal}</p>
-      <div className="dl-two">
-        <form action={answerAction.bind(null, token, false)}><button type="submit" className="dl-b">Not this time</button></form>
-        <form action={answerAction.bind(null, token, true)}><button type="submit" className="dl-send">I’m in</button></form>
-      </div>
-    </>}
+    </> : <AnswerSteps about={facts} title={`${view.who} ${view.one ? 'wants' : 'want'} you there.`} hint={deal} answer={null}
+      choices={[{ label: 'I’m in', tone: 'yes', run: answerAction.bind(null, token, true) }, { label: 'Not this time', tone: 'no', run: answerAction.bind(null, token, false) }]} />}
     <div className="dl-small">
       <Link className="dl-chip" href="/privacy">Privacy</Link>
       <a className="dl-chip" href={stop}>Don’t send me these</a>

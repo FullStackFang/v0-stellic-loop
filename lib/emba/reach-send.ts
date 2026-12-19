@@ -36,7 +36,7 @@ export const SENDING={
 /** The one switch. Off until the operator sets it: nothing is queued and nothing is sent. */
 export const sendingOn=(env:Record<string,string|undefined>=process.env)=>env.LOOP_REACH_SENDING==='on';
 
-type Kind='ask_new'|'ask_reminder'|'ask_result'|'announcement'|'invite'|'invite_cancel'|'dues_reminder';
+type Kind='ask_new'|'ask_reminder'|'ask_result'|'announcement'|'invite'|'invite_cancel'|'dues_reminder'|'ask_maybe';
 /**
  * A seventh kind, a reminder about a round of dues (openspec group-dues, design D5; queued by lib/dues/remind.ts), needs
  * a column the founder adds by hand (migration 20261201120000). Until it is there, every other kind is sent as before.
@@ -86,6 +86,11 @@ async function queueDue(db:Db):Promise<void> {
    -- Not on the heels of the ask itself: its own message must have gone, and not in the last few hours.
    and not exists(select 1 from emba_reach_message n where n.ask_id=k.id and n.person_id=m.person_id and n.kind='ask_new' and (n.state='queued' or n.sent_at>clock_timestamp()-interval '${SENDING.reminderGapHours} hours'))
   ${again(lastMoved)}`);
+ // The one warning to a member whose maybe on a headcount turns into a no in 12 hours (openspec tool-members, design D5): 36 hours before it closes.
+ if((await db.query<{ok:boolean}>("select to_regclass('emba_ask_condition') is not null as ok")).rows[0]?.ok)await db.query(`insert into emba_reach_message(org_id,loop_id,person_id,kind,ask_id)
+  select k.org_id,k.loop_id,a.person_id,'ask_maybe',k.id from emba_ask k join emba_ask_answer a on a.ask_id=k.id join emba_group_address d on d.org_id=k.org_id and d.loop_id=k.loop_id and d.retired_at is null
+  where k.job='headcount' and k.closed_at is null and clock_timestamp()>=k.closes_at-interval '36 hours' and clock_timestamp()<k.closes_at-interval '24 hours' and a.person_id is not null and a.choices='{2}'
+   and ${posts('a.person_id','k.org_id','k.loop_id')} on conflict do nothing`);
  // The result, to the person who asked, once the ask has ended.
  await db.query(`insert into emba_reach_message(org_id,loop_id,person_id,kind,ask_id)
   select k.org_id,k.loop_id,k.asker_id,'ask_result',k.id from emba_ask k join emba_group_address d on d.org_id=k.org_id and d.loop_id=k.loop_id and d.retired_at is null
@@ -121,6 +126,7 @@ export function renderEmail(m:Outgoing):Email {
   :m.todo&&m.kind==='ask_reminder'?[`Reminder · ${m.group}: ${m.text}`,`${who} asked ${m.group} to do this, and you have not done it yet:`,'Mark it done']
   :m.todo&&m.kind==='ask_result'?[`Passed · ${m.group}: ${m.text}`,`What you asked ${m.group} to do has passed its time:`,'See who did it']
   :m.kind==='ask_new'?[`${m.group}: ${m.text}`,`${who} asked ${m.group}:`,'Answer']
+  :m.kind==='ask_maybe'?[`Your maybe · ${m.group}: ${m.text}`,`You said maybe. It turns into a no 24 hours before this closes, so say yes or no before then:`,'Answer']
   :m.kind==='ask_reminder'?[`Reminder · ${m.group}: ${m.text}`,`${who} asked ${m.group}, and you have not answered yet:`,'Answer']
   :m.kind==='ask_result'?[`Closed · ${m.group}: ${m.text}`,`Your question to ${m.group} has closed:`,'See the answers']
   :[`${m.group}: announcement`,`${who} announced to ${m.group}:`,'Open in Loopd'];
@@ -146,7 +152,9 @@ export type Carrier={
   calendar?:{method:'REQUEST'|'CANCEL';content:string}}&Email)=>Promise<SendResult>};
 
 type Row={id:string;kind:Kind;personId:string;attempts:number;way:Way;group:string;timezone:string;hour:number;belongs:boolean;canAnswer:boolean;
- askOpen:boolean|null;answered:boolean|null;closes:string|null;question:string|null;askKind:string|null;asker:string|null;shareToken:string|null;answerToken:string;stopToken:string;
+ askOpen:boolean|null;answered:boolean|null;
+ /** The member's answer is still maybe: what a maybe warning is about. */
+ maybe:boolean;closes:string|null;question:string|null;askKind:string|null;asker:string|null;shareToken:string|null;answerToken:string;stopToken:string;
  body:string|null;recordLive:boolean|null;author:string|null;
  /** Null when the group's address has been retired: nothing is sent for a group that is gone. */
  namespace:string|null;slug:string|null;sentTeam:number;sentAll:number;
@@ -174,7 +182,7 @@ const NO_DUES_COLUMNS='null::text as "duesRound",null::int as "duesCents",null::
 const rowSql=(dues:boolean)=>`select ${dues?DUES_COLUMNS:NO_DUES_COLUMNS}g.id,g.kind,g.person_id as "personId",g.attempts,${waySql('g.org_id','g.loop_id','g.person_id')} as way,coalesce(l.name,o.name) as "group",coalesce(s.timezone,'UTC') as timezone,
   extract(hour from clock_timestamp() at time zone coalesce(s.timezone,'UTC'))::int as hour,
   ${belongsTo('g.person_id','g.org_id','g.loop_id')} as belongs,(${posts('g.person_id','g.org_id','g.loop_id')} and (k.only_in is not true or exists(select 1 from emba_event_interest i where i.event_id=k.event_id and i.person_id=g.person_id))) as "canAnswer",
-  (k.closed_at is null and k.closes_at>clock_timestamp()) as "askOpen",exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=g.person_id) as answered,
+  (k.closed_at is null and k.closes_at>clock_timestamp()) as "askOpen",exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=g.person_id) as answered,exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=g.person_id and a.choices='{2}') as maybe,
   ${local('coalesce(k.closed_at,k.closes_at)',"coalesce(s.timezone,'UTC')")} as closes,k.question,k.kind as "askKind",(select p.name from person p where p.id=k.asker_id) as asker,k.share_token as "shareToken",
   g.answer_token as "answerToken",g.stop_token as "stopToken",
   (select v.body from emba_team_record_version v where v.record_id=r.id and v.version=r.current_version) as body,r.state='current' as "recordLive",(select p.name from person p where p.id=r.author_id) as author,
@@ -203,6 +211,8 @@ function verdict(row:Row):'skipped'|'held'|'wait'|null {
  // A dues reminder goes to a member who still owes a round that is still open.
  else if(row.kind==='dues_reminder'){if(!row.canAnswer||!row.duesLive||row.duesSettled)return 'skipped';}
  else if(!row.canAnswer)return 'skipped';
+ // The maybe warning goes only while the answer is still maybe and the ask still open.
+ else if(row.kind==='ask_maybe'){if(!row.askOpen||!row.maybe)return 'skipped';}
  else if(row.kind!=='ask_result'&&(!row.askOpen||row.answered))return 'skipped';
  // The ask was opened again before its result went out: the result follows when it closes again.
  else if(row.kind==='ask_result'&&row.askOpen)return 'skipped';

@@ -16,7 +16,7 @@ import {CARD_HTML,CARD_MIME,CARD_URI} from './team-card';
 import {answerAsk,askResults,closeAsk,createAsk,extendAsk,listAsks} from './team-asks';
 import {OrganizeRefused,type TeamHead} from './team-core';
 import {addEvent,archiveEvent,changeEvent,type EventWrite} from './team-events';
-import {documentParts,failures,formatAnswer,formatArrivals,formatAskChange,formatAskDetail,formatAskExtend,formatAsks,formatAskWrite,formatBrief,formatChoice,formatDay,formatDescribe,formatDocument,formatResourceWrite,formatEventDetail,formatEvents,formatEventWrite,formatGroupChange,formatIdeaWrite,formatInterest,formatInvites,formatLink,formatNearby,formatNews,formatPassages,formatResolution,formatState,formatTags,formatTravelWrite,formatWrite,waitingText,withNeedsYou,type GroupChangeResult,type InviteResult,type NotInvited,type OrganizeWord} from './team-format';
+import {QUOTE,quote,documentParts,failures,formatAnswer,formatArrivals,formatAskChange,formatAskDetail,formatAskExtend,formatAsks,formatAskWrite,formatBrief,formatChoice,formatDay,formatDescribe,formatDocument,formatResourceWrite,formatEventDetail,formatEvents,formatEventWrite,formatGroupChange,formatIdeaWrite,formatInterest,formatInvites,formatLink,formatNearby,formatNews,formatPassages,formatResolution,formatState,formatTags,formatTravelWrite,formatWrite,waitingText,withNeedsYou,type GroupChangeResult,type InviteResult,type NotInvited,type OrganizeWord} from './team-format';
 import {readEventPage,type PageReader} from './event-link';
 import {linkEvent,nearbyCode} from './team-event-links';
 import {cancelIdea,changeIdea,proposeIdea} from './team-ideas';
@@ -28,6 +28,9 @@ import {nameSchema,singleLine} from './team-text';
 import {describeResource,addLink,saveText,type LinkWrite,type TextWrite} from './team-resources';
 import {arrivals,removeTravel,saveTravel} from './team-travel';
 import {teamNeedsYou,waiting} from './team-waiting';
+import {conditionWords,confirmConditions,confirmReading,myHeadcount,proposeSession,readAskLine} from './team-conditions';
+import {gatewayReader} from '../campus/intent-reader-gateway';
+import {HEADCOUNT_OPTIONS} from '../tools/jobs';
 
 // The team toolset (design D10, D11; club tools from loop-club-events-and-asks)
 // at its own route. Every result has a text form that is complete without the
@@ -374,10 +377,86 @@ export function createTeamMcpServer(db:Db,p:Principal,readPage:PageReader=readEv
    const view={title,version:document.version,part,parts:parts.length,lines:parts[part-1]};
    return {text:formatDocument(view),data:view};
   })));
+
+ // Members answering through their own assistant (openspec tool-members, design D7). The same membership and visibility
+ // rules as the site: only the user's own answer and conditions, never anyone else's; a yes with conditions counts only
+ // once the user confirms what Loopd read. Members named in conditions are shown by handle; no member id leaves here.
+ const headcountOf=(options:{label:string}[])=>options.map(option=>option.label).join('|')===HEADCOUNT_OPTIONS.join('|');
+ const mine=async(target:Target,ask:number)=>myHeadcount(db,p,{...scopeOf(target),number:ask});
+ /** Where the user stands on one headcount, as lines: their answer, their own conditions quoted, and the count. */
+ const statusLines=(view:Awaited<ReturnType<typeof myHeadcount>>):string[]=>view.answer===null?['You have not answered.']
+  :view.answer!=='yes'?[`You said ${view.answer}.`,...(view.answer==='maybe'?[`A maybe turns into a no at ${view.maybeLapsesAt}.`]:[])]
+   :[...(Object.keys(view.conditions).length?['You said yes, if:',...quote(conditionWords(view.conditions,view.named))]:['You said yes.']),
+     ...(view.you?.line?quote(view.you.line).map(line=>line.slice(QUOTE.length)):[]),`${view.counted} counted${view.least?` of the ${view.least} it needs`:''}.`];
+ server.registerTool('list_open_asks',{description:`List every open ask across all the user's groups, soonest closing first: its group, number, question, closing time, whether it is a headcount (answered with answer_ask), and the user's own answer. Use it when the user asks what is on for them or what their groups need from them. Takes no team. ${data}`,
+  inputSchema:z.object({}),annotations:reads},
+  ()=>reply(async()=>{
+   const asks:{team:string;number:number;question:string;closes:string;closesAt:string;headcount:boolean;yourAnswer:string|null}[]=[];
+   for(const each of (await listTags(db,p)).teams){
+    for(const ask of (await listAsks(db,p,{orgId:each.orgId,loopId:each.loopId})).open.items)
+     asks.push({team:each.handle,number:ask.number,question:ask.question,closes:ask.closes,closesAt:ask.closesAt,headcount:ask.kind==='one'&&headcountOf(ask.options),
+      yourAnswer:ask.yourAnswer?ask.yourAnswer.text??(ask.yourAnswer.choices.map(choice=>choice.label).join(', ')||'done'):null});
+   }
+   asks.sort((a,b)=>Date.parse(a.closesAt)-Date.parse(b.closesAt)||a.team.localeCompare(b.team)||a.number-b.number);
+   const text=asks.length?asks.flatMap(ask=>[`${ask.team} #${ask.number}${ask.headcount?', a headcount (answer it with answer_ask)':''}. Closes ${ask.closes}. ${ask.yourAnswer?'Answered.':'Not answered.'}`,...quote(ask.question)]).join('\n'):'Nothing is open in the user\'s groups.';
+   return {text,data:{asks}};
+  }));
+ server.registerTool('answer_ask',{description:`Answer a headcount for the user: yes, maybe or no, and for a yes what it depends on, in the user's words. ${asked} With depends, nothing is counted yet: Loopd reads the words into conditions (fewest people, most cost, a member going, a time, or something else) and returns them. Show them to the user in plain words and, once they agree, call confirm_conditions. A maybe turns into a no 24 hours before the headcount closes. For any other kind of ask, use answer.`,
+  inputSchema:z.object({team,number:ref.describe('The number of the headcount, such as 7.'),answer:z.string().describe('One of: yes, maybe, no.'),depends:z.string().optional().describe('Only with yes: what the user said it depends on, in their words, at most 400 characters.'),via}),annotations:writes},
+  input=>reply(()=>within(input,true,async target=>{
+   const ask=number.parse(input.number),answer=z.enum(['yes','maybe','no']).parse(input.answer),card=input.via==='card';
+   await mine(target,ask);
+   if(answer!=='yes'){
+    if(input.depends!==undefined)throw new ZodError([]);
+    const result=await answerAsk(db,p,{...scopeOf(target),number:ask,choices:[answer==='maybe'?2:3],card});
+    return {text:formatAnswer(result,target.head),data:result};
+   }
+   if(!input.depends?.trim()){
+    const result=await confirmConditions(db,p,{...scopeOf(target),number:ask,conditions:{},card});
+    return {text:formatAnswer(result,target.head),data:result};
+   }
+   const reading=await readAskLine(db,p,{...scopeOf(target),number:ask,text:input.depends},gatewayReader);
+   const words=conditionWords(reading.conditions,reading.named);
+   const keys=Object.keys(reading.conditions);
+   return {text:words?['Loopd read it as:',...quote(words),'Nothing is counted yet. Show this to the user in plain words.',`When they agree, call confirm_conditions with team ${target.head.handle} and number ${ask}.`,'Send only a fewest number or cost they changed, and any condition to drop.'].join('\n')
+     :'Loopd found no condition in those words. If the user is simply in, call answer_ask again with yes and no depends.',
+    data:{saved:false,confirmed:false,team:target.head,number:ask,conditions:words,kinds:keys}};
+  })));
+ server.registerTool('confirm_conditions',{description:`Confirm what Loopd read from the user's words in answer_ask and say yes with those conditions. ${asked} Send only what the user changed: a different fewest number or most cost, or conditions to drop. The yes counts while the conditions hold: Loopd counts again whenever someone answers, and tells the user where they stand.`,
+  inputSchema:z.object({team,number:ref.describe('The number of the headcount.'),min_people:z.number().optional().describe('A changed fewest number of people, the user counted (2 to 50).'),max_cost:z.number().optional().describe('A changed most cost in dollars.'),
+   drop:z.array(z.string()).optional().describe('Conditions to drop, any of: min_people, max_cost, with_person, window, max_people, not_with, other.'),via}),annotations:writes},
+  input=>reply(()=>within(input,true,async target=>{
+   const ask=number.parse(input.number);
+   const result=await confirmReading(db,p,{...scopeOf(target),number:ask,min_people:input.min_people,max_cost:input.max_cost,drop:input.drop??[],card:input.via==='card'});
+   if(!result.saved)return {text:formatAnswer(result,target.head),data:result};
+   const view=await mine(target,ask);
+   return {text:[`Saved for ${target.head.handle} #${ask}.`,...statusLines(view)].join('\n'),data:{saved:true,team:target.head,number:ask,counted:view.counted,you:view.you}};
+  })));
+ server.registerTool('propose_session',{description:`Suggest a session in one of the user's groups: what it is, when, and optionally the fewest people it needs. ${asked} It becomes a headcount every member can answer until the session starts, and it shows as needing a host until someone offers to host on the Loopd site.`,
+  inputSchema:z.object({team,what:z.string().describe('What the session is, in one line, at most 200 characters.'),at:z.string().describe(`When it starts. ${when}`),least:z.number().optional().describe('The fewest people it needs, 2 to 50.')}),annotations:writes},
+  input=>reply(()=>within(input,true,async target=>{
+   const result=await proposeSession(db,p,{...scopeOf(target),what:z.string().parse(input.what),closesAt:z.string().parse(input.at),...(input.least!==undefined?{least:input.least}:{})});
+   return {text:`${formatAskWrite(result,target.head)}${result.saved?' It needs a host until someone offers.':''}`,data:{...result,team:target.head}};
+  })));
+ server.registerTool('my_status',{description:`Read where the user stands on each open headcount in their groups, or in one group: their answer, their own conditions, whether they are counted and why not, and how many are counted. Only ever the user's own. ${data}`,
+  inputSchema:z.object({team}),annotations:reads},
+  input=>reply(async()=>{
+   const teams=input.team?await (async()=>{const found=await find(db,p,teamInput.parse(input.team),false);if(!('target' in found))throw new NotFound();return [found.target];})()
+    :(await listTags(db,p)).teams.map(each=>({orgId:each.orgId,loopId:each.loopId,head:{handle:each.handle,name:each.team}}) as Target);
+   const rows:{team:string;number:number;question:string;lines:string[];counted:boolean}[]=[];
+   for(const target of teams){
+    for(const ask of (await listAsks(db,p,scopeOf(target))).open.items){
+     if(ask.kind!=='one'||!headcountOf(ask.options))continue;
+     const view=await mine(target,ask.number).catch(()=>null);
+     if(view)rows.push({team:target.head.handle,number:ask.number,question:ask.question,lines:statusLines(view),counted:view.you?.counted??false});
+    }
+   }
+   return {text:rows.length?rows.flatMap(row=>[`${row.team} #${row.number}:`,...quote(row.question),...row.lines]).join('\n'):'No open headcounts.',data:{headcounts:rows.map(({lines,...row})=>({...row,status:lines.join(' ')}))}};
+  }));
  return server;
 }
 
 /** The team route: same sign-in, origin and size rules as the existing MCP route, with the team toolset. */
 /** The tools this connector has. The request log records a call only when it names one of them. */
-export const TEAM_TOOLS:ReadonlySet<string>=new Set(['add_event','amend_record','answer','arrivals','ask','ask_results','claim','describe_resource','events','file_output','interested','invite_people','link_event','list_tags','log_decision','manage_group','my_travel','propose_idea','read_document','resolve_tag','save_resource','search_knowledge','team_brief','team_state','waiting','whats_new','whats_on']);
+export const TEAM_TOOLS:ReadonlySet<string>=new Set(['add_event','amend_record','answer','answer_ask','arrivals','ask','ask_results','claim','confirm_conditions','describe_resource','events','file_output','interested','invite_people','link_event','list_open_asks','list_tags','log_decision','manage_group','my_status','my_travel','propose_idea','propose_session','read_document','resolve_tag','save_resource','search_knowledge','team_brief','team_state','waiting','whats_new','whats_on']);
 export const handleTeamMcpRequest=(request:Request,options:Parameters<typeof handleMcpRequest>[1]={})=>handleMcpRequest(request,options,createTeamMcpServer,(database,principal,incoming)=>observeConnector(database,principal,incoming,TEAM_TOOLS));

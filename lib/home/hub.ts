@@ -5,6 +5,7 @@ import { there } from '../campus/there';
 import { canAccessLoop, type Principal } from '../emba/access';
 import { listAsks } from '../emba/team-asks';
 import { bottleneck, type Bottleneck } from './bottleneck';
+import { countedByAsk } from '../emba/team-conditions';
 import { HEADACHES, isHeadache, keyJob, NEXT, type Headache, type Job, type JobKey } from '../tools/jobs';
 
 // The organizer hub (openspec organizer-hub): Open now, the key tool pinned on Home (design D5) and the one next job offered
@@ -59,7 +60,9 @@ export async function nextJob(db: Db, principal: Principal, input: unknown): Pro
 // ---- Open now (openspec organizer-hub, design D2, D3) ----
 
 /** One open ask: its progress, when it closes, the one thing holding it up, and where it is opened. Counts only. */
-export type OpenAsk = { number: number; question: string; count: number; of: number; closes: string; closesAt: string; bottleneck: Bottleneck; path: string };
+export type OpenAsk = { number: number; question: string; count: number; of: number; closes: string; closesAt: string; bottleneck: Bottleneck; path: string;
+  /** What members' conditions add up to (tool-members, design D4): totals such as "3 people need at least 8", never whose or their words. */
+  conditions: string[] };
 const hubReady = (q: Q) => there(q, 'emba_ask.min_count', "select exists(select 1 from information_schema.columns where table_name='emba_ask' and column_name='min_count') as ok");
 const DAY_MS = 86_400_000;
 
@@ -72,11 +75,13 @@ export async function openNow(db: Db, principal: Principal, input: unknown): Pro
   const counts = await db.tx(async q => {
     if (!await runs(q, principal, scope) || !await hubReady(q)) return null;
     // A headcount's yes is its first option and its maybe its second (HEADCOUNT_OPTIONS in lib/tools/jobs.ts).
-    const { rows } = await q.query<{ number: number; least: number | null; headcount: boolean; yes: number; maybe: number }>(`select k.number,k.min_count as least,k.job is not distinct from 'headcount' as headcount,
+    const { rows } = await q.query<{ id: string; number: number; least: number | null; headcount: boolean; yes: number; maybe: number }>(`select k.id,k.number,k.min_count as least,k.job is not distinct from 'headcount' as headcount,
         count(a.person_id) filter(where 1=any(a.choices))::int as yes,count(a.person_id) filter(where 2=any(a.choices))::int as maybe
       from emba_ask k left join emba_ask_answer a on a.ask_id=k.id
       where k.org_id=$1 and k.loop_id=$2 and k.closed_at is null and k.closes_at>clock_timestamp() group by k.id`, [scope.orgId, scope.loopId]);
-    return new Map(rows.map(row => [row.number, row]));
+    // tool-members (design D3): a yes with conditions is counted only while they hold, after drop and repeat.
+    const counted = await countedByAsk(q, rows.filter(row => row.headcount || row.least !== null));
+    return new Map(rows.map(row => [row.number, { ...row, yes: counted.get(row.number)?.counted ?? row.yes, conditions: counted.get(row.number)?.totals ?? [], needsHost: counted.get(row.number)?.needsHost ?? false, hasHost: counted.get(row.number)?.hasHost ?? false }]));
   });
   if (!counts) return null;
   // Read as the group's own pages read them, so "answered of expected" is the same number everywhere.
@@ -85,9 +90,9 @@ export async function openNow(db: Db, principal: Principal, input: unknown): Pro
     const own = counts.get(ask.number), least = own?.least ?? null, yes = own?.yes ?? 0;
     const lapsing = (own?.headcount || least !== null) && Date.parse(ask.closesAt) - Date.now() <= DAY_MS ? own?.maybe ?? 0 : 0;
     return {
-      number: ask.number, question: ask.question, closes: ask.closes, closesAt: ask.closesAt, path: new URL(ask.shareUrl).pathname,
+      number: ask.number, question: ask.question, closes: ask.closes, closesAt: ask.closesAt, path: new URL(ask.shareUrl).pathname, conditions: own?.conditions ?? [],
       ...(least === null ? { count: ask.answered, of: ask.expected } : { count: yes, of: least }),
-      bottleneck: bottleneck({ needsHost: false, hasHost: false, threshold: least, yes, maybesLapsingSoon: lapsing, waiting: Math.max(0, ask.expected - ask.answered) }),
+      bottleneck: bottleneck({ needsHost: own?.needsHost ?? false, hasHost: own?.hasHost ?? false, threshold: least, yes, maybesLapsingSoon: lapsing, waiting: Math.max(0, ask.expected - ask.answered) }),
     };
   });
 }
