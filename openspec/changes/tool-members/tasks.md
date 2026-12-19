@@ -25,4 +25,4 @@
 
 ## 5. Check
 
-- [ ] 5.1 Affected tests, `tsc --noEmit`; walk it: three members, one with conditions, bottleneck changes, one answer through the connector. Commit only these files on main.
+- [x] 5.1 Affected tests, `tsc --noEmit`; walk it: three members, one with conditions, bottleneck changes, one answer through the connector. Commit only these files on main.
