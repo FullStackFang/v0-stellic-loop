@@ -95,8 +95,8 @@ export function ChipWindow({ scope, path, group, presets, stripeKey, back }: { s
     let gift = await giftPaid(scope, path, started.session);
     if (!gift) { await new Promise(done => setTimeout(done, 1500)); gift = await giftPaid(scope, path, started.session); }
     setThanks(gift ?? 'finishing'); setStep('done'); setFinishing(false);
-    // The page behind takes the new gift in its own time: the thank-you does not wait for it.
-    setTimeout(() => router.refresh());
+    // A gift Stripe has confirmed comes back with the page behind already drawn again. One it has not yet is asked for in the page's own time: the thank-you does not wait for it.
+    if (!gift) setTimeout(() => router.refresh());
   });
   const again = () => { setStep('give'); setThanks(null); setStarted(null); setError(''); };
   const gift = thanks && thanks !== 'finishing' ? thanks : null;

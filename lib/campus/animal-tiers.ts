@@ -72,7 +72,9 @@ export async function schoolsOfPerson(q: Q, personId: string): Promise<string[]>
  * A school's own animal is offered to people who have that school among their `schools` alone; `all` is for the admin, who is offered every one.
  */
 export async function picks(q: Q, schools: readonly string[] | 'all'): Promise<{ core: Tile[]; premium: Tile[]; school: Tile[] }> {
-  const { tiers, schools: own } = await builtAnimals(q), made = await madeRows(q), said = await saidRows(q);
+  // The three reads wait on nothing of each other. Asked of the pool they run together; a transaction has one
+  // connection (the group picture asks inside one), so there they still go one after the other.
+  const [{ tiers, schools: own }, made, said] = 'tx' in q ? await Promise.all([builtAnimals(q), madeRows(q), saidRows(q)]) : [await builtAnimals(q), await madeRows(q), await saidRows(q)] as const;
   const theirs = (school: string | null) => schools === 'all' || !school || schools.includes(school);
   const of = (tier: 'core' | 'premium' | 'school'): Tile[] => [
     ...tiers.flatMap((each, face) => each === tier && theirs(own[face]) ? [{ face, src: animal(face), name: said.built.get(face)?.name ?? builtName(face), words: (said.built.get(face)?.words ?? builtWords(face)).join(' ') }] : []),

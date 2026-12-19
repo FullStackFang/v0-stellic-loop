@@ -48,14 +48,15 @@ export function whereFrom(lat: string | null, lon: string | null): Point | null 
 export const campusViewer = cache(async (): Promise<CampusViewer | null> => {
   const principal = await getSignedInPrincipal().catch(logged('lib/campus/session: getSignedInPrincipal', null));
   if (!principal) return null;
-  const school = await campusOf(db(), principal, await seemsAt());
   const admin = isAdmin(principal);
-  // What follows waits only on the school: read together, not one after the other.
-  const [added, campuses, start, inked] = await Promise.all([school ? addedSchools(db(), principal.personId) : null, school ? listCampuses(db()) : [], !school && admin ? findCampus(db(), DEFAULT_CAMPUS) : null, admin || hasInk(db(), principal.personId),
+  // All of it waits only on who the person is: read together, not one after the other. The campuses are the ones the
+  // placing reads (one read in a page view, lib/campus/listings.ts).
+  const [school, added, campuses, inked] = await Promise.all([campusOf(db(), principal, await seemsAt()), addedSchools(db(), principal.personId), listCampuses(db()), admin || hasInk(db(), principal.personId),
     // The class directory knows people by email: tie this account to its contact (openspec people-graph, D8). Never in the way.
     linkContact(db(), principal.personId, principal.verifiedEmail).catch(logged('lib/campus/session: linkContact', undefined))]);
-  const theirs = school ? [schoolOf(school.slug), ...added!.added] : [];
+  const theirs = school ? [schoolOf(school.slug), ...added.added] : [];
   const visits = school ? campuses.filter(each => each.id !== school.id && theirs.includes(schoolOf(each.slug))).map(each => each.id) : [];
+  const start = !school && admin ? campuses.find(each => each.slug === DEFAULT_CAMPUS) ?? null : null;
   // Loopd is for people at a school: an email at none has no campus. The admin, who may open any, starts at the default one.
   return { principal, personId: principal.personId, admin, campus: school ?? start, kit: school ? schoolOf(school.slug) : 'loop', kits: ['loop', ...theirs], anyKit: inked, visits };
 });

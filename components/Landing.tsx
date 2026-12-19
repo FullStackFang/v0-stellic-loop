@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Rings } from '@/components/LoopGlyphs';
 import { ToolIcon, type ToolPicture } from '@/components/tools/tool-icon';
+import { animal } from '@/lib/campus/animals';
 import '@/app/groups/tool-icons.css';
 import './Landing.css';
 
@@ -28,7 +29,7 @@ const ASKED = ['the AI club', 'my alumni chapter', 'the investment group', 'the 
 const GROUPS = ['club', 'alumni chapter', 'investment group', 'association'];
 
 // eslint-disable-next-line @next/next/no-img-element -- a 192px icon from public/animals
-const Face = ({ n }: { n: number }) => <img src={`/animals/${String(n).padStart(2, '0')}.png`} alt="" />;
+const Face = ({ n }: { n: number }) => <img src={animal(n - 1)} alt="" />;
 const Chevron = () => <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.8}><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>;
 const Tick = () => <svg viewBox="0 0 20 20" fill="none" strokeWidth={2}><path d="m5 10 3.5 3.5L15 7" /></svg>;
 const Icon = ({ children }: { children: ReactNode }) => <i><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.7}>{children}</svg></i>;
@@ -114,11 +115,32 @@ function Meet() {
 
 const Brand = () => <a className="brand" href="#home"><i><Rings inline /></i>Loopd</a>;
 
+/** The typing line's words. They hold their own letters and timer, so only this line is drawn again as it types. */
+function Typed() {
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    let line = 0, at = 0, back = false, next: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const word = ASKED[line]; setTyped(word.slice(0, at));
+      if (!back && at < word.length) at++; else if (!back) { back = true; next = setTimeout(tick, 1600); return; } else if (at > 0) at--; else { back = false; line = (line + 1) % ASKED.length; }
+      next = setTimeout(tick, back ? 35 : 75);
+    };
+    tick();
+    return () => clearTimeout(next);
+  }, []);
+  return <b>{typed}</b>;
+}
+/** The closing card's group, turning by itself for the same reason. */
+function Group() {
+  const [group, setGroup] = useState(0);
+  useEffect(() => { const turn = setInterval(() => setGroup(g => (g + 1) % GROUPS.length), 2400); return () => clearInterval(turn); }, []);
+  return <span>{GROUPS[group]}</span>;
+}
+
 export function Landing() {
   const [view, setView] = useState<View>('home');
   const [open, setOpen] = useState<string | null>(null);
   const [role, setRole] = useState(0), [leaving, setLeaving] = useState(false);
-  const [typed, setTyped] = useState(''), [group, setGroup] = useState(0);
 
   // Views: #view or #view/anchor, as the tabs link.
   useEffect(() => {
@@ -138,19 +160,6 @@ export function Landing() {
     let swap: ReturnType<typeof setTimeout>;
     const roll = setInterval(() => { setLeaving(true); swap = setTimeout(() => { setRole(r => (r + 1) % ROLES.length); setLeaving(false); }, 330); }, 3600);
     return () => { clearInterval(roll); clearTimeout(swap); };
-  }, []);
-
-  // The typing line, and the closing card's group.
-  useEffect(() => {
-    let line = 0, at = 0, back = false, next: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      const word = ASKED[line]; setTyped(word.slice(0, at));
-      if (!back && at < word.length) at++; else if (!back) { back = true; next = setTimeout(tick, 1600); return; } else if (at > 0) at--; else { back = false; line = (line + 1) % ASKED.length; }
-      next = setTimeout(tick, back ? 35 : 75);
-    };
-    tick();
-    const turn = setInterval(() => setGroup(g => (g + 1) % GROUPS.length), 2400);
-    return () => { clearTimeout(next); clearInterval(turn); };
   }, []);
 
   const on = (name: View) => (view === name ? 'on' : undefined);
@@ -198,7 +207,7 @@ export function Landing() {
           <span className="chip">Why now</span>
           <h2>Your members are asking their agents</h2>
           <p>A website made a group visible to people. Now people hand errands to AI agents, and an agent finds only your group’s name. Loopd gives your group something agents can read and act on.</p>
-          <p className="type">what’s on this weekend at <b>{typed}</b><i /></p>
+          <p className="type">what’s on this weekend at <Typed /><i /></p>
           <div className="ctas"><Link className="pill go" href={START}>Give your group an assistant</Link><a className="pill" href="#clubs/assistant">How the assistant works</a></div>
         </div></div></section>
 
@@ -251,7 +260,7 @@ export function Landing() {
           </nav></div></section>
 
         <section className="close"><div className="wrap"><div className="closer">
-          <h2>A team for your <span>{GROUPS[group]}</span></h2>
+          <h2>A team for your <Group /></h2>
           <p>Keep people, and their agents, in the loop.</p>
           <Link className="pill go" href={START}>Start your group</Link></div></div></section>
       </main>

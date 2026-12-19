@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Rings } from '@/components/LoopGlyphs';
 import { InkMark, SchoolMark } from '@/components/campus/ink-mark';
@@ -79,7 +78,7 @@ function SaveCard({ scope, onClose }: { scope: TileProps['scope']; onClose: () =
 }
 
 function PictureCard({ scope, pane, onKept, onClose }: { scope: TileProps['scope']; pane: PicturePane; onKept: (token: string) => void; onClose: () => void }) {
-  const router = useRouter(), box = useCard(onClose);
+  const box = useCard(onClose);
   const [step, setStep] = useState<Step>('pics');
   const [picked, setPicked] = useState<Choice[]>([]), [only, setOnly] = useState<Choice['kind'] | null>(null), [find, setFind] = useState('');
   const [drawn, setDrawn] = useState(pane.waiting), [kept, setKept] = useState(pane.kept), [all, setAll] = useState(pane.drawn);
@@ -105,7 +104,7 @@ function PictureCard({ scope, pane, onKept, onClose }: { scope: TileProps['scope
     const got = await keepGroupPictureAction(scope, token).catch(() => FAILED);
     setBusy(false);
     if (!got.ok) return setSaid(got.message);
-    setKept(token); onKept(token); router.refresh();
+    setKept(token); onKept(token);
   };
 
   /* eslint-disable @next/next/no-img-element -- icons from public/animals, made animals and drawings at their own addresses */

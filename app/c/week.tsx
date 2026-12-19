@@ -36,13 +36,17 @@ export async function Week({ campus, back, link, post }: { campus: Campus; back:
   // The list of campuses, the sign-in card and the wants wait on nothing the screen reads: all are read beside it. Read one
   // after the other, as they were, each cost the page a trip to the database of its own.
   const wantsOf = async () => { if (!await intentsReady(db())) return null; const [rows, asks] = await Promise.all([intentsOn(db(), campus.id, viewer?.personId ?? null), viewer ? asksFor(db(), campus.id, viewer.personId) : []]); return { slug: campus.slug, campus: campus.name, rows, asks }; };
-  const [screen, groups, campuses, door, wants, passes] = await Promise.all([campusScreen(db(), campus, viewer && { personId: viewer.personId, admin: viewer.admin, groups: [] }, { link }), viewer ? barGroups(viewer.principal) : [], listCampuses(db()), viewer ? undefined : barDoor(back),
+  // The campuses of this school, when it has more than one: what the swap on the map offers. The other campuses' weeks are counted here, beside the screen.
+  const partsOf = async () => {
+    const parts = (await listCampuses(db())).filter(each => schoolOf(each.slug) === schoolOf(campus.slug) && SWAP_TICKET[each.slug]);
+    return parts.length < 2 ? [] as { each: Campus; count: number | null }[] : Promise.all(parts.map(async each => ({ each, count: each.id === campus.id ? null : (await weekListings(db(), each)).length })));
+  };
+  const [screen, groups, parts, door, wants, passes] = await Promise.all([campusScreen(db(), campus, viewer && { personId: viewer.personId, admin: viewer.admin, groups: [] }, { link }), viewer ? barGroups(viewer.principal) : [], partsOf(), viewer ? undefined : barDoor(back),
     // Wants and what the viewer is asked on them (openspec conditional-intents). Nothing until that migration has run.
     wantsOf(),
     // The bar codes of deals this account said I'm in to, under any of its addresses, until each deal is over.
     viewer ? passesOf(db(), viewer.personId, viewer.principal.verifiedEmail).catch(logged('c/week: passesOf', [])) : []]);
-  // The campuses of this school, when it has more than one: what the swap on the map offers. Counted after the screen, whose first read of the day makes the deals' listings.
-  const parts = campuses.filter(each => schoolOf(each.slug) === schoolOf(campus.slug) && SWAP_TICKET[each.slug]);
-  const swap = parts.length < 2 ? [] : await Promise.all(parts.map(async each => ({ slug: each.slug, ...SWAP_TICKET[each.slug], count: (await weekListings(db(), each)).length, home: !!viewer && !viewer.admin && viewer.campus?.id === each.id, here: each.id === campus.id })));
+  // This campus's own count is the screen's, which read its week after its first read of the day made the deals' listings.
+  const swap = await Promise.all(parts.map(async ({ each, count }) => ({ slug: each.slug, ...SWAP_TICKET[each.slug], count: count ?? screen.week ?? (await weekListings(db(), each)).length, home: !!viewer && !viewer.admin && viewer.campus?.id === each.id, here: each.id === campus.id })));
   return <><LookingAt slug={campus.slug} /><CampusScreen screen={screen} groups={groups} swap={swap} signInHref={signInHref(back)} door={door} openId={link?.listingId ?? null} postLink={post ?? null} wants={wants} signOut={viewer && clerkPortalConfigured() ? <SignOut /> : null} code={passes.length > 0 ? <BarCodePill passes={passes} /> : null} onYou={viewer ? <Suspense key="on-you" fallback={<OnYouWait groups={groups} />}><OnYou going={screen.tickets.filter(ticket => ticket.mine).map(ticket => ({ id: ticket.id, title: ticket.title, when: `${ticket.day} ${ticket.time}`, href: `/o/${ticket.mine!.token}`, place: ticket.place, people: ticket.going, faces: ticket.mine!.members.flatMap(member => member.photo ? [member.photo] : []).slice(0, 4) }))} /></Suspense> : null} /><SiteFoot home={`/c/${campus.slug}`} /></>;
 }

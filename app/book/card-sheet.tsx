@@ -58,7 +58,7 @@ export function CardSheet({ id, stripeKey, open: words, title, promise, go, back
     if ('error' in answer) { await new Promise(done => setTimeout(done, 1500)); answer = await savedCardAction(id, session); }
     setSaving(false);
     if ('error' in answer) return setError(answer.error);
-    sheet.current?.close(); router.replace(`/book/${id}`); router.refresh();
+    sheet.current?.close(); router.replace(`/book/${id}`);
   });
   useEffect(() => { if (back) saved(back); // Back from a bank's own page.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the checkout the address names

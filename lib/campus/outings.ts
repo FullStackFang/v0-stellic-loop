@@ -186,7 +186,11 @@ export async function checkIn(db: Db, personId: string, listingId: string, now: 
  */
 export async function inviteChoices(q: Q, personId: string, outing: Outing, known: ReadonlyMap<string, string>, times: ReadonlyMap<string, number> = new Map()): Promise<{ personId: string; why: string; invited: boolean }[]> {
   const { rows } = await q.query<{ id: string }>('select invitee_id as id from campus_invite where outing_id=$1 and inviter_id=$2', [outing.id, personId]);
-  const invited = new Set(rows.map(row => row.id)), inside = new Set(outing.members.map(member => member.personId)), out = (id: string) => times.get(id) ?? 0;
+  return choicesFrom(new Set(rows.map(row => row.id)), outing, known, times);
+}
+/** The same, for a caller that has already read who the person invited to the outing (`invited`). */
+export function choicesFrom(invited: ReadonlySet<string>, outing: Outing, known: ReadonlyMap<string, string>, times: ReadonlyMap<string, number> = new Map()): { personId: string; why: string; invited: boolean }[] {
+  const inside = new Set(outing.members.map(member => member.personId)), out = (id: string) => times.get(id) ?? 0;
   return [...known].filter(([id]) => !inside.has(id)).map(([id, why]) => ({ personId: id, why, invited: invited.has(id) }))
     .sort((a, b) => Number(b.invited) - Number(a.invited) || out(b.personId) - out(a.personId) || a.why.localeCompare(b.why) || a.personId.localeCompare(b.personId)).slice(0, 4);
 }

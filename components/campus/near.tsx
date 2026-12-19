@@ -175,7 +175,9 @@ export function Near({ land, tickets, me, asked, picked, onPick, children, besid
   if (picked !== seen) { setSeen(picked); const found = picked ? spots.find(spot => spot.ticket.id === picked) : null; if (found) { setDayPick(found.ticket.mapDate); if (found.sec !== view) setView(found.sec); } }
   // What the map hangs each stamp on. The map places these; the page draws the stamps inside them.
   // Plans at one address stand on one stamp, so no stamp is ever pushed off its spot.
-  const pins = useMemo(() => typeof document === 'undefined' ? [] : [...new Set(list.map(spot => spot.at.join()))].map(key => { const same = list.filter(spot => spot.at.join() === key); return { id: key, at: same[0].at, same, el: document.createElement('div') }; }), [list]);
+  // An address keeps the one element for as long as the map is up, so its stamp stays standing while the list is made again (typing in the search line).
+  const [stands] = useState(() => new Map<string, HTMLDivElement>());
+  const pins = useMemo(() => typeof document === 'undefined' ? [] : [...new Set(list.map(spot => spot.at.join()))].map(key => { const same = list.filter(spot => spot.at.join() === key); let el = stands.get(key); if (!el) stands.set(key, el = document.createElement('div')); return { id: key, at: same[0].at, same, el }; }), [list, stands]);
   const youEl = useMemo(() => you && view === standing && typeof document !== 'undefined' ? document.createElement('div') : null, [you, view, standing]);
   // The places to meet at, while posting: the ones in the section on screen, each on a dot of its own.
   const placeSpots = placing?.spots;
@@ -186,7 +188,7 @@ export function Near({ land, tickets, me, asked, picked, onPick, children, besid
   useEffect(() => { onView?.(view, standing); }, [view, standing, onView]);
 
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLDivElement>(null), band = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), way = useRef<HTMLElement>(null), rule = useRef<HTMLDivElement>(null);
-  const lib = useRef<{ Marker: typeof Marker } | null>(null), wallAt = useRef<Wall | null>(null), marks = useRef<{ el: HTMLElement; at: Point }[]>([]), framed = useRef(false);
+  const lib = useRef<{ Marker: typeof Marker } | null>(null), wallAt = useRef<Wall | null>(null), marks = useRef<{ el: HTMLElement; at: Point }[]>([]), framed = useRef(false), stood = useRef(new Map<string, Marker>());
   // Where the view was when the ticket was dealt, and how far off register the second ink is right now.
   const home = useRef<{ zoom: number; x: number; y: number } | null>(null), ink = useRef({ rest: REST, hand: [0, 0] as Point });
   // What the map's own handlers read: they are set up once and must see the screen as it is now.
@@ -235,13 +237,15 @@ export function Near({ land, tickets, me, asked, picked, onPick, children, besid
     const el = host.current, zoom = map.getZoom(), s = live.current;
     if (!el) return;
     const by = (rate: number, least: number) => Math.max(least, Math.min(1, 2 ** ((zoom - 16.2) * rate))).toFixed(3);
-    el.style.setProperty('--ticket', by(.8, .62)); el.style.setProperty('--stamp', by(.62, .32));
+    // This runs on every frame of a move: a value that has not changed is not written again.
+    const put = (name: string, value: string) => { if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value); };
+    put('--ticket', by(.8, .62)); put('--stamp', by(.62, .32));
     // With the whole section in view the stamps are small, and the ticket has let go: the list or the dial still says what is on.
     const say = Math.max(0, Math.min(1, (+by(.62, .32) - .5) / .14));
-    el.style.setProperty('--say', say.toFixed(2));
+    put('--say', say.toFixed(2));
     const from = home.current, to = from && s.lit ? map.project(s.lit.at) : null;
     const away = from && to ? Math.max(0, Math.min(1, Math.max((from.zoom - zoom) / .7, (Math.hypot(to.x - from.x, to.y - from.y) - 30) / 150))) : 0;
-    el.style.setProperty('--away', away.toFixed(3));
+    put('--away', away.toFixed(3));
     el.toggleAttribute('data-let-go', say * (1 - away) < .5);
     const bar = rule.current, mpp = 40075016.686 * Math.cos(map.getCenter().lat * Math.PI / 180) / (512 * 2 ** zoom), two = 2 * WALK_PER_MINUTE / mpp, mins = two > 170 ? 1 : two < 45 ? 5 : 2;
     if (bar) { bar.style.setProperty('--w', `${Math.round(two * mins / 2)}px`); bar.dataset.mins = `${mins} min walk`; }
@@ -273,7 +277,7 @@ export function Near({ land, tickets, me, asked, picked, onPick, children, besid
 
   // The map. Its handlers hold the wall, show the way on, and let go of an open ticket.
   useEffect(() => {
-    let gone = false, made: GlMap | null = null, flash = 0, holding = false;
+    let gone = false, made: GlMap | null = null, flash = 0, holding = false, shift = 0;
     import('maplibre-gl').then(mod => {
       if (gone || !canvas.current || !host.current) return;
       const gl = ((mod as { default?: unknown }).default ?? mod) as { Map: typeof GlMap; Marker: typeof Marker };
@@ -306,14 +310,16 @@ export function Near({ land, tickets, me, asked, picked, onPick, children, besid
       map.on('mousemove', (event: MapMouseEvent) => {
         const w = host.current?.clientWidth || 1, h = host.current?.clientHeight || 1, at = ink.current;
         at.hand = [(event.point.x / w - .5) * 3, (event.point.y / h - .5) * 3];
-        map.setPaintProperty('off', 'fill-translate', [at.rest[0] + at.hand[0], at.rest[1] + at.hand[1]]);
+        // Each shift draws the whole map again: one a frame at most, and none while the map is itself on the move.
+        if (shift || map.isMoving()) return;
+        shift = requestAnimationFrame(() => { shift = 0; if (!gone) map.setPaintProperty('off', 'fill-translate', [at.rest[0] + at.hand[0], at.rest[1] + at.hand[1]]); });
       });
       map.on('moveend', () => { seat(); if (!live.current.open) map.setMinZoom(cam().floor); });
       map.on('click', (event: MapMouseEvent) => { const s = live.current; if (s.picked && !(event.originalEvent.target as Element | null)?.closest?.('.maplibregl-marker')) s.onPick(null); });
       map.on('resize', () => map.jumpTo(cam()));
       setMap(map);
     });
-    return () => { gone = true; clearTimeout(flash); made?.remove(); setMap(null); };
+    return () => { gone = true; clearTimeout(flash); cancelAnimationFrame(shift); made?.remove(); setMap(null); };
   }, [cam, place, seat, tune]);
 
   // Where you are, if the browser will say. Standing in a section makes it yours; anywhere else leaves you where the most is on.
@@ -358,11 +364,16 @@ export function Near({ land, tickets, me, asked, picked, onPick, children, besid
   // A stamp for each address in the section, standing on its spot: the middle of the stamp's foot is the address.
   useEffect(() => {
     if (!map || !lib.current) return;
-    const { Marker } = lib.current;
-    const made = pins.map(pin => new Marker({ element: pin.el, anchor: 'bottom-left', offset: [-24, 6] }).setLngLat(pin.at).addTo(map));
-    marks.current = pins; place(map);
-    return () => { for (const each of made) each.remove(); };
-  }, [map, pins, place]);
+    // Only an address that has come or gone is put up or taken down: the rest stay standing where they are.
+    const { Marker } = lib.current, was = stood.current;
+    for (const [id, marker] of was) if (!pins.some(pin => pin.id === id)) { marker.remove(); was.delete(id); stands.delete(id); }
+    for (const pin of pins) if (!was.has(pin.id)) was.set(pin.id, new Marker({ element: pin.el, anchor: 'bottom-left', offset: [-24, 6] }).setLngLat(pin.at).addTo(map));
+    // Stamps that overlap lie in the order of the list, as they did when all were put up together.
+    if (pins.some((pin, nth) => nth > 0 && pins[nth - 1].el.compareDocumentPosition(pin.el) & Node.DOCUMENT_POSITION_PRECEDING)) for (const pin of pins) pin.el.parentNode?.appendChild(pin.el);
+    marks.current = pins; place(map); seat();
+  }, [map, pins, place, seat, stands]);
+  // A map that goes takes every stamp with it.
+  useEffect(() => { const was = stood.current; return () => { for (const marker of was.values()) marker.remove(); was.clear(); }; }, [map]);
   useEffect(() => {
     if (!map || !lib.current || !dots.length) return;
     const { Marker } = lib.current;
@@ -372,9 +383,11 @@ export function Near({ land, tickets, me, asked, picked, onPick, children, besid
   useEffect(() => {
     if (!map || !lib.current || !you || !youEl) return;
     const marker = new lib.current.Marker({ element: youEl }).setLngLat(you).addTo(map);
+    seat();
     return () => { marker.remove(); };
-  }, [map, you, youEl]);
-  useLayoutEffect(seat);
+  }, [map, you, youEl, seat]);
+  // The ticket is seated again when something it is measured against may have moved, not on every drawing of the screen.
+  useLayoutEffect(() => { seat(); }, [seat, map, pins, lit, up, view, standing, you, youEl, where, wall, beside, board, days, day, swap.length]);
 
   // The view follows the section, the plan that is on, and the open ticket.
   useEffect(() => {
@@ -467,7 +480,8 @@ export function Near({ land, tickets, me, asked, picked, onPick, children, besid
       {board.map(each => <button key={each.id} className={`${on[each.id] ? '' : 'empty'} ${shown?.id === each.id ? 'pushed' : ''}`} style={{ '--a': `${toward(each)}rad` } as CSSProperties}
         aria-label={`Go to ${each.name}: ${each.id === standing ? (you ? 'where you are' : 'where you started') : '1 stop from you'}, ${on[each.id] ?? 0} on this week`} onClick={() => step(each.id)}>
         <Arrow /><b>{each.name}</b><i>{on[each.id] ?? 0}</i></button>)}</nav>}
-    {pins.map((each, nth) => createPortal(pin(each.same, nth), each.el, each.id))}
+    {/* Keyed by the day as well: a stamp is made afresh when the day on the map changes, as it always was. */}
+    {pins.map((each, nth) => createPortal(pin(each.same, nth), each.el, `${day}|${each.id}`))}
     {youEl && createPortal(<span className="cs-you">{me ? <FaceDot face={{ ...me, me: true }} /> : <i />}<b>YOU</b></span>, youEl)}
     {placing && dots.map(({ spot, el }) => createPortal(<button type="button" className={`cs-dot ${placing.shown.includes(spot.tag) ? 'ring' : ''} ${placing.tag === spot.tag ? 'on' : ''}`}
       aria-label={`Meet at ${spot.name}`} aria-pressed={placing.tag === spot.tag} data-name={spot.name} onClick={() => placing.onPick(spot.tag)}>

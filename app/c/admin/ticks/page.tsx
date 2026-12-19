@@ -29,7 +29,7 @@ export default async function TicksPage({ searchParams }: { searchParams: Promis
   return <div className="cs">{bar}<main className="tk">
     <header className="tk-head">
       <h1>{DEALS[slug].title} · who came</h1>
-      <a className="cs-btn" href={`/c/admin/ticks/export?deal=${slug}`}>Download the numbers</a>
+      <a className="cs-btn" href={`/c/admin/ticks/export?deal=${slug}`} download>Download the numbers</a>
     </header>
     <table className="tk-counts">
       <thead><tr><th>Invitation</th><th>Invited</th><th>Sent</th><th>Opened</th><th>Yes</th><th>Confirmed</th><th>Came</th></tr></thead>

@@ -2,7 +2,7 @@ import {afterAll,afterEach,beforeAll,beforeEach,expect,it,vi} from 'vitest';
 import {auth,currentUser,clerkClient} from '@clerk/nextjs/server';
 import {headers} from 'next/headers';
 import {openTestDb,type TestDb} from '@/test/db';
-import {clerkEmailsOf,clerkIssuer,clerkSignIn,forgetProviderAnswers,getClerkPortalPrincipal} from '@/lib/emba/clerk-identity';
+import {clerkEmailsOf,clerkIssuer,clerkSignIn,forgetKeptEmails,forgetProviderAnswers,getClerkPortalPrincipal,keptEmailsOf} from '@/lib/emba/clerk-identity';
 import type {Db} from '@/lib/db';
 import {addMemberNow} from '@/lib/emba/add-member';
 import {issueInvitation} from '@/lib/emba/invitations';
@@ -114,6 +114,21 @@ it('reads the verified address of each person in one request, leaving out anyone
  expect(await clerkEmailsOf(t.db,[a.personId,b.personId])).toEqual({[a.personId]:'a@example.test'});
  expect(getUserList).toHaveBeenCalledWith({userId:['user_a','user_b'],limit:100});
  expect(await clerkEmailsOf(t.db,[])).toEqual({});
+});
+it('keeps what the provider said of each person for a roster, asks only for the people not kept, and keeps no failure',async()=>{
+ forgetKeptEmails();
+ const a=(await getClerkPortalPrincipal(t.db))!;session('user_b');const b=(await getClerkPortalPrincipal(t.db))!;
+ const user=(id:string,address:string)=>({id,primaryEmailAddressId:'e',emailAddresses:[{id:'e',emailAddress:address,verification:{status:'verified'}}]});
+ const getUserList=vi.fn(async({userId}:{userId:string[]})=>({data:userId.map(id=>user(id,`${id}@example.test`))}));
+ vi.mocked(clerkClient).mockResolvedValue({users:{getUserList}} as never);
+ getUserList.mockRejectedValueOnce(new Error('down'));
+ await expect(keptEmailsOf(t.db,[a.personId])).rejects.toThrow('down');
+ expect(await keptEmailsOf(t.db,[a.personId])).toEqual({[a.personId]:'user_a@example.test'});
+ expect(await keptEmailsOf(t.db,[a.personId,b.personId])).toEqual({[a.personId]:'user_a@example.test',[b.personId]:'user_b@example.test'});
+ expect(getUserList.mock.calls.map(([asked])=>asked.userId)).toEqual([['user_a'],['user_a'],['user_b']]);
+ expect(await keptEmailsOf(t.db,[b.personId,a.personId])).toEqual({[a.personId]:'user_a@example.test',[b.personId]:'user_b@example.test'});
+ expect(getUserList).toHaveBeenCalledTimes(3);
+ forgetKeptEmails();
 });
 it('adds a person to a group at once by address, named and tagged, and lets only an owner or organizer do it',async()=>{
  const owner=(await getClerkPortalPrincipal(t.db))!;

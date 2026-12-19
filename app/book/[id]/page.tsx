@@ -87,7 +87,7 @@ function WaiverSheet({ view, id, name }: { view: BookingView; id: string; name: 
     </div>
     <p className="bk-fine">{firstName(view.organizer.name)} and {view.venue} see what you enter here, for the booking. Nobody else does.</p>
     <Press className="cs-btn go wn-big">Sign</Press></Act>
-    <div className="wn-acts wn-mid"><a className="cs-btn sm" href={`/book/${id}`}>Not now</a></div>
+    <div className="wn-acts wn-mid"><Link className="cs-btn sm" href={`/book/${id}`}>Not now</Link></div>
   </Panel>;
 }
 
@@ -220,7 +220,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
     <Account view={view} mine={mine} id={id} />
     {view.hasWaiver && (mine.signedAt
       ? <div className="bk-box ok"><span className="bk-tag ok">Waiver signed</span><p>{view.venue}&apos;s release, signed {stamp(mine.signedAt, view.tz)}.</p></div>
-      : <div className="bk-box"><span className="bk-tag sun">Waiver</span><p>{view.venue}&apos;s own release. Sign it here in a minute and skip the desk.</p><div className="wn-acts"><a className="cs-btn go" href={`${here}?sign=1`}>Sign the waiver</a></div></div>)}
+      : <div className="bk-box"><span className="bk-tag sun">Waiver</span><p>{view.venue}&apos;s own release. Sign it here in a minute and skip the desk.</p><div className="wn-acts"><Link className="cs-btn go" href={`${here}?sign=1`}>Sign the waiver</Link></div></div>)}
     {cards && hold.mine?.state ? <CardBox view={view} hold={hold} card={hold.mine} pay={key && went ? sheet('Pay now') : null} />
       : cards ? <div className="bk-box"><span className="bk-tag ink">You pay the venue</span><p>Everyone else pays by card, into {hold.payGroup ?? 'your group'}&apos;s account, only if it goes.</p></div>
       : <Owe view={view} mine={mine} id={id} />}

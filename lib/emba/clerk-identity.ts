@@ -75,6 +75,33 @@ export async function clerkEmailsOf(database:Db,personIds:string[]):Promise<Reco
  return found;
 }
 /**
+ * The same addresses for a page that is only shown (the roster an owner or organizer opens), where clerkEmailsOf asked
+ * the provider on every view and waited for as long as it took. What it said of a person (their address, or that they
+ * have none) is kept in this server's memory for five minutes, by person, so a view asks only for the people it has not
+ * just asked about. An answer that takes longer than two seconds is not waited for: the page is given the addresses
+ * kept, and the answer is kept when it comes. Only an answer is kept: a failure is asked again, and thrown as before.
+ * Who may see an address is decided by the caller, as before. Not for a read that decides something: use clerkEmailsOf.
+ */
+const EMAIL_KEPT_MS=300_000,EMAIL_WAIT_MS=2000;
+const emailKept=new Map<string,{until:number;email:string|null}>();
+/** Forgets the addresses kept, so the next read asks the provider. For tests. */
+export function forgetKeptEmails() {emailKept.clear();}
+export async function keptEmailsOf(database:Db,personIds:string[]):Promise<Record<string,string>> {
+ const now=Date.now(),found:Record<string,string>={},ask:string[]=[];
+ for(const id of new Set(personIds)) {const kept=emailKept.get(id);if(kept&&kept.until>now){if(kept.email)found[id]=kept.email;}else ask.push(id);}
+ if(!ask.length)return found;
+ const asked=clerkEmailsOf(database,ask).then(fresh=>{
+  if(emailKept.size>5000)emailKept.clear();
+  for(const id of ask)emailKept.set(id,{until:Date.now()+EMAIL_KEPT_MS,email:fresh[id]??null});
+  return fresh;
+ });
+ // Still awaited below; a failure after the wait has ended must not count as unhandled.
+ asked.catch(()=>{});
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ const fresh=await Promise.race([asked,new Promise<null>(done=>{timer=setTimeout(()=>done(null),EMAIL_WAIT_MS);})]).finally(()=>clearTimeout(timer));
+ return fresh?{...found,...fresh}:found;
+}
+/**
  * What the sign-in provider says of a session: that it is live, whose it is, and their verified address and name. Asking
  * is two calls to the provider over the network, and every page view and every action asked them: about a fifth of a
  * second before anything else could start. The answer is kept here for half a minute, per session, in this server's memory.

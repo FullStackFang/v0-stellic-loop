@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import type { Q } from '../db';
 
 // The one list of events on a campus (design D5): from feeds, from people and from the admin, together.
@@ -29,12 +30,15 @@ export type Listing = {
 
 const CAMPUS = 'id,slug,name,tz,domains,list_source as "listSource"';
 
-export async function findCampus(q: Q, slug: string): Promise<Campus | null> {
+// A page asks for both several times over (its layout, the viewer, the page, the account card), each with the one pool
+// (`db()`). Within one page view those share one read; nothing is kept from one page view to the next, and an action
+// or a transaction, which is not a page view or has its own `q`, reads afresh.
+export const findCampus = cache(async (q: Q, slug: string): Promise<Campus | null> => {
   return (await q.query<Campus>(`select ${CAMPUS} from campus where slug=$1`, [slug])).rows[0] ?? null;
-}
-export async function listCampuses(q: Q): Promise<Campus[]> {
+});
+export const listCampuses = cache(async (q: Q): Promise<Campus[]> => {
   return (await q.query<Campus>(`select ${CAMPUS} from campus order by created_at,name`)).rows;
-}
+});
 
 /**
  * Whether the deals migration has been run (openspec campus-deals). Until it has, nothing reads a deal and the list is as
@@ -83,4 +87,10 @@ export async function weekListings(q: Q, campus: Pick<Campus, 'id' | 'tz'>, now:
 export async function findListing(q: Q, id: string): Promise<(Listing & { campusId: string; live: boolean }) | null> {
   const { rows: [row] } = await q.query<Row & { campusId: string; live: boolean }>(`select ${listing(await dealsReady(q)).replace('l.id,', 'l.id,l.campus_id as "campusId",(l.hidden_at is null and l.cancelled_at is null and l.left_feed_at is null) as live,')} where l.id=$1`, [id]);
   return row ? { ...shape(row), campusId: row.campusId, live: row.live } : null;
+}
+/** The same for several events in one read, by id. One that is not there is left out. */
+export async function findListings(q: Q, ids: readonly string[]): Promise<Map<string, Listing & { campusId: string; live: boolean }>> {
+  if (!ids.length) return new Map();
+  const { rows } = await q.query<Row & { campusId: string; live: boolean }>(`select ${listing(await dealsReady(q)).replace('l.id,', 'l.id,l.campus_id as "campusId",(l.hidden_at is null and l.cancelled_at is null and l.left_feed_at is null) as live,')} where l.id=any($1::uuid[])`, [ids]);
+  return new Map(rows.map(row => [row.id, { ...shape(row), campusId: row.campusId, live: row.live }]));
 }

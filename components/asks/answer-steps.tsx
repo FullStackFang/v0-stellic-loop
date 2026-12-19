@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useTransition, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
 import type { Conditions } from '@/lib/asks/settle';
 import './answer.css';
 
@@ -49,7 +48,6 @@ function Chip({ label, onLess, onMore, onDrop }: { label: string; onLess?: () =>
 }
 
 export function AnswerSteps({ about, sub, title = 'Are you coming?', hint, choices, answer, conditions, standing, back }: Props) {
-  const router = useRouter();
   const [step, setStep] = useState<Step>(answer ? 'done' : 'coming');
   const [text, setText] = useState(conditions?.prefill ?? '');
   const [typed, setTyped] = useState('');
@@ -63,7 +61,6 @@ export function AnswerSteps({ about, sub, title = 'Are you coming?', hint, choic
     const result = await work();
     if (result && typeof result === 'object' && 'error' in result) { setProblem(String((result as { error: string }).error)); return; }
     if (after) setStep(after);
-    router.refresh();
   });
   const press = (choice: Choice) => {
     if (choice.tone === 'yes' && conditions) { setStep('depends'); return; }

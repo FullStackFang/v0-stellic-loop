@@ -98,13 +98,13 @@ export default async function WhenPage({ params, searchParams }: Props) {
       <Panel tab={view.title}><ul className="wn-rows">
         {mine && row(mine, isIn.includes(mine))}{isIn.filter(each => each !== mine).map(each => row(each, true))}{out.filter(each => each !== mine).map(each => row(each, false))}
       </ul></Panel>
-      <a className="cs-btn go wn-big" href={`${here}/calendar.ics`}>Add to my calendar</a>
+      <a className="cs-btn go wn-big" href={`${here}/calendar.ics`} download>Add to my calendar</a>
       {who && (mine || view.isOrganizer) && <p className="wn-note">Also in your email, with the invite attached.</p>}
       {sentTo && isIn.includes(mine!) && <p className="wn-note">Also sent to {sentTo}, with the invite attached.</p>}
       <div className="wn-acts wn-mid">
-        <a className="cs-btn sm" href={`${here}?edit=1`}>{mine || who ? 'Update your answer' : 'Add your times'}</a>
+        <Link className="cs-btn sm" href={`${here}?edit=1`}>{mine || who ? 'Update your answer' : 'Add your times'}</Link>
         {!view.isOrganizer && <Link className="cs-btn sm" href="/when/new">Find a time for your own group</Link>}
-        {who && (mine || view.isOrganizer) && <a className="cs-btn sm" href={`${here}/again`}>Ask the group again</a>}
+        {who && (mine || view.isOrganizer) && <Link className="cs-btn sm" href={`${here}/again`}>Ask the group again</Link>}
         {who && <Link className="cs-btn sm" href="/when">Your polls</Link>}
       </div>
       {view.isOrganizer && <PassOn tab="Tell the rest" view={view} />}
@@ -119,7 +119,7 @@ export default async function WhenPage({ params, searchParams }: Props) {
       </Ticket>
       <Pick pollId={view.id} minutes={view.minutes} step={view.frame.step} goesTo={new Set([view.organizer.personId, ...view.answered.map(each => each.personId).filter(each => guests.get(each)?.email !== null)]).size} as={view.organizer.name}
         choices={view.best.map(slot => { const label = slotLabel(slot.at, zone), n = slot.people.length; return { at: slot.at, dow: label.dow, date: `${label.date} ${label.month}`, time: label.time, hour: label.hour, minute: label.minute, line: `${n} of ${view.size}${n >= view.needed ? ` · ${REACHED[view.threshold]}` : ''}`, people: slot.people.map(shown) }; })} />
-      <div className="wn-acts wn-mid"><a className="cs-btn sm" href={`${here}?edit=1`}>Change my times</a><a className="cs-btn sm" href={`${here}/change`}>Edit the poll</a><Link className="cs-btn sm" href="/when">Your polls</Link></div>
+      <div className="wn-acts wn-mid"><Link className="cs-btn sm" href={`${here}?edit=1`}>Change my times</Link><Link className="cs-btn sm" href={`${here}/change`}>Edit the poll</Link><Link className="cs-btn sm" href="/when">Your polls</Link></div>
     </main>;
   }
 
@@ -139,9 +139,9 @@ export default async function WhenPage({ params, searchParams }: Props) {
   const band = (mine || view.chosen || who) && <div className="wn-band">
     {mine && <PassOn tab="Pass it on" view={view} />}
     <div className="wn-acts wn-mid">
-      {view.chosen && <a className="cs-btn sm" href={here}>Back to the result</a>}
-      {mine && view.best.length > 0 && <a className="cs-btn sm" href={`${here}?pick=1`}>Pick the time now</a>}
-      {mine && <a className="cs-btn sm" href={`${here}/change`}>Edit the poll</a>}
+      {view.chosen && <Link className="cs-btn sm" href={here}>Back to the result</Link>}
+      {mine && view.best.length > 0 && <Link className="cs-btn sm" href={`${here}?pick=1`}>Pick the time now</Link>}
+      {mine && <Link className="cs-btn sm" href={`${here}/change`}>Edit the poll</Link>}
       {group && <Link className="cs-btn sm" href={group.href}>{group.name}</Link>}
       {who && <Link className="cs-btn sm" href="/when">Your polls</Link>}
     </div>
@@ -150,7 +150,7 @@ export default async function WhenPage({ params, searchParams }: Props) {
   if (!who && query.in) {
     return <main className="wn wn-in">
       <div className="wn-col"><Ticket tile={tile} stub="Sign in and you are back on this poll, ready to add your times.">{title}</Ticket>
-        <div className="wn-acts wn-mid"><a className="cs-btn sm" href={here}>Back to the poll</a></div></div>
+        <div className="wn-acts wn-mid"><Link className="cs-btn sm" href={here}>Back to the poll</Link></div></div>
       {door}
     </main>;
   }

@@ -7,9 +7,9 @@ import { ownPath } from '../url';
 import { DEALS } from '../deal/pledge';
 
 import { ensureDealDays } from './deals';
-import { findListing, listCampuses, weekListings, type Campus, type Listing } from './listings';
+import { findListings, listCampuses, weekListings, type Campus, type Listing } from './listings';
 import { schoolOf } from './schools';
-import { inviteChoices, outingsOn, pickOuting, type Outing } from './outings';
+import { choicesFrom, outingsOn, pickOuting, type Outing } from './outings';
 import { animal, animalOf, CUSTOM, customFace, PHOTO } from './animals';
 import { picks as offered, schoolOfPerson, schoolsAt } from './animal-tiers';
 import { customFaces, type CustomFace } from './custom-face';
@@ -21,7 +21,7 @@ import { clockLabel, offeredTimes } from './line';
 import { campusPlaces, placeTag, PLACES_REQUIRED } from './places';
 import { checkInOpen, dayLabel, endOf, localParts, timeLabel } from './time';
 import type { Coupon, Face, Live, Screen, Seat, Spot, Stub, Ticket, Viewer } from './view';
-import { withoutOthersWantPlans } from './want-plans';
+import { wantPlanListings } from './want-plans';
 import { extReady } from './ext-page';
 import { familyReady } from './family';
 import { starredAt } from './star';
@@ -63,55 +63,68 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
   };
   // Today's activity of each deal is made by the first read of the day (openspec campus-deals, design D2).
   const [deals, starred] = await Promise.all([ensureDealDays(db, campus, now), starredAt(db, campus.id)]);
-  let listings: Listing[] = await weekListings(db, campus, now);
-  // A share link can point at a plan beyond this week; it is shown with the week. A deal's day is shown only while it runs, so never this way.
-  if (link && !listings.some(listing => listing.id === link.listingId)) {
-    const extra = await findListing(db, link.listingId);
-    if (extra?.live && !extra.dealId && extra.campusId === campus.id && endOf(extra.startsAt, extra.endsAt) > now.getTime()) listings = [...listings, extra].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  }
-  const [counted, allRewards] = await Promise.all([early.counted, campusRewards(db, campus.id, true)]);
-  const level = levelOf(counted.length), rewards = allRewards.filter(reward => !reward.hidden);
-  if (me) {
-    // Two kinds of event outside the week are still the viewer's own business. What they posted or are in for further
-    // ahead, so a plan ten days out can be seen and changed by its poster. And what they checked in on that ended in
-    // the last day, while it carries a group reward: a reward unlocked at the end of an event must still be usable.
-    // Not a deal's day: it is gone from the page at its end (openspec campus-deals, design D3).
-    const { rows } = await db.query<{ id: string; past: boolean }>(`select l.id,coalesce(l.ends_at,l.starts_at+interval '2 hours')<=$3::timestamptz as past from campus_listing l
+  // What the account card reads of the viewer alone, and the tags in use near the people they know, wait on nothing
+  // of the week: asked for now, beside it, and read at the end.
+  const schools = viewer ? beside(accountSchools(db, viewer)) : undefined;
+  const near = beside(me ? early.known.then(people => nearTags(db, campus.id, people, now)) : Promise.resolve<Screen['places']>([]));
+  // The week, the rewards (read after the deals' days, which make theirs) and the viewer's own events outside the week, together.
+  // Two kinds of event outside the week are still the viewer's own business. What they posted or are in for further
+  // ahead, so a plan ten days out can be seen and changed by its poster. And what they checked in on that ended in
+  // the last day, while it carries a group reward: a reward unlocked at the end of an event must still be usable.
+  // Not a deal's day: it is gone from the page at its end (openspec campus-deals, design D3).
+  const [inWeek, counted, allRewards, own] = await Promise.all([weekListings(db, campus, now), early.counted, campusRewards(db, campus.id, true),
+    me ? db.query<{ id: string; past: boolean }>(`select l.id,coalesce(l.ends_at,l.starts_at+interval '2 hours')<=$3::timestamptz as past from campus_listing l
       where l.campus_id=$1 ${deals ? 'and l.deal_id is null' : ''} and ((l.hidden_at is null and l.cancelled_at is null and l.left_feed_at is null
           and l.starts_at>=((($3::timestamptz at time zone $4)::date+7)::timestamp at time zone $4)
           and (l.posted_by=$2 or exists(select 1 from campus_outing_member m where m.listing_id=l.id and m.person_id=$2)))
         or (coalesce(l.ends_at,l.starts_at+interval '2 hours')<=$3::timestamptz and coalesce(l.ends_at,l.starts_at+interval '2 hours')>$3::timestamptz-interval '24 hours'
-          and exists(select 1 from campus_outing_member m where m.listing_id=l.id and m.person_id=$2 and m.checked_in_at is not null)))`, [campus.id, me, now.toISOString(), tz]);
-    const more = rows.filter(row => !listings.some(listing => listing.id === row.id));
-    const extras = await Promise.all(more.map(row => findListing(db, row.id)));
-    more.forEach((row, at) => { const extra = extras[at]; if (extra && (!row.past || groupRewardFor(rewards, extra, level))) listings.push(extra); });
+          and exists(select 1 from campus_outing_member m where m.listing_id=l.id and m.person_id=$2 and m.checked_in_at is not null)))`, [campus.id, me, now.toISOString(), tz]).then(result => result.rows) : [] as { id: string; past: boolean }[]]);
+  // How many events the week holds for anyone, before the viewer's own are added to it: the count on the map's swap.
+  let listings: Listing[] = inWeek;
+  const week = inWeek.length, level = levelOf(counted.length), rewards = allRewards.filter(reward => !reward.hidden);
+  // What is outside the week is read in one go, by id: the share link's plan and the viewer's own.
+  const outside = link && !listings.some(listing => listing.id === link.listingId) ? link.listingId : null;
+  const extras = await findListings(db, [...new Set([...(outside ? [outside] : []), ...own.filter(row => !listings.some(listing => listing.id === row.id)).map(row => row.id)])]);
+  // A share link can point at a plan beyond this week; it is shown with the week. A deal's day is shown only while it runs, so never this way.
+  if (outside) {
+    const extra = extras.get(outside);
+    if (extra?.live && !extra.dealId && extra.campusId === campus.id && endOf(extra.startsAt, extra.endsAt) > now.getTime()) listings = [...listings, extra].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  }
+  if (me) {
+    const more = own.filter(row => !listings.some(listing => listing.id === row.id));
+    more.forEach(row => { const extra = extras.get(row.id); if (extra && (!row.past || groupRewardFor(rewards, extra, level))) listings.push(extra); });
     listings.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   }
-  const outings = await outingsOn(db, listings.map(listing => listing.id)), outingIds = outings.map(outing => outing.id);
-  const on = new Map<string, Outing[]>();
-  for (const outing of outings) on.set(outing.listingId, [...(on.get(outing.listingId) ?? []), outing]);
-  // A plan on a want shows here only to the people going; everyone else sees it on its want (openspec conditional-intents, D11).
-  listings = await withoutOthersWantPlans(db, listings, new Set(me ? outings.filter(outing => outing.members.some(member => member.personId === me)).map(outing => outing.listingId) : []));
-
-  // Feed events: their own page to link out to (design D10), and Go with (design D5) once that migration is in.
-  const feedIds = listings.filter(listing => listing.origin === 'feed').map(listing => listing.id);
-  const [pages, goes, goReady] = await Promise.all([
-    feedIds.length && await extReady(db) ? db.query<{ id: string; url: string }>('select id,source_url as url from campus_listing where id=any($1::uuid[]) and source_url is not null', [feedIds]).then(result => new Map(result.rows.map(row => [row.id, row.url]))) : new Map<string, string>(),
-    goStates(db, me, feedIds), familyReady(db)]);
+  // Everything read by the events' ids is read together. Which events are a want's plan is one of those reads, so the
+  // ids are the list's before those are taken out: what is read of an event that is then left out is never looked up.
+  const ids = listings.map(listing => listing.id), feedIds = listings.filter(listing => listing.origin === 'feed').map(listing => listing.id);
   const openIds = listings.filter(listing => listing.timeOpen).map(listing => listing.id);
-  const [known, times, invited, groupUses, used, timePicks] = await Promise.all([
+  const [outings, wantPlans, pages, goes, goReady, known, times, invites, groupUses, used, timePicks] = await Promise.all([
+    outingsOn(db, ids), wantPlanListings(db, ids),
+    // Feed events: their own page to link out to (design D10), and Go with (design D5) once that migration is in.
+    feedIds.length ? extReady(db).then(ready => ready ? db.query<{ id: string; url: string }>('select id,source_url as url from campus_listing where id=any($1::uuid[]) and source_url is not null', [feedIds]).then(result => new Map(result.rows.map(row => [row.id, row.url]))) : new Map<string, string>()) : new Map<string, string>(),
+    goStates(db, me, feedIds), familyReady(db),
     early.known, early.times,
-    me && outingIds.length ? db.query<{ id: string }>('select outing_id as id from campus_invite where invitee_id=$1 and outing_id=any($2::uuid[])', [me, outingIds]).then(result => new Set(result.rows.map(row => row.id))) : new Set<string>(),
-    outingIds.length ? db.query<{ rewardId: string; outingId: string; usedAt: string }>('select reward_id as "rewardId",outing_id as "outingId",used_at as "usedAt" from campus_reward_use where outing_id=any($1::uuid[])', [outingIds]).then(result => result.rows) : [],
+    // The invites to the viewer and the viewer's own, on these events' outings.
+    me && ids.length ? db.query<{ outingId: string; inviterId: string; inviteeId: string }>('select i.outing_id as "outingId",i.inviter_id as "inviterId",i.invitee_id as "inviteeId" from campus_invite i join campus_outing o on o.id=i.outing_id where o.listing_id=any($2::uuid[]) and (i.invitee_id=$1 or i.inviter_id=$1)', [me, ids]).then(result => result.rows) : [] as { outingId: string; inviterId: string; inviteeId: string }[],
+    ids.length ? db.query<{ rewardId: string; outingId: string; usedAt: string }>('select u.reward_id as "rewardId",u.outing_id as "outingId",u.used_at as "usedAt" from campus_reward_use u join campus_outing o on o.id=u.outing_id where o.listing_id=any($1::uuid[])', [ids]).then(result => result.rows) : [],
     early.used,
     // "When works?" marks, on plans whose time is not set (openspec campus-plan-place-and-time, design D6).
     openIds.length ? db.query<{ listingId: string; personId: string; at: string }>(`select listing_id as "listingId",person_id as "personId",to_char(at,'HH24:MI') as at from campus_time_pick where listing_id=any($1::uuid[]) order by at`, [openIds]).then(result => result.rows) : [],
   ]);
+  const on = new Map<string, Outing[]>();
+  for (const outing of outings) on.set(outing.listingId, [...(on.get(outing.listingId) ?? []), outing]);
+  // A plan on a want shows here only to the people going; everyone else sees it on its want (openspec conditional-intents, D11).
+  if (wantPlans.size) {
+    const going = new Set(me ? outings.filter(outing => outing.members.some(member => member.personId === me)).map(outing => outing.listingId) : []);
+    listings = listings.filter(listing => !wantPlans.has(listing.id) || going.has(listing.id));
+  }
+  const invited = new Set(invites.filter(row => row.inviteeId === me).map(row => row.outingId));
 
   const mineOn = new Map<string, Outing>();
   if (me) for (const outing of outings) if (outing.members.some(member => member.personId === me)) mineOn.set(outing.listingId, outing);
-  const choices = new Map<string, Awaited<ReturnType<typeof inviteChoices>>>();
-  await Promise.all([...mineOn.values()].map(async outing => { choices.set(outing.id, await inviteChoices(db, me!, outing, known, times)); }));
+  const choices = new Map<string, ReturnType<typeof choicesFrom>>();
+  for (const outing of mineOn.values()) choices.set(outing.id, choicesFrom(new Set(invites.filter(row => row.inviterId === me && row.outingId === outing.id).map(row => row.inviteeId)), outing, known, times));
 
   // The only people whose names are read: the viewer, people they know, the people in their own outings, and who posted a plan.
   const shown = new Set<string>();
@@ -257,9 +270,8 @@ export async function campusScreen(db: Db, campus: Campus, viewer: ScreenViewer 
     return made.done > 0 || made.earned ? [{ id: reward.id, giver: reward.giver, text, ...made, usedAt, progress: made.earned ? 'Earned' : `${made.done} of ${made.need} ${unitOf(reward)}` }] : [];
   });
 
-  const [account, places, spots] = await Promise.all([viewer && accountViewer(db, viewer, { read: { names, picks, photos, made, plans, counted } }),
-    me ? nearTags(db, campus.id, known, now) : [], early.spots]);
-  return { campus: { slug: campus.slug, name: campus.name, tz, listSource: campus.listSource }, viewer: account, tickets, earning, live, places, spots };
+  const [account, places, spots] = await Promise.all([viewer && accountViewer(db, viewer, { read: { names, picks, photos, made, plans, counted }, schools }), near, early.spots]);
+  return { campus: { slug: campus.slug, name: campus.name, tz, listSource: campus.listSource }, viewer: account, tickets, earning, live, places, spots, week };
 }
 
 /** Where a plan may meet, with how many plans have met there: the posting panel's place picker. */
@@ -279,18 +291,23 @@ export function facesOf({ picks, photos, made }: Pick<People, 'picks' | 'photos'
   return { faceOf, picture };
 }
 
+/** What the account card reads that waits on the viewer alone: their school, the schools they added, every campus, and then the animals their picker offers. */
+function accountSchools(db: Db, viewer: ScreenViewer) {
+  const me = viewer.personId, home = schoolOfPerson(db, me), linked = addedSchools(db, me);
+  return Promise.all([home, linked, listCampuses(db), Promise.all([home, linked]).then(([at, more]) => offered(db, viewer.admin ? 'all' : [...(at ? [at] : []), ...more.added]))]);
+}
+
 /**
  * What the account card shows (components/campus/screen.tsx, Account): face, picks, schools, plan, level, colours and
  * links. The campus screen passes what it has already read of people (`read`); a bar that draws no week reads only this,
  * in two waves, and none of the week's events, places or other people's pictures.
  */
-export async function accountViewer(db: Db, viewer: ScreenViewer, options: { photos?: Photos; read?: People & { counted: Counted[] } } = {}): Promise<Viewer> {
+export async function accountViewer(db: Db, viewer: ScreenViewer, options: { photos?: Photos; read?: People & { counted: Counted[] }; /** The same, of `accountSchools`, when it has been asked for already. */ schools?: ReturnType<typeof accountSchools> } = {}): Promise<Viewer> {
   const me = viewer.personId;
-  const [read, home, linked, campuses] = await Promise.all([
+  const [read, [home, linked, campuses, shown]] = await Promise.all([
     options.read ?? Promise.all([firstNames(db, [me]), pickedFaces(db, [me]), (options.photos ?? accountPhotos)(db, [me]), customFaces(db, [me]), plansOf(db, [me]), countedOutings(db, me)])
       .then(([names, picks, photos, made, plans, counted]) => ({ names, picks, photos, made, plans, counted })),
-    schoolOfPerson(db, me), addedSchools(db, me), listCampuses(db)]);
-  const shown = await offered(db, viewer.admin ? 'all' : [...(home ? [home] : []), ...linked.added]);
+    options.schools ?? accountSchools(db, viewer)]);
   const { faceOf, picture } = facesOf(read), self = read.names.get(me), mine = read.made.get(me), plan = read.plans.get(me) ?? 'free';
   return { first: self?.first ?? 'You', name: self?.name ?? 'You', photo: picture(me), face: faceOf(me), ownPhoto: read.photos[me] ?? null,
     own: mine?.token ? customFace(mine.token) : null, owns: (mine?.all ?? []).map(customFace), personal: (mine?.personal ?? []).map(customFace), picks: shown,

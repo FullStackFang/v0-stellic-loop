@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { BarPass, type BarPassProps } from '@/app/deal/[slug]/bar-pass';
 import '@/app/deal/deal.css';
@@ -27,7 +28,7 @@ export function BarCodePill({ passes }: { passes: HeldPass[] }) {
       <div role="dialog" aria-modal="true" aria-label={`Your code for ${shown.title}`}>
         <BarPass {...shown} />
         <div className="cs-code-foot">
-          <a className="dl-b" href={`/deal/${shown.slug}`}>Open {shown.title}</a>
+          <Link className="dl-b" href={`/deal/${shown.slug}`}>Open {shown.title}</Link>
           <button type="button" className="dl-b" ref={el => el?.focus()} onClick={() => setOpen(null)}>Close</button>
         </div>
       </div>

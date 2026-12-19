@@ -25,12 +25,12 @@ function GroupTag({ tag, picture }: { tag: PollTag | null; picture?: string }) {
 function Line({ poll, tag }: { poll: PollLine; tag?: ReactNode }) {
   const set = poll.chosenSlot ? slotLabel(poll.chosenSlot, poll.timezone) : null;
   const [pill, look] = set ? ['Set', ' yes'] : poll.isOrganizer && poll.ready ? ['Pick the time', ' hot'] : !poll.mine ? ['Add your times', ' hot'] : ['Open', ''];
-  return <a href={`/when/${poll.id}`}>
+  return <Link href={`/when/${poll.id}`}>
     {set ? <Tile met top={set.dow} big={`${set.date} ${set.month}`} /> : <Tile top="From" big={`${dayNum(poll.startDate)} ${mon(poll.startDate)}`} />}
     <span><b>{poll.title}</b><small>{tag}{set ? `${set.dow} ${set.date} ${set.month}, ${meetingSpan({ at: poll.chosenSlot!, minutes: poll.durationMin }, poll.timezone)}`
       : `${poll.isOrganizer ? '' : `${poll.organizerName} asked · `}${poll.answered} of ${poll.size} answered`}</small></span>
     <span className={`cs-pill${look}`}>{pill}</span>
-  </a>;
+  </Link>;
 }
 
 /** The key of the chip for polls made on their own. No group's ref can be it: a ref never starts with "_". */

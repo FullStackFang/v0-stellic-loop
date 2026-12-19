@@ -84,5 +84,7 @@ export type Screen = {
   places: NearTag[];
   /** Where a plan may meet, on a campus that requires places (openspec campus-plan-place-and-time): every place, with its @name and how many plans used it. Empty elsewhere. */
   spots: Spot[];
+  /** How many events the campus's week holds for anyone (`weekListings`), counted by the screen that read them; not set where no week was read. */
+  week?: number;
 };
 export type Spot = { name: string; tag: string; kind: 'food' | 'park' | 'sport' | 'building'; lat: number; lon: number; used: number };

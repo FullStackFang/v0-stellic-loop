@@ -33,7 +33,7 @@ const toolsReady = (q: Q) => there(q, 'group_tool', "select to_regclass('group_t
 /** Owners and organizers only, through their own sign-in. */
 const runs = async (q: Q, principal: Principal, scope: Scope) => principal.clientId === null && await canAccessLoop(q, principal, scope.orgId, scope.loopId, 'manage');
 /** The group's dues as its organizers see them, or null when it has none, the tables are not there, or the caller is not an organizer. */
-async function duesNow(db: Db, principal: Principal, scope: Scope) {
+export async function duesNow(db: Db, principal: Principal, scope: Scope) {
   if (!await duesReady(db)) return null;
   const list = await duesList(db, principal, scope);
   return list?.dues ? { ...list, dues: list.dues } : null;
@@ -63,8 +63,9 @@ export function streak(weeksAgo: readonly number[]): number {
   return running;
 }
 
-export async function homeNumbers(db: Db, principal: Principal, input: unknown): Promise<HomeNumbers | null> {
-  const scope = scopeSchema.parse(input), dues = await duesNow(db, principal, scope);
+/** `read` is the group's dues already being read (duesNow), for a page that asks for the numbers and the needs together; left out, they are read here. */
+export async function homeNumbers(db: Db, principal: Principal, input: unknown, read?: ReturnType<typeof duesNow>): Promise<HomeNumbers | null> {
+  const scope = scopeSchema.parse(input), dues = await (read ?? duesNow(db, principal, scope));
   return db.tx(async q => {
     if (!await runs(q, principal, scope)) return null;
     const at = [scope.orgId, scope.loopId];
@@ -99,9 +100,9 @@ export type Need =
   /** The first open ask to close within 48 hours with under half answered. `path` is its page. */
   | { kind: 'ask'; question: string; answered: number; expected: number; path: string };
 
-/** What only an owner or organizer can do now: one row a check at most, in a fixed order. */
-export async function needsYou(db: Db, principal: Principal, input: unknown): Promise<Need[] | null> {
-  const scope = scopeSchema.parse(input), dues = await duesNow(db, principal, scope);
+/** What only an owner or organizer can do now: one row a check at most, in a fixed order. `read` as for homeNumbers. */
+export async function needsYou(db: Db, principal: Principal, input: unknown, read?: ReturnType<typeof duesNow>): Promise<Need[] | null> {
+  const scope = scopeSchema.parse(input), dues = await (read ?? duesNow(db, principal, scope));
   const rest = await db.tx(async q => {
     if (!await runs(q, principal, scope)) return null;
     const at = [scope.orgId, scope.loopId], needs: Need[] = [];

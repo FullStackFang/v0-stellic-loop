@@ -41,7 +41,8 @@ export function usePressWait(on: boolean) {
  * says at once that a page is waiting, as the page's own loading state will, so the app's one ticket (fresh-wait.tsx)
  * comes for the press and stays, unbroken, until the page has come. It used to hold the small one on the link first and
  * the ticket came after it: two loaders for one press. The link carries `data-going` for a pressed look of its own. A
- * link that holds its own (the top bar's, link-wait.tsx) is left to it. It ends when the address changes, which is when
+ * link that holds its own (the top bar's, link-wait.tsx) is left to it, and so is one that brings no page: a file
+ * (`download`), or a link that is answered where it stands (`data-stay`: it opens a card). It ends when the address changes, which is when
  * the next page or its loading state takes over. The small one is still held here for a pressed button (holdPress).
  */
 export function PressWait() {
@@ -61,7 +62,7 @@ export function PressWait() {
     const press = (event: MouseEvent) => {
       const hit = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
       if (!hit || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      if (hit.target && hit.target !== '_self' || hit.hasAttribute('download') || hit.querySelector('.seats-linkwait')) return;
+      if (hit.target && hit.target !== '_self' || hit.hasAttribute('download') || hit.hasAttribute('data-stay') || hit.querySelector('.seats-linkwait')) return;
       const to = new URL(hit.href, location.href), from = location.href;
       if (to.origin !== location.origin || to.pathname + to.search === location.pathname + location.search) return;
       done();

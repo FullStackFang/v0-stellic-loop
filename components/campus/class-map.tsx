@@ -153,6 +153,8 @@ export function ClassMap({ data, mini = false, close = null }: { data: MapData; 
 
     const still = mini || matchMedia('(prefers-reduced-motion: reduce)').matches;
     let W = 0, H = 0, dpr = 1, cam = { x: 0, y: 0, z: 1 }, t0 = performance.now(), dirty = true, frame = 0, washW = 1, washH = 1;
+    // How wide each face is: read together when a face changes size, never between the writes that place them.
+    let wide: number[] = [], stale = true;
     const size = () => {
       dpr = Math.min(2, devicePixelRatio || 1); W = box.clientWidth; H = box.clientHeight;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); over.width = W * dpr; over.height = H * dpr;
@@ -162,7 +164,7 @@ export function ClassMap({ data, mini = false, close = null }: { data: MapData; 
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
       const xs = data.dots.map(d => d.x), ys = data.dots.map(d => d.y), bw = Math.max(...xs) - Math.min(...xs) + 120, bh = Math.max(...ys) - Math.min(...ys) + 110;
       cam = { x: (Math.max(...xs) + Math.min(...xs)) / 2, y: (Math.max(...ys) + Math.min(...ys)) / 2, z: Math.min(2.2, W / bw, (H - (mini ? 0 : 70)) / bh) };
-      dirty = true;
+      stale = true; wake();
     };
     const sx = (x: number) => (x - cam.x) * cam.z + W / 2, sy = (y: number) => (y - cam.y) * cam.z + H / 2;
     const tag = (text: string, x: number, y: number, col: number[], a: number, taken: number[][]) => {
@@ -194,10 +196,11 @@ export function ClassMap({ data, mini = false, close = null }: { data: MapData; 
             else { A.x -= ux * push; A.y -= uy * push; B.x += ux * push; B.y += uy * push; }
           }
           const taken: number[][] = [];
+          if (stale) { stale = false; wide = faceRefs.current.map(el => el?.offsetWidth ?? 0); }
           at.forEach(({ f, x, y }, i) => {
             const el = faceRefs.current[i]; if (!el) return;
             const k = ease((t - f.delay - .3) / .6), half = f.me ? 26 : 22;
-            el.style.opacity = String(soft(k * 1.4)); el.style.transform = `translate(${x - el.offsetWidth / 2}px, ${y - half}px) scale(${.6 + .4 * k})`;
+            el.style.opacity = String(soft(k * 1.4)); el.style.transform = `translate(${x - wide[i] / 2}px, ${y - half}px) scale(${.6 + .4 * k})`;
             taken.push([x - 30, y - half - 3, x + 30, y + half + 22]);
           });
           spots.current = at.map(({ x, y }) => ({ x, y }));
@@ -205,24 +208,29 @@ export function ClassMap({ data, mini = false, close = null }: { data: MapData; 
           for (const c of crowds) tag(c.name, sx(c.lx), Math.max(20, sy(c.ly)), c.col, soft((t - 1.4) / .6), taken);
         }
       }
-      frame = requestAnimationFrame(draw);
+      // A frame is asked for only while the pools are still spreading; after that the picture is still until something moves it.
+      frame = t < 6 ? requestAnimationFrame(draw) : 0;
     };
-    replay.current = () => { t0 = performance.now(); dirty = true; };
+    /** The picture has changed: draw it on the next frame, if one is not already on its way. */
+    const wake = () => { dirty = true; if (!frame) frame = requestAnimationFrame(draw); };
+    replay.current = () => { t0 = performance.now(); wake(); };
+    // A face's own size changes with its name's font arriving: its width is read again on the next draw.
+    const faced = new ResizeObserver(() => { stale = true; });
+    if (!mini) for (const el of faceRefs.current) if (el) faced.observe(el);
     const seen = new ResizeObserver(size); seen.observe(box); size();
-    frame = requestAnimationFrame(draw);
 
     // Move and zoom: drag, pinch, or the wheel. Moving closes a card.
     let drag: { x: number; y: number; cx: number; cy: number; z: number; d: number } | null = null; const pts = new Map<number, [number, number]>();
     const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
     const down = (e: PointerEvent) => { setOpen(null); cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, z: cam.z, d: pts.size === 2 ? spread() : 0 }; };
     const move = (e: PointerEvent) => { if (!drag || !pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
-      if (pts.size === 2 && drag.d) cam.z = Math.min(8, Math.max(.15, drag.z * spread() / drag.d)); else { cam.x = drag.cx - (e.clientX - drag.x) / cam.z; cam.y = drag.cy - (e.clientY - drag.y) / cam.z; } dirty = true; };
+      if (pts.size === 2 && drag.d) cam.z = Math.min(8, Math.max(.15, drag.z * spread() / drag.d)); else { cam.x = drag.cx - (e.clientX - drag.x) / cam.z; cam.y = drag.cy - (e.clientY - drag.y) / cam.z; } wake(); };
     const up = (e: PointerEvent) => { pts.delete(e.pointerId); const [first] = [...pts.values()]; drag = first && drag ? { ...drag, x: first[0], y: first[1], cx: cam.x, cy: cam.y, z: cam.z, d: 0 } : null; };
     const wheel = (e: WheelEvent) => { e.preventDefault(); setOpen(null); const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = Math.exp(-e.deltaY * .0015);
-      const wx = (mx - W / 2) / cam.z + cam.x, wy = (my - H / 2) / cam.z + cam.y; cam.z = Math.min(8, Math.max(.15, cam.z * k)); cam.x = wx - (mx - W / 2) / cam.z; cam.y = wy - (my - H / 2) / cam.z; dirty = true; };
+      const wx = (mx - W / 2) / cam.z + cam.x, wy = (my - H / 2) / cam.z + cam.y; cam.z = Math.min(8, Math.max(.15, cam.z * k)); cam.x = wx - (mx - W / 2) / cam.z; cam.y = wy - (my - H / 2) / cam.z; wake(); };
     if (!mini) { cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('wheel', wheel, { passive: false }); }
     return () => {
-      cancelAnimationFrame(frame); seen.disconnect();
+      cancelAnimationFrame(frame); seen.disconnect(); faced.disconnect();
       cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up); cv.removeEventListener('wheel', wheel);
     };
   }, [ink, mini, data.dots]);

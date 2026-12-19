@@ -13,7 +13,7 @@ import { listOrganizationMembers, listScopedRoles } from '@/lib/emba/roles';
 import { grantScopedRole, removeOrgMembership, revokeScopedRole } from '@/app/emba/role-actions';
 import { cancelInvite, saveTagHandle } from '../actions';
 import { getMemberHandle, listMemberHandles } from '@/lib/emba/tags';
-import { clerkEmailsOf } from '@/lib/emba/clerk-identity';
+import { keptEmailsOf } from '@/lib/emba/clerk-identity';
 import { CUSTOM, animal, animalOf, customFace } from '@/lib/campus/animals';
 import { customFaces } from '@/lib/campus/custom-face';
 import { pickedFaces } from '@/lib/campus/people';
@@ -31,22 +31,24 @@ async function loadGroup(principal: NonNullable<Awaited<ReturnType<typeof getPor
   // Reads that do not wait on each other start together. What only a manager sees waits for the roles, which say whether this person is one.
   // The group's tile waits on nothing, so it starts now and is collected at the end, not read alone after everything else.
   const tile = groupTile(db(), principal, scope); tile.catch(() => null);
+  const official = isOfficial(db(), scope).catch(logged('groups/[namespace]: isOfficial', false));
   const [roles, tagHandle] = await Promise.all([listScopedRoles(db(), principal, scope.orgId, scope.loopId).catch(logged('groups/[namespace]: listScopedRoles', null)), getMemberHandle(db(), principal, scope.orgId)]);
   const owner = roles?.find(role => role.personId === principal.personId)?.effectiveRoles.includes('owner') ?? false;
   // Each person's face is the animal they picked on the campus screen, or the one their id gives them. Read beside the lists below.
   const picking = pickedFaces(db(), (roles ?? []).map(role => role.personId).concat(principal.personId)).catch(logged('groups/[namespace]: pickedFaces', new Map<string, number>()));
-  const [invitations, requests, members, handles, emails] = roles ? await Promise.all([
+  // A custom face is read as soon as the picks say who wears one, beside the lists below too.
+  const making = picking.then(picks => customFaces(db(), [...picks].filter(([, pick]) => pick === CUSTOM).map(([id]) => id)).catch(logged('groups/[namespace]: customFaces', new Map<string, { token: string | null }>())));
+  const [invitations, requests, members, handles, emails, pictured] = roles ? await Promise.all([
     listInvitations(db(), principal, scope.orgId, scope.loopId), listMembershipRequests(db(), principal, scope),
     // Removing a person from the whole group is done on the top-level group only: an inner group's owner is not shown its members.
     owner && (route.slug ?? ROOT_SLUG) === ROOT_SLUG ? listOrganizationMembers(db(), principal, scope.orgId, scope.loopId) : null,
     listMemberHandles(db(), principal, scope.orgId, scope.loopId).catch(() => ({} as Record<string, string>)),
     // Listing the roles succeeded, so this person is an owner or organizer here: they see each person's sign-in address, to tell people apart.
-    clerkEmailsOf(db(), roles.map(role => role.personId)).catch(() => ({} as Record<string, string>))]) : [null, null, null, null, null];
-  const picks = await picking;
-  // A member's own picture shows only where they granted it (openspec member-control); otherwise the animal their id gives them.
-  const pictured = roles ? await grantedFields(db(), scope, roles.map(role => role.personId)).catch(logged('groups/[namespace]: grantedFields', new Map())) : new Map();
-  const made = await customFaces(db(), [...picks].filter(([, pick]) => pick === CUSTOM).map(([id]) => id)).catch(logged('groups/[namespace]: customFaces', new Map<string, { token: string | null }>()));
-  return { roles, invitations, requests, owner, members, tagHandle, handles, emails, picks, made, pictured, tile: await tile };
+    keptEmailsOf(db(), roles.map(role => role.personId)).catch(() => ({} as Record<string, string>)),
+    // A member's own picture shows only where they granted it (openspec member-control); otherwise the animal their id gives them.
+    grantedFields(db(), scope, roles.map(role => role.personId)).catch(logged('groups/[namespace]: grantedFields', new Map()))]) : [null, null, null, null, null, new Map()];
+  const picks = await picking, made = await making;
+  return { roles, invitations, requests, owner, members, tagHandle, handles, emails, picks, made, pictured, tile: await tile, official: await official };
   });
   return opened && { group: opened.group, scope: opened.scope, ...opened.data };
 }
@@ -57,7 +59,7 @@ export default async function GroupPage({ params }: { params: Promise<GroupRoute
   const route = await params, base = groupPath(route.namespace, route.slug);
   const data = await loadGroup(principal, route).catch(logged('groups/[namespace]: loadGroup', null));
   if (!data) return await clubDoor(principal, route, 'members') ?? <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
-  const { group, scope, roles, invitations, requests, owner, members, tagHandle, handles, emails, picks, made, pictured, tile } = data;
+  const { group, scope, roles, invitations, requests, owner, members, tagHandle, handles, emails, picks, made, pictured, tile, official } = data;
   const faceOf = (id: string) => { if (roles && id !== principal.personId && !pictured.get(id)?.has('photo')) return animal(animalOf(id)); const pick = picks.get(id), own = made.get(id)?.token; return pick === CUSTOM && own ? customFace(own) : animal(pick === undefined || pick < 0 ? animalOf(id) : pick); };
   const top = group.slug === ROOT_SLUG;
   const mayRemove = new Set(members?.map(member => member.personId));
@@ -76,7 +78,7 @@ export default async function GroupPage({ params }: { params: Promise<GroupRoute
     .sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email));
   return <div className="gt gt-people">
       {group.trail.length > 1 && <Crumbs trail={group.trail} here="Members" />}
-      <SuiteHead official={await isOfficial(db(), scope).catch(logged('groups/[namespace]: isOfficial', false))} group={group} base={base} here="members" manager={Boolean(roles)} money={await duesReady(db()).catch(logged('groups/[namespace]: duesReady', false))} tile={tile} note={roles ? `${roles.length} ${roles.length === 1 ? 'person' : 'people'}` : null} asking={requests?.length ?? 0} />
+      <SuiteHead official={official} group={group} base={base} here="members" manager={Boolean(roles)} money={await duesReady(db()).catch(logged('groups/[namespace]: duesReady', false))} tile={tile} note={roles ? `${roles.length} ${roles.length === 1 ? 'person' : 'people'}` : null} asking={requests?.length ?? 0} />
       {roles && <nav className="gt-bar" aria-label="Members sections"><Link href={base} aria-current="page">Everyone<span>{roles.length}</span></Link>
         <Link href={`${base}/add`} aria-label={requests?.length ? `Add people, ${requests.length} asking to join` : 'Add people'}>Add people{requests && requests.length > 0 && <span>{requests.length}</span>}</Link></nav>}
       {/* The list is the page. Adding people, the join link and the people asking to join are on Add people. */}

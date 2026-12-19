@@ -22,7 +22,7 @@ export function SchoolsOnlyLink({ href, current }: { href: string; current?: 'pa
     document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
   }, [open]);
   return <span className="cs-asst">
-    <Link className="cs-ft-asst" href={href} aria-current={current} data-open={open || undefined} aria-expanded={open} aria-label="This week, for schools only" onClick={event => { event.preventDefault(); setOpen(now => !now); }}>
+    <Link className="cs-ft-asst" href={href} aria-current={current} data-open={open || undefined} aria-expanded={open} aria-label="This week, for schools only" data-stay onClick={event => { event.preventDefault(); setOpen(now => !now); }}>
       <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>This week
     </Link>
     {open && <div className="cs-ft-ask cs-ink-ask" role="dialog" aria-label="The campus opens with a school email">

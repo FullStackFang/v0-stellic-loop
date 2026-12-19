@@ -15,7 +15,7 @@ export default async function MetricsPage() {
   if (!isOperator(principal)) notFound();
   const m = await pilotMetrics(db(), principal), trial = await trialCounts(db());
   return <>
-    <h1>Pilot numbers</h1><p>The last {m.days} days. Every number counts members or sessions; none is about one member, and a row that would count fewer than 3 members is left out. <Link href="/groups/metrics/export" prefetch={false}>Download the per-group numbers as CSV</Link>.</p>
+    <h1>Pilot numbers</h1><p>The last {m.days} days. Every number counts members or sessions; none is about one member, and a row that would count fewer than 3 members is left out. <Link href="/groups/metrics/export" prefetch={false} download>Download the per-group numbers as CSV</Link>.</p>
     <section className="lt-editor"><h2>Do assistants check Loopd first?</h2>
       <p className="emba-meta">A session is one connection an assistant opened. Conversations in which the assistant never contacted Loopd cannot be seen here, and an assistant may reuse one session for several conversations.</p>
       {m.hosts.length ? <table><thead><tr><th scope="col">Assistant</th><th scope="col">Members connected</th><th scope="col">Sessions</th><th scope="col">Checked what is waiting first</th><th scope="col">Called something else first</th><th scope="col">Called nothing</th><th scope="col">Answers and interest by card tap</th><th scope="col">By the model in text</th></tr></thead>

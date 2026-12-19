@@ -14,7 +14,8 @@ export function HostButton({ host }: { host: () => Promise<{ host: boolean } | {
     <button type="button" className="lp-btn" disabled={busy || Boolean(said)} onClick={() => start(async () => {
       const done = await host();
       setSaid('error' in done ? done.error : done.host ? 'You’re hosting it.' : 'Someone offered first.');
-      router.refresh();
+      // An offer that was taken comes back with the page already drawn again; one that was refused does not.
+      if ('error' in done) router.refresh();
     })}>I’ll host</button>
     {said && <span role="status"> {said}</span>}
   </p>;

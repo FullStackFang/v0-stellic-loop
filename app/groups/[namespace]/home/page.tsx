@@ -12,7 +12,7 @@ import { CUSTOM, animal, animalOf, customFace } from '@/lib/campus/animals';
 import { customFaces } from '@/lib/campus/custom-face';
 import { pickedFaces } from '@/lib/campus/people';
 import { duesReady } from '@/lib/dues/dues';
-import { conditionTotals, homeNumbers, membersWant, needsYou, setupSteps, weekNote, type Need, type StepKey } from '@/lib/home/home';
+import { conditionTotals, duesNow, homeNumbers, membersWant, needsYou, setupSteps, weekNote, type Need, type StepKey } from '@/lib/home/home';
 import { noteModelOn, proFor, writeWeekNote } from '@/lib/home/pro';
 import { gatewayNote } from '@/lib/home/note-writer';
 import { ActionForm } from '@/components/emba/portal-forms';
@@ -63,27 +63,27 @@ export default async function HomePage({ params, searchParams }: { params: Promi
   if (!principal) return <section className="lt-editor"><h1>Home unavailable</h1><Link href={`/groups/sign-in?redirect_url=${encodeURIComponent(`${base}/home`)}`}>Sign in</Link></section>;
   const opened = await openGroup(principal, route, async scope => {
     const go = going ? await membersGo(db(), principal, scope).catch(logged('groups/[namespace]/home: membersGo', null)) : null;
-    const [numbers, needs, wants, steps] = await Promise.all([homeNumbers(db(), principal, scope), needsYou(db(), principal, scope), membersWant(db(), principal, scope), setupSteps(db(), principal, scope)]);
+    // The dues are read once for the numbers and for what needs the organizer. Every read checks the person's access itself, so they all start together.
+    const dues = duesNow(db(), principal, scope);
+    const [numbers, needs, wants, steps, tile, money, pro, open, key, after1, totals, official] = await Promise.all([homeNumbers(db(), principal, scope, dues), needsYou(db(), principal, scope, dues), membersWant(db(), principal, scope), setupSteps(db(), principal, scope),
+      groupTile(db(), principal, scope), duesReady(db()), proFor(db(), principal, scope).catch(logged('groups/[namespace]/home: proFor', null)),
+      // The organizer hub (openspec organizer-hub). Null until its migration has run, and then Home is as it was.
+      openNow(db(), principal, scope).catch(logged('groups/[namespace]/home: openNow', null)), keyTool(db(), principal, scope).catch(logged('groups/[namespace]/home: keyTool', null)), nextJob(db(), principal, scope).catch(logged('groups/[namespace]/home: nextJob', null)),
+      // Conditions members share, only where three or more share one (openspec member-control D5).
+      conditionTotals(db(), principal, scope).catch(logged('groups/[namespace]/home: conditionTotals', null)), isOfficial(db(), scope).catch(logged('groups/[namespace]/home: isOfficial', false))]);
     if (!numbers || !needs || !wants || !steps) return null;
-    const [tile, money] = await Promise.all([groupTile(db(), principal, scope), duesReady(db())]);
     // The face beside a payment to confirm is the animal that person picked on the campus screen, or the one their id gives them, as on Money.
     const ids = needs.flatMap(need => need.kind === 'confirm' ? [need.personId] : []);
     const picks = await pickedFaces(db(), ids).catch(logged('groups/[namespace]/home: pickedFaces', new Map<string, number>()));
     const made = await customFaces(db(), [...picks].filter(([, pick]) => pick === CUSTOM).map(([id]) => id)).catch(logged('groups/[namespace]/home: customFaces', new Map<string, { token: string | null }>()));
-    const pro = await proFor(db(), principal, scope).catch(logged('groups/[namespace]/home: proFor', null));
     // No note yet this week, and the operator's switch on: the model writes it once the page is sent, for the next visit.
     if (pro && !pro.note && noteModelOn()) after(() => writeWeekNote(db(), principal, scope, { numbers, needs, wants }, gatewayNote).catch(logged('groups/[namespace]/home: writeWeekNote', false)));
-    // The organizer hub (openspec organizer-hub). Null until its migration has run, and then Home is as it was.
-    const [open, key, after1] = await Promise.all([openNow(db(), principal, scope).catch(logged('groups/[namespace]/home: openNow', null)),
-      keyTool(db(), principal, scope).catch(logged('groups/[namespace]/home: keyTool', null)), nextJob(db(), principal, scope).catch(logged('groups/[namespace]/home: nextJob', null))]);
-    // Conditions members share, only where three or more share one (openspec member-control D5).
-    const shared = await conditionTotals(db(), principal, scope).catch(logged('groups/[namespace]/home: conditionTotals', null)) ?? [];
-    return { numbers, needs, wants, steps, tile, money, picks, made, pro, go, open, key, next: after1, shared };
+    return { numbers, needs, wants, steps, tile, money, picks, made, pro, go, open, key, next: after1, shared: totals ?? [], official };
   }).catch(logged('groups/[namespace]/home: openGroup', null));
   if (!opened) return <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, data } = opened;
   if (!data) return <><section className="lt-editor"><h1>Home</h1><p role="alert">Home is for this group&apos;s owners and organizers.</p></section><p><Link href={`${base}/team`}>Back to the group</Link></p></>;
-  const { numbers, wants, steps, tile, money, picks, made, pro, go, open, key, next: offered, shared } = data, { next, members, dues, weeks } = numbers;
+  const { numbers, wants, steps, tile, money, picks, made, pro, go, open, key, next: offered, shared, official } = data, { next, members, dues, weeks } = numbers;
   // With Open now on the page, an ask is shown there and not again under Needs you (design D2).
   const needs = open ? data.needs.filter(need => need.kind !== 'ask') : data.needs;
   const hub = open && key;
@@ -92,7 +92,7 @@ export default async function HomePage({ params, searchParams }: { params: Promi
   return <div className="gt gt-people gh">
     <RememberHome address={base} />
     {group.trail.length > 1 && <Crumbs trail={group.trail} here="Home" />}
-    <SuiteHead official={await isOfficial(db(), scope).catch(logged('groups/[namespace]/home: isOfficial', false))} group={group} base={base} here="home" manager money={money} tile={tile} />
+    <SuiteHead official={official} group={group} base={base} here="home" manager money={money} tile={tile} />
     <nav className="gt-bar" aria-label="Home sections"><Link href={`${base}/home`} scroll={false} aria-current={going ? undefined : 'page'}>This week</Link><Link href={`${base}/home?tab=go`} scroll={false} aria-current={going ? 'page' : undefined}>Where members go</Link></nav>
     {going ? <MembersGoView go={go} /> : <>
     {steps.some(step => !step.done) && <SetupSteps id={scope.loopId} steps={steps.map(step => ({ key: step.key, label: STEPS[step.key].label, href: STEPS[step.key].to(base), done: step.done }))} />}
