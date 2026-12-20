@@ -209,6 +209,8 @@ it('puts the jobs above the tiles: the headache question, Get a headcount, and t
   expect(answers.getByRole('link', { name: /Get a headcount/ }).getAttribute('href')).toMatch(/\/tools\/headcount$/);
   // Find a time opens a new Loopd When poll already for this group, as a group's Team page does.
   expect(answers.getByRole('link', { name: /Find a time/ }).getAttribute('href')).toMatch(/^\/when\/new\?group=[a-z0-9-]+(%2F[a-z0-9-]+)?$/);
-  expect(answers.getByRole('article', { name: 'Get a vote, coming soon' })).toBeInTheDocument();
-  expect(within(answers.getByRole('article', { name: 'Get a vote, coming soon' })).queryAllByRole('link')).toHaveLength(0);
+  // Get a vote is built (tool-gladys); Collect signatures is not yet.
+  expect(answers.getByRole('link', { name: /Get a vote/ }).getAttribute('href')).toMatch(/\/tools\/vote$/);
+  const paper = within(screen.getByRole('region', { name: 'Paperwork and money' }));
+  expect(within(paper.getByRole('article', { name: 'Collect signatures, coming soon' })).queryAllByRole('link')).toHaveLength(0);
 });

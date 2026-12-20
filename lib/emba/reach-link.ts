@@ -32,7 +32,7 @@ async function target(db:Db,value:string):Promise<Target|null> {
   from emba_reach_message g join emba_ask k on k.id=g.ask_id join emba_loop l on l.org_id=g.org_id and l.id=g.loop_id join emba_organization o on o.id=g.org_id
    left join emba_team_state s on s.org_id=g.org_id and s.loop_id=g.loop_id
    left join lateral (select issuer,subject from emba_identity where person_id=g.person_id and revoked_at is null order by verified_at limit 1) i on true
-  where g.answer_token=$1 and g.kind in ('ask_new','ask_reminder','ask_maybe')`,[value]);
+  where g.answer_token=$1 and g.kind in ('ask_new','ask_reminder','ask_maybe','ask_chase')`,[value]);
  return row?.valid&&row.issuer?row:null;
 }
 async function view(db:Db,t:Target):Promise<PersonalAsk> {

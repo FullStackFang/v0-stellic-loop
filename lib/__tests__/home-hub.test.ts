@@ -101,7 +101,11 @@ it('the key tool follows the headache answer, and a job not built yet pins Get a
   const { gladys, dev, scope } = await world();
   expect(await keyTool(t.db, gladys, scope)).toMatchObject({ headache: null, job: { key: 'headcount' } });
   expect(await chooseHeadache(t.db, gladys, { ...scope, headache: 'votes' })).toBe(true);
-  expect(await keyTool(t.db, gladys, scope)).toMatchObject({ headache: 'votes', job: { key: 'headcount' } });
+  // Get a vote is built (tool-gladys): it is pinned for its own headache.
+  expect(await keyTool(t.db, gladys, scope)).toMatchObject({ headache: 'votes', job: { key: 'vote' } });
+  // Collecting signatures is not built yet: Get a headcount stands in.
+  await chooseHeadache(t.db, gladys, { ...scope, headache: 'signatures' });
+  expect(await keyTool(t.db, gladys, scope)).toMatchObject({ headache: 'signatures', job: { key: 'headcount' } });
   // Changeable: the newest answer wins.
   await chooseHeadache(t.db, gladys, { ...scope, headache: 'replies' });
   expect((await keyTool(t.db, gladys, scope))!.headache).toBe('replies');

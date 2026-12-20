@@ -2,6 +2,7 @@ import 'server-only';
 import type {Db,Q} from '../db';
 import {memberInviteIcs} from '../ics';
 import {appUrl} from '../url';
+import {chaseReady,chosenSql,halfwaySql} from './ask-chase';
 import {groupPath} from './group-path';
 import {waySql,type Way} from './reach';
 import {calendarUid,inviteSender} from './team-calendar';
@@ -36,7 +37,7 @@ export const SENDING={
 /** The one switch. Off until the operator sets it: nothing is queued and nothing is sent. */
 export const sendingOn=(env:Record<string,string|undefined>=process.env)=>env.LOOP_REACH_SENDING==='on';
 
-type Kind='ask_new'|'ask_reminder'|'ask_result'|'announcement'|'invite'|'invite_cancel'|'dues_reminder'|'ask_maybe';
+type Kind='ask_new'|'ask_reminder'|'ask_result'|'announcement'|'invite'|'invite_cancel'|'dues_reminder'|'ask_maybe'|'ask_chase';
 /**
  * A seventh kind, a reminder about a round of dues (openspec group-dues, design D5; queued by lib/dues/remind.ts), needs
  * a column the founder adds by hand (migration 20261201120000). Until it is there, every other kind is sent as before.
@@ -48,8 +49,9 @@ const ROLES_ALL="'owner','organizer','member','follower'";
 /** In the ask's own transaction: a new-ask message for every member who can answer, except the person who asked. */
 export async function queueAsk(q:Q,team:Scope,askId:string,askerId:string):Promise<void> {
  if(!sendingOn())return;
+ const chosen=await chaseReady(q)?` and ${chosenSql('m.person_id','k')}`:'';
  await q.query(`insert into emba_reach_message(org_id,loop_id,person_id,kind,ask_id)
-  select $1,$2,m.person_id,'ask_new',$3::uuid from emba_membership m where m.org_id=$1 and m.revoked_at is null and m.person_id<>$4::uuid and ${posts('m.person_id')} on conflict do nothing`,[team.orgId,team.loopId,askId,askerId]);
+  select $1,$2,m.person_id,'ask_new',k.id from emba_membership m join emba_ask k on k.id=$3::uuid where m.org_id=$1 and m.revoked_at is null and m.person_id<>$4::uuid and ${posts('m.person_id')}${chosen} on conflict do nothing`,[team.orgId,team.loopId,askId,askerId]);
 }
 /** In the transaction that opens the ask for an idea's day: a new-ask message for every member who is in on the idea, its proposer among them. */
 export async function queueDayAsk(q:Q,team:Scope,askId:string,eventId:string):Promise<void> {
@@ -65,7 +67,7 @@ export async function queueAnnouncement(q:Q,team:Scope,recordId:string,authorId:
 }
 
 /** When an ask's reminder is due: 24 hours before it closes, or halfway to closing when it runs under 48 hours. Worked out from the ask on every run, so a late run sends late and never twice. */
-export const reminderDueSql=(k='k')=>`(case when ${k}.closes_at-${k}.created_at>=interval '48 hours' then ${k}.closes_at-interval '24 hours' else ${k}.created_at+(${k}.closes_at-${k}.created_at)/2 end)`;
+export const reminderDueSql=(k='k',chase=false)=>`(case ${chase?`when ${k}.chase is not null then ${k}.closes_at-interval '24 hours' `:''}when ${k}.closes_at-${k}.created_at>=interval '48 hours' then ${k}.closes_at-interval '24 hours' else ${k}.created_at+(${k}.closes_at-${k}.created_at)/2 end)`;
 /**
  * A reminder or result that already went out for an ask is sent once more
  * after the ask was given a new closing time (loop-on-you, design D3). The row
@@ -77,15 +79,26 @@ const again=(before:string)=>`on conflict(person_id,ask_id,kind) where ask_id is
 const lastMoved="(select max(c.at) from emba_team_change c where c.ask_id=excluded.ask_id and c.action='ask_extended')";
 /** Writes the rows that have become due since the last run. One row per member and ask and kind for each closing time the ask has had, whatever the number of runs. */
 async function queueDue(db:Db):Promise<void> {
+ const chase=await chaseReady(db);
+ // A chasing ask's chosen members only, and nothing once the organizer stopped chasing it.
+ const chosen=chase?` and ${chosenSql('m.person_id')} and k.chase is not false`:'';
  // A reminder: the ask is open, its reminder time has come, and the member can answer and has not.
  await db.query(`insert into emba_reach_message(org_id,loop_id,person_id,kind,ask_id)
   select k.org_id,k.loop_id,m.person_id,'ask_reminder',k.id from emba_ask k join emba_membership m on m.org_id=k.org_id and m.revoked_at is null
    join emba_group_address d on d.org_id=k.org_id and d.loop_id=k.loop_id and d.retired_at is null
-  where k.closed_at is null and k.closes_at>clock_timestamp() and clock_timestamp()>=${reminderDueSql()} and (case when k.only_in then exists(select 1 from emba_event_interest i where i.event_id=k.event_id and i.person_id=m.person_id) else m.person_id is distinct from k.asker_id end)
+  where k.closed_at is null and k.closes_at>clock_timestamp() and clock_timestamp()>=${reminderDueSql('k',chase)}${chosen} and (case when k.only_in then exists(select 1 from emba_event_interest i where i.event_id=k.event_id and i.person_id=m.person_id) else m.person_id is distinct from k.asker_id end)
    and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=m.person_id) and ${posts('m.person_id','k.org_id','k.loop_id')}
    -- Not on the heels of the ask itself: its own message must have gone, and not in the last few hours.
    and not exists(select 1 from emba_reach_message n where n.ask_id=k.id and n.person_id=m.person_id and n.kind='ask_new' and (n.state='queued' or n.sent_at>clock_timestamp()-interval '${SENDING.reminderGapHours} hours'))
   ${again(lastMoved)}`);
+ // A chasing ask's halfway reminder (openspec tool-gladys, design D2), on the same terms as the reminder.
+ if(chase)await db.query(`insert into emba_reach_message(org_id,loop_id,person_id,kind,ask_id)
+  select k.org_id,k.loop_id,m.person_id,'ask_chase',k.id from emba_ask k join emba_membership m on m.org_id=k.org_id and m.revoked_at is null
+   join emba_group_address d on d.org_id=k.org_id and d.loop_id=k.loop_id and d.retired_at is null
+  where k.chase and k.closed_at is null and k.closes_at>clock_timestamp() and clock_timestamp()>=${halfwaySql()}${chosen} and not k.only_in and m.person_id is distinct from k.asker_id
+   and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=m.person_id) and ${posts('m.person_id','k.org_id','k.loop_id')}
+   and not exists(select 1 from emba_reach_message n where n.ask_id=k.id and n.person_id=m.person_id and n.kind='ask_new' and (n.state='queued' or n.sent_at>clock_timestamp()-interval '${SENDING.reminderGapHours} hours'))
+  on conflict do nothing`);
  // The one warning to a member whose maybe on a headcount turns into a no in 12 hours (openspec tool-members, design D5): 36 hours before it closes.
  if((await db.query<{ok:boolean}>("select to_regclass('emba_ask_condition') is not null as ok")).rows[0]?.ok)await db.query(`insert into emba_reach_message(org_id,loop_id,person_id,kind,ask_id)
   select k.org_id,k.loop_id,a.person_id,'ask_maybe',k.id from emba_ask k join emba_ask_answer a on a.ask_id=k.id join emba_group_address d on d.org_id=k.org_id and d.loop_id=k.loop_id and d.retired_at is null
@@ -110,6 +123,8 @@ export type Outgoing={id:string;kind:Kind;group:string;
  link:string;stopLink:string;
  /** The ask is something to do (loop-on-you): the words say done, not answered. */
  todo?:boolean;
+ /** A chasing ask's reminder: how many have not answered, of how many it was put to. Counts only, never names. */
+ left?:{waiting:number;of:number};
  /** A calendar invite or its cancellation: when and where, and whether this member already holds the entry. `text` is the event's name. */
  event?:{when:string;place:string|null;update:boolean}};
 /** Dollars as a member reads them: $10, or $12.50. */
@@ -127,10 +142,11 @@ export function renderEmail(m:Outgoing):Email {
   :m.todo&&m.kind==='ask_result'?[`Passed · ${m.group}: ${m.text}`,`What you asked ${m.group} to do has passed its time:`,'See who did it']
   :m.kind==='ask_new'?[`${m.group}: ${m.text}`,`${who} asked ${m.group}:`,'Answer']
   :m.kind==='ask_maybe'?[`Your maybe · ${m.group}: ${m.text}`,`You said maybe. It turns into a no 24 hours before this closes, so say yes or no before then:`,'Answer']
-  :m.kind==='ask_reminder'?[`Reminder · ${m.group}: ${m.text}`,`${who} asked ${m.group}, and you have not answered yet:`,'Answer']
+  :(m.kind==='ask_reminder'||m.kind==='ask_chase')&&m.left?[`Reminder · ${m.group}: ${m.text}`,`${who} asked ${m.group} for a vote, and yours is not in yet:`,'Vote']
+  :m.kind==='ask_reminder'||m.kind==='ask_chase'?[`Reminder · ${m.group}: ${m.text}`,`${who} asked ${m.group}, and you have not answered yet:`,'Answer']
   :m.kind==='ask_result'?[`Closed · ${m.group}: ${m.text}`,`Your question to ${m.group} has closed:`,'See the answers']
   :[`${m.group}: announcement`,`${who} announced to ${m.group}:`,'Open in Loopd'];
- const when=m.event?[`${m.event.when} (${m.timezone})`,m.event.place].filter(Boolean).join(' · '):m.kind==='ask_result'||!closes?'':`${m.todo?'Due':'Closes'} ${closes}.`;
+ const when=m.event?[`${m.event.when} (${m.timezone})`,m.event.place].filter(Boolean).join(' · '):m.kind==='ask_result'||!closes?'':m.left?`${m.left.waiting} of ${m.left.of} still to vote by ${closes}.`:`${m.todo?'Due':'Closes'} ${closes}.`;
  const stop=`Stop messages from ${m.group}`;
  const text=[lead,m.text,when,`${action}: ${m.link}`,`${stop}: ${m.stopLink}`].filter(Boolean).join('\n\n');
  const html=`<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#1a1a1a"><p>${escape(lead)}</p><p style="font-size:18px"><strong>${escape(m.text)}</strong></p>${when?`<p>${escape(when)}</p>`:''}<p><a href="${escape(m.link)}">${escape(action)}</a></p><p style="font-size:13px;color:#666"><a href="${escape(m.stopLink)}" style="color:#666">${escape(stop)}</a></p></body></html>`;
@@ -154,7 +170,9 @@ export type Carrier={
 type Row={id:string;kind:Kind;personId:string;attempts:number;way:Way;group:string;timezone:string;hour:number;belongs:boolean;canAnswer:boolean;
  askOpen:boolean|null;answered:boolean|null;
  /** The member's answer is still maybe: what a maybe warning is about. */
- maybe:boolean;closes:string|null;question:string|null;askKind:string|null;asker:string|null;shareToken:string|null;answerToken:string;stopToken:string;
+ maybe:boolean;
+ /** A chasing ask (tool-gladys): null for every other ask; false once stopped. With how many it waits on and was put to. */
+ chase:boolean|null;waiting:number|null;of:number|null;closes:string|null;question:string|null;askKind:string|null;asker:string|null;shareToken:string|null;answerToken:string;stopToken:string;
  body:string|null;recordLive:boolean|null;author:string|null;
  /** Null when the group's address has been retired: nothing is sent for a group that is gone. */
  namespace:string|null;slug:string|null;sentTeam:number;sentAll:number;
@@ -177,11 +195,15 @@ const free=(g='g')=>`(${g}.state='queued' and (${g}.claimed_at is null or ${g}.c
 const counted=`((x.state='sent' and x.sent_at>=${today}) or (x.state='queued' and x.claimed_at>clock_timestamp()-interval '${SENDING.claimMinutes} minutes'))`;
 const quiet=(()=>{const hour="extract(hour from clock_timestamp() at time zone coalesce(s.timezone,'UTC'))::int";return `(${hour}>=${SENDING.quietFrom} or ${hour}<${SENDING.quietTo})`;})();
 const DUES_COLUMNS='u.round as "duesRound",u.amount_cents as "duesCents",u.ended_at is null as "duesLive",exists(select 1 from group_dues_payment y where y.dues_id=g.dues_id and y.person_id=g.person_id) as "duesSettled",';
+/** Who a chasing ask waits on: the current members it is put to who have not answered, as Home counts them. */
+const putToChase=(answered:boolean)=>`(select count(*)::int from emba_membership m where m.org_id=k.org_id and m.revoked_at is null and ${posts('m.person_id','k.org_id','k.loop_id')} and ${chosenSql('m.person_id')}${answered?'':' and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=m.person_id)'})`;
+const chaseColumns=()=>`k.chase,case when k.chase is not null then ${putToChase(false)} end as waiting,case when k.chase is not null then ${putToChase(true)} end as of,`;
+const NO_CHASE_COLUMNS='null::boolean as chase,null::int as waiting,null::int as of,';
 const NO_DUES_COLUMNS='null::text as "duesRound",null::int as "duesCents",null::boolean as "duesLive",null::boolean as "duesSettled",';
 // Built when first used, not when this file loads: the team modules import one another.
-const rowSql=(dues:boolean)=>`select ${dues?DUES_COLUMNS:NO_DUES_COLUMNS}g.id,g.kind,g.person_id as "personId",g.attempts,${waySql('g.org_id','g.loop_id','g.person_id')} as way,coalesce(l.name,o.name) as "group",coalesce(s.timezone,'UTC') as timezone,
+const rowSql=(dues:boolean,chase:boolean)=>`select ${dues?DUES_COLUMNS:NO_DUES_COLUMNS}${chase?chaseColumns():NO_CHASE_COLUMNS}g.id,g.kind,g.person_id as "personId",g.attempts,${waySql('g.org_id','g.loop_id','g.person_id')} as way,coalesce(l.name,o.name) as "group",coalesce(s.timezone,'UTC') as timezone,
   extract(hour from clock_timestamp() at time zone coalesce(s.timezone,'UTC'))::int as hour,
-  ${belongsTo('g.person_id','g.org_id','g.loop_id')} as belongs,(${posts('g.person_id','g.org_id','g.loop_id')} and (k.only_in is not true or exists(select 1 from emba_event_interest i where i.event_id=k.event_id and i.person_id=g.person_id))) as "canAnswer",
+  ${belongsTo('g.person_id','g.org_id','g.loop_id')} as belongs,(${posts('g.person_id','g.org_id','g.loop_id')} and (k.only_in is not true or exists(select 1 from emba_event_interest i where i.event_id=k.event_id and i.person_id=g.person_id))${chase?` and (k.id is null or ${chosenSql('g.person_id')})`:''}) as "canAnswer",
   (k.closed_at is null and k.closes_at>clock_timestamp()) as "askOpen",exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=g.person_id) as answered,exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=g.person_id and a.choices='{2}') as maybe,
   ${local('coalesce(k.closed_at,k.closes_at)',"coalesce(s.timezone,'UTC')")} as closes,k.question,k.kind as "askKind",(select p.name from person p where p.id=k.asker_id) as asker,k.share_token as "shareToken",
   g.answer_token as "answerToken",g.stop_token as "stopToken",
@@ -213,6 +235,8 @@ function verdict(row:Row):'skipped'|'held'|'wait'|null {
  else if(!row.canAnswer)return 'skipped';
  // The maybe warning goes only while the answer is still maybe and the ask still open.
  else if(row.kind==='ask_maybe'){if(!row.askOpen||!row.maybe)return 'skipped';}
+ // The organizer stopped chasing: nothing more goes out for it but its result.
+ else if((row.kind==='ask_reminder'||row.kind==='ask_chase')&&row.chase===false)return 'skipped';
  else if(row.kind!=='ask_result'&&(!row.askOpen||row.answered))return 'skipped';
  // The ask was opened again before its result went out: the result follows when it closes again.
  else if(row.kind==='ask_result'&&row.askOpen)return 'skipped';
@@ -227,7 +251,7 @@ const outgoing=(row:Row):Outgoing=>{
   link:appUrl(row.kind==='invite'?`/e/${row.eventToken}`:team),stopLink:appUrl(`/groups/reach/stop/${row.stopToken}`),event:{when:row.eventStarts??'No date',place:row.eventPlace,update:row.kind==='invite'&&row.invited}};
  if(row.kind==='dues_reminder')return {id:row.id,kind:row.kind,group:row.group,from:null,text:`${dollars(row.duesCents??0)} for ${row.duesRound??''}`,closes:null,timezone:row.timezone,
   link:appUrl(`${groupPath(row.namespace!,row.slug)}/money`),stopLink:appUrl(`/groups/reach/stop/${row.stopToken}`)};
- return {id:row.id,kind:row.kind,group:row.group,from:row.kind==='announcement'?row.author:row.asker,text:(row.kind==='announcement'?row.body:row.question)??'',closes:row.kind==='announcement'?null:row.closes,timezone:row.timezone,...(row.askKind==='done'?{todo:true}:{}),
+ return {id:row.id,kind:row.kind,group:row.group,from:row.kind==='announcement'?row.author:row.asker,text:(row.kind==='announcement'?row.body:row.question)??'',closes:row.kind==='announcement'?null:row.closes,timezone:row.timezone,...(row.askKind==='done'?{todo:true}:{}),...((row.kind==='ask_reminder'||row.kind==='ask_chase')&&row.chase&&row.waiting!==null&&row.of!==null?{left:{waiting:row.waiting,of:row.of}}:{}),
   link:appUrl(row.kind==='announcement'?team:row.kind==='ask_result'?`/a/${row.shareToken}`:`/groups/reach/answer/${row.answerToken}`),stopLink:appUrl(`/groups/reach/stop/${row.stopToken}`)};
 };
 
@@ -246,7 +270,7 @@ export async function drainReach(db:Db,carrier:Carrier):Promise<DrainResult> {
  if(!result.on)return result;
  const stopAt=Date.now()+SENDING.budgetMs;
  await queueDue(db);
- const dues=await duesReach(db);
+ const dues=await duesReach(db),chase=await chaseReady(db);
  // Rows of a team that is in its quiet hours are counted and left, so they do not stand in front of other teams' rows.
  const from='from emba_reach_message g left join emba_team_state s on s.org_id=g.org_id and s.loop_id=g.loop_id';
  const {rows:[held]}=await db.query<{n:number}>(`select count(*)::int as n ${from} where ${free()} and ${quiet}`);
@@ -257,7 +281,7 @@ export async function drainReach(db:Db,carrier:Carrier):Promise<DrainResult> {
  const claim=(id:string)=>db.tx(async(q):Promise<Outcome|Row|null>=>{
   // One member's rows are decided one at a time, so two runs cannot both count the day's messages before either sends.
   await q.query('select 1 from person where id=(select person_id from emba_reach_message where id=$1) for update',[id]);
-  const {rows:[row]}=await q.query<Row>(rowSql(dues),[id]);
+  const {rows:[row]}=await q.query<Row>(rowSql(dues,chase),[id]);
   if(!row)return null;
   const set=async(state:Outcome)=>{await q.query('update emba_reach_message set state=$2,claimed_at=null where id=$1',[id,state]);return state;};
   const why=verdict(row);
@@ -266,6 +290,9 @@ export async function drainReach(db:Db,carrier:Carrier):Promise<DrainResult> {
   // WhatsApp is sent by its own carrier (section 7). Until it exists, a member who chose it is sent nothing by email in its place.
   if(row.way!=='email')return set('skipped');
   if(row.attempts>=SENDING.attempts)return set('failed');
+  // A chasing ask reaches a person once a day at most (tool-gladys, design D2): a second point on the same day is skipped. Only on the first attempt, so a retry is not.
+  if(row.chase!==null&&row.attempts===0&&(row.kind==='ask_new'||row.kind==='ask_reminder'||row.kind==='ask_chase')&&!(await q.query(`insert into emba_team_ask_chase(ask_id,person_id,day)
+   select g.ask_id,g.person_id,(clock_timestamp() at time zone $2)::date from emba_reach_message g where g.id=$1 on conflict do nothing returning day`,[id,row.timezone])).rows.length)return set('skipped');
   await q.query('update emba_reach_message set claimed_at=clock_timestamp(),attempts=attempts+1 where id=$1',[id]);
   return row;
  });

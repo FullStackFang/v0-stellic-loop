@@ -21,6 +21,8 @@ export const askWords = (result: AskDeclined): string => {
     case 'closed': return 'Not saved. This ask has closed and takes no more answers.';
     case 'unknown_option': return 'Not saved. That option is not one of this ask\'s options. Reload the page.';
     case 'answer_shape': return `Not saved. ${shape[result.problem]}`;
+    case 'not_chosen': return 'Not saved. This vote is for the members the organizer chose.';
+    case 'voters': return 'Not created. Choose at least one current member to vote.';
     case 'not_in': return 'Not saved. This ask is for the members who are in on the idea. Say you are in first.';
     case 'not_yours': return 'Not saved. Only the person who asked, or an owner or organizer, can do this.';
     case 'day_ask': return 'Not saved. This ask settled the day of an idea, so it is not opened again.';

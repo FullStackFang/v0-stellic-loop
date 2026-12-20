@@ -4,6 +4,7 @@ import type {Db,Q} from '../db';
 import {appUrl} from '../url';
 import {canAccessLoop,type Principal} from './access';
 import {EmbaError} from './errors';
+import {chaseReady,chosenSql} from './ask-chase';
 import {queueAsk} from './reach-send';
 import {byName,instant,local,logChange,moment,posts,reading,scope,stop,teamWrite,viewMembers,type Listed,type Member,type Refused,type Scope,type TeamHead,type WriteCtx} from './team-core';
 import {closeDayAskIfAnswered,lapseDue,resolveDay} from './team-events';
@@ -38,7 +39,11 @@ export type AskView={number:number;question:string;kind:AskKind;reveal:Reveal;
  /** Names the ask and grants nothing. */
  shareUrl:string;
  /** Present on the ask Loopd opens for an idea's day: only the members who are in on the idea answer it. */
- forThoseIn?:true};
+ forThoseIn?:true;
+ /** Present on an ask Loopd chases (a vote, openspec tool-gladys): true while it chases, false once stopped. */
+ chase?:boolean;
+ /** Present when the ask was put to chosen members only. */
+ chosen?:true};
 export type OptionResult=AskOption&{count:number;
  /** Only in a named ask. */
  people?:Member[]};
@@ -62,11 +67,14 @@ export type AskList={team:TeamHead;timezone:string;today:string;open:Listed<AskV
 const openSql=(k='k')=>`(${k}.closed_at is null and ${k}.closes_at>clock_timestamp())`;
 /** SQL: when the ask stops, or stopped, taking answers. */
 const endSql=(k='k')=>`coalesce(${k}.closed_at,${k}.closes_at)`;
-/** SQL: `person` is among those the ask is put to. An ask for an idea's day is put only to the members who are in on the idea. */
-const putTo=(person:string,k='k')=>`(not ${k}.only_in or exists(select 1 from emba_event_interest put_i where put_i.event_id=${k}.event_id and put_i.person_id=${person}))`;
+/**
+ * SQL: `person` is among those the ask is put to. An ask for an idea's day is put only to the members who are in on the
+ * idea; a vote may be put to chosen members only (`chosen`: once tool-gladys's migration has run, see chaseReady).
+ */
+const putTo=(person:string,k='k',chosen=false)=>`((not ${k}.only_in or exists(select 1 from emba_event_interest put_i where put_i.event_id=${k}.event_id and put_i.person_id=${person}))${chosen?` and ${chosenSql(person,k)}`:''})`;
 
 type Given={personId:string|null;choices:number[];body:string|null};
-type Row={onlyIn:boolean;id:string;number:number;question:string;kind:AskKind;reveal:Reveal;askerId:string|null;clientId:string|null;event:string|null;createdAt:string;closesAt:string;closes:string;open:boolean;recent:boolean;token:string;
+type Row={onlyIn:boolean;chase:boolean|null;chosen:boolean;id:string;number:number;question:string;kind:AskKind;reveal:Reveal;askerId:string|null;clientId:string|null;event:string|null;createdAt:string;closesAt:string;closes:string;open:boolean;recent:boolean;token:string;
  options:AskOption[];answers:Given[];
  /** How many current members who may post have not answered, and with `detail` who they are. */
  waiting:number;missing:string[]|null};
@@ -78,26 +86,28 @@ async function viewAsks(q:Q,viewer:Viewer,ids:string[],detail:false):Promise<Ask
 async function viewAsks(q:Q,viewer:Viewer,ids:string[],detail:true):Promise<AskResult[]>;
 async function viewAsks(q:Q,{p,team,timezone,manager}:Viewer,ids:string[],detail:boolean):Promise<(AskView|AskResult)[]> {
  if(!ids.length)return [];
+ const chase=await chaseReady(q);
  // One statement, whatever the number of asks: each ask with its options and answers beside it. The current members who may
  // post are the people an open ask is waiting for; they are the same for every ask of the team, so they are read once.
  // Where people are otherwise equal on screen, their order ends in an id, so it is the same on every run.
  const {rows}=await q.query<Row>(`with posting as materialized (select m.person_id as id from emba_membership m where m.org_id=$1 and m.revoked_at is null and ${posts('m.person_id')})
-  select k.only_in as "onlyIn",k.id,k.number,k.question,k.kind,k.reveal,k.asker_id as "askerId",k.client_id as "clientId",
+  select k.only_in as "onlyIn",${chase?'k.chase,exists(select 1 from emba_ask_voter v where v.ask_id=k.id) as chosen':'null::boolean as chase,false as chosen'},k.id,k.number,k.question,k.kind,k.reveal,k.asker_id as "askerId",k.client_id as "clientId",
    (select e.slug from emba_team_event e where e.id=k.event_id and e.archived_at is null) as event,
    k.created_at as "createdAt",${endSql()} as "closesAt",${local(endSql(),'$4::text')} as closes,${openSql()} as open,
    ${endSql()}>clock_timestamp()-interval '${ASKS.missingDays} days' as recent,k.share_token as token,
    coalesce((select json_agg(json_build_object('number',o.position::int,'label',o.label) order by o.position) from emba_ask_option o where o.ask_id=k.id),'[]') as options,
    coalesce((select json_agg(json_build_object('personId',a.person_id,'choices',a.choices::int[],'body',a.body) order by a.person_id nulls last,a.id) from emba_ask_answer a where a.ask_id=k.id),'[]') as answers,
-   (select count(*)::int from posting m where ${putTo('m.id')} and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=m.id)) as waiting,
-   case when $5::boolean then coalesce((select json_agg(m.id order by m.id) from posting m where ${putTo('m.id')} and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=m.id)),'[]') end as missing
+   (select count(*)::int from posting m where ${putTo('m.id','k',chase)} and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=m.id)) as waiting,
+   case when $5::boolean then coalesce((select json_agg(m.id order by m.id) from posting m where ${putTo('m.id','k',chase)} and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=m.id)),'[]') end as missing
   from emba_ask k where k.org_id=$1 and k.loop_id=$2 and k.id=any($3::uuid[])`,[team.orgId,team.loopId,ids,timezone,detail]);
  const person=await viewMembers(q,p,team,rows.flatMap(row=>[row.askerId,...(detail?[...row.answers.map(answer=>answer.personId),...(row.missing??[])]:[])]));
- return ids.flatMap(id=>rows.filter(row=>row.id===id)).map(({id:_id,onlyIn,askerId,clientId,recent,token,options,answers:given,waiting,missing,...row})=>{
+ return ids.flatMap(id=>rows.filter(row=>row.id===id)).map(({id:_id,onlyIn,chase:chasing,chosen,askerId,clientId,recent,token,options,answers:given,waiting,missing,...row})=>{
   void _id;
   const shaped=(answer:Given):Answer=>({choices:options.filter(option=>answer.choices.includes(option.number)),text:answer.body});
   const yours=given.find(answer=>answer.personId===p.personId);
   const view:AskView={...row,createdAt:new Date(row.createdAt).toISOString(),closesAt:new Date(row.closesAt).toISOString(),timezone,by:person(askerId),assistant:clientId,youAsked:askerId===p.personId,
-   options,yourAnswer:yours?shaped(yours):null,answered:given.length,expected:given.length+waiting,shareUrl:appUrl(`/a/${token}`),...(onlyIn?{forThoseIn:true as const}:{})};
+   options,yourAnswer:yours?shaped(yours):null,answered:given.length,expected:given.length+waiting,shareUrl:appUrl(`/a/${token}`),...(onlyIn?{forThoseIn:true as const}:{}),
+   ...(chasing!==null?{chase:chasing}:{}),...(chosen?{chosen:true as const}:{})};
   if(!detail)return view;
   const named=row.reveal==='named',mayManage=askerId===p.personId||manager;
   const results:OptionResult[]=options.map(option=>{
@@ -166,7 +176,9 @@ export type AskWrite=
  |{saved:false;reason:'cap';cap:'open_asks'|'own_open_asks'}
  |{saved:false;reason:'options';problem:'too_few'|'too_many'|'duplicate'|'not_for_text'|'not_for_done'|'not_a_date'}
  |{saved:false;reason:'closing_time';problem:'past'|'too_far'}
- |{saved:false;reason:'unknown_event';value:string};
+ |{saved:false;reason:'unknown_event';value:string}
+ // A vote's chosen members are none of the group's current members, or chasing is asked for before its migration has run.
+ |{saved:false;reason:'voters'};
 type AskDeclined=Exclude<AskWrite,{saved:true}|Refused>;
 const day=(value:string)=>{const date=new Date(`${value}T00:00:00Z`);return /^20\d{2}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(date.getTime())&&date.toISOString().startsWith(value);};
 const askSchema=z.strictObject({...scope,question:lineSchema(ASKS.question),kind:z.enum(kinds),options:z.array(z.string().max(ASKS.option*8)).max(50).default([]),
@@ -174,7 +186,9 @@ const askSchema=z.strictObject({...scope,question:lineSchema(ASKS.question),kind
  // The fewest number (openspec organizer-hub, D4): met when that many choose the first option. Left out, the column is not touched, so a database without it still takes asks.
  minCount:z.number().int().min(1).max(10000).optional(),
  // The job that made it (lib/tools/jobs.ts). Left out the same way.
- job:z.string().regex(/^[a-z][a-z-]{1,30}$/).optional()});
+ job:z.string().regex(/^[a-z][a-z-]{1,30}$/).optional(),
+ // A vote (openspec tool-gladys): Loopd chases it, and it may be put to chosen members only. Both need tool-gladys's migration.
+ chase:z.literal(true).optional(),voters:z.array(z.uuid()).min(1).max(500).optional()});
 /** Asks the team a question. Any member who may post, on the site or through an assistant with a read-and-write grant. */
 export async function createAsk(db:Db,p:Principal,input:unknown):Promise<AskWrite> {
  const data=askSchema.parse(input),option=lineSchema(ASKS.option);
@@ -208,6 +222,13 @@ export async function createAsk(db:Db,p:Principal,input:unknown):Promise<AskWrit
    [data.orgId,data.loopId,await ctx.nextNumber(),p.personId,p.clientId,event?.id??null,data.question,data.kind,data.kind==='done'?'named':data.reveal,time.now,time.closes]);
   if(data.minCount!==undefined)await ctx.q.query('update emba_ask set min_count=$2 where id=$1',[ask.id,data.minCount]);
   if(data.job!==undefined)await ctx.q.query('update emba_ask set job=$2 where id=$1',[ask.id,data.job]);
+  if(data.chase||data.voters){
+   if(!await chaseReady(ctx.q))no({saved:false,reason:'voters'});
+   if(data.chase)await ctx.q.query('update emba_ask set chase=true where id=$1',[ask.id]);
+   // Only current members who may post are put to it; anyone else named is left out.
+   if(data.voters&&!(await ctx.q.query(`insert into emba_ask_voter(ask_id,person_id) select $3,m.person_id from emba_membership m
+     where m.org_id=$1 and m.revoked_at is null and m.person_id=any($4::uuid[]) and ${posts('m.person_id')} on conflict do nothing returning person_id`,[data.orgId,data.loopId,ask.id,data.voters])).rows.length)no({saved:false,reason:'voters'});
+  }
   for(const [index,label] of labels.entries())await ctx.q.query('insert into emba_ask_option(ask_id,position,label) values($1,$2,$3)',[ask.id,index+1,label]);
   await ctx.log('asked',{askId:ask.id});
   await queueAsk(ctx.q,ctx.team,ask.id,p.personId);
@@ -223,6 +244,8 @@ export type AnswerWrite=
  |{saved:false;reason:'closed';ask:AskResult}
  // The ask is for an idea's day, and the caller is not in on the idea.
  |{saved:false;reason:'not_in';ask:AskResult}
+ // The ask is a vote put to chosen members, and the caller is not one of them.
+ |{saved:false;reason:'not_chosen';ask:AskResult}
  |{saved:false;reason:'unknown_option';value:string;ask:AskResult}
  |{saved:false;reason:'answer_shape';problem:'needs_text'|'needs_choice'|'one_only'|'done_only';ask:AskResult}
  // Days are added only to a dates ask, as real days that have not passed in the team's timezone.
@@ -255,6 +278,8 @@ export async function answerAsk(db:Db,p:Principal,input:unknown,
   if(!ask)return no({saved:false,reason:'unknown_ask',value:data.number});
   if(!ask.open)no({saved:false,reason:'closed',ask:await result(ctx,ask.id)});
   if(ask.onlyIn&&!(await ctx.q.query('select 1 from emba_event_interest where event_id=$1 and person_id=$2',[ask.eventId,p.personId])).rows.length)no({saved:false,reason:'not_in',ask:await result(ctx,ask.id)});
+  const chase=await chaseReady(ctx.q);
+  if(chase&&!(await ctx.q.query(`select 1 from emba_ask k where k.id=$1 and ${chosenSql('$2::uuid')}`,[ask.id,p.personId])).rows.length)no({saved:false,reason:'not_chosen',ask:await result(ctx,ask.id)});
   const {rows:[before]}=await ctx.q.query<{choices:number[];body:string|null}>('select choices::int[] as choices,body from emba_ask_answer where ask_id=$1 and person_id=$2 for update',[ask.id,p.personId]);
   const prune=async()=>{if(ask.kind==='dates')await ctx.q.query('delete from emba_ask_option o where o.ask_id=$1 and o.added_by is not null and not exists(select 1 from emba_ask_answer a where a.ask_id=o.ask_id and o.position=any(a.choices))',[ask.id]);};
   if(data.remove){
@@ -304,7 +329,32 @@ export async function answerAsk(db:Db,p:Principal,input:unknown,
   await prune();
   // Everyone who is in has answered: there is nothing to wait for.
   if(ask.onlyIn&&ask.eventId)await closeDayAskIfAnswered(ctx.q,ctx.team,ask.id,ask.eventId);
+  if(chase)await metWhenAllIn(ctx.q,ctx.team,ask.id);
   return {saved:true,changed:true,ask:await result(ctx,ask.id)};
+ });
+}
+
+/**
+ * A chasing ask is met once everyone it is put to has answered (openspec tool-gladys, tool-vote): the ask log says so
+ * once, and there is nobody left to remind. It stays open, so answers may still change until it closes.
+ */
+async function metWhenAllIn(q:Q,team:Scope,askId:string):Promise<void> {
+ await q.query(`insert into emba_ask_event(org_id,loop_id,ask_id,type,person_id,source)
+  select k.org_id,k.loop_id,k.id,'ask.met',null,'loopd' from emba_ask k where k.id=$3 and k.chase is not null
+   and not exists(select 1 from emba_membership m where m.org_id=$1 and m.revoked_at is null and ${posts('m.person_id')} and ${putTo('m.person_id','k',true)}
+    and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=m.person_id))
+  on conflict(ask_id) where type='ask.met' do nothing`,[team.orgId,team.loopId,askId]);
+}
+
+/** Stops Loopd chasing a vote, or starts it again. The person who asked, or an owner or organizer. Nothing already sent is taken back. */
+export async function setAskChase(db:Db,p:Principal,input:unknown):Promise<AskChange> {
+ const data=z.strictObject({...scope,number:askNumber,chase:z.boolean()}).parse(input);
+ return teamWrite<Exclude<AskChange,Refused>>(db,p,data,{need:'post',count:true},async ctx=>{
+  const ask=await held(ctx,data.number,'update');
+  if(!ask||!await chaseReady(ctx.q))return stop<ChangeDeclined>({saved:false,reason:'unknown_ask',value:data.number});
+  if(ask.askerId!==p.personId&&!ctx.manager)stop<ChangeDeclined>({saved:false,reason:'not_yours'});
+  const {rows:moved}=await ctx.q.query('update emba_ask set chase=$2 where id=$1 and chase is not null and chase<>$2 returning id',[ask.id,data.chase]);
+  return {saved:true,changed:moved.length>0,ask:await result(ctx,ask.id)};
  });
 }
 
@@ -420,7 +470,7 @@ export async function openAsks(q:Q,p:Principal,team:Scope,timezone:string):Promi
  // A follower reads asks and cannot answer them, so none is waiting for a follower.
  if(!count.n||!await canAccessLoop(q,p,team.orgId,team.loopId,'post'))return {open:count.n,unanswered:{items:[],more:0}};
  const {rows}=await q.query<{id:string;soon:boolean;total:number}>(`select k.id,k.closes_at<=clock_timestamp()+interval '${ASKS.soonHours} hours' as soon,count(*) over()::int as total from emba_ask k
-  where k.org_id=$1 and k.loop_id=$2 and ${openSql()} and ${putTo('$3')} and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=$3) order by k.closes_at,k.number limit ${ASKS.list}`,[team.orgId,team.loopId,p.personId]);
+  where k.org_id=$1 and k.loop_id=$2 and ${openSql()} and ${putTo('$3','k',await chaseReady(q))} and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=$3) order by k.closes_at,k.number limit ${ASKS.list}`,[team.orgId,team.loopId,p.personId]);
  const views=await viewAsks(q,{p,team,timezone,manager:false},rows.map(row=>row.id),true);
  return {open:count.n,unanswered:{items:views.map(({results,written,missing,canClose,canExtend,done,...view},index)=>{void written;void missing;void canClose;void canExtend;void done;return {...view,results:results.map(({number,label,count})=>({number,label,count})),closingSoon:rows[index].soon};}),more:Math.max(0,(rows[0]?.total??0)-rows.length)}};
 }
@@ -432,7 +482,7 @@ export async function openAsks(q:Q,p:Principal,team:Scope,timezone:string):Promi
 export async function asksOnYou(q:Q,p:Principal,team:Scope,timezone:string,limit:number,
  /** Whether the caller may post, when this same transaction has already checked it. Never an answer from another transaction. */ posts?:boolean):Promise<Record<'open'|'missed',{items:Unanswered[];total:number}>> {
  if(!(posts??await canAccessLoop(q,p,team.orgId,team.loopId,'post')))return {open:{items:[],total:0},missed:{items:[],total:0}};
- const mine=`k.org_id=$1 and k.loop_id=$2 and ${putTo('$3')} and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=$3)`;
+ const mine=`k.org_id=$1 and k.loop_id=$2 and ${putTo('$3','k',await chaseReady(q))} and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=$3)`;
  const read=async(where:string,order:string)=>{
   const {rows}=await q.query<{id:string;soon:boolean;total:number}>(`select k.id,${openSql()} and k.closes_at<=clock_timestamp()+interval '${ASKS.soonHours} hours' as soon,count(*) over()::int as total from emba_ask k
    where ${mine} and ${where} order by ${order},k.number limit ${limit}`,[team.orgId,team.loopId,p.personId]);
@@ -443,7 +493,7 @@ export async function asksOnYou(q:Q,p:Principal,team:Scope,timezone:string,limit
 }
 /** For the brief, inside its snapshot: how many asks are open, and how many of them the caller may answer and has not. Counts only: no ask is built to be counted. */
 export async function openAskCounts(q:Q,p:Principal,team:Scope):Promise<{open:number;unanswered:number}> {
- const {rows:[count]}=await q.query<{open:number;unanswered:number}>(`select count(*)::int as open,count(*) filter(where ${putTo('$3')} and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=$3))::int as unanswered
+ const {rows:[count]}=await q.query<{open:number;unanswered:number}>(`select count(*)::int as open,count(*) filter(where ${putTo('$3','k',await chaseReady(q))} and not exists(select 1 from emba_ask_answer a where a.ask_id=k.id and a.person_id=$3))::int as unanswered
   from emba_ask k where k.org_id=$1 and k.loop_id=$2 and ${openSql()}`,[team.orgId,team.loopId,p.personId]);
  // A follower reads asks and cannot answer them, so none is waiting for a follower.
  return {open:count.open,unanswered:count.unanswered&&await canAccessLoop(q,p,team.orgId,team.loopId,'post')?count.unanswered:0};

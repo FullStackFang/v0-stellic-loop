@@ -17,7 +17,7 @@ import { ReachAtJoin } from '@/components/emba/reach-control';
 import { CopyLink, CopyText } from '@/components/emba/copy-link';
 import { isTodo, nameOf, tallyText, yoursLine } from '@/components/emba/ask-parts';
 import { joinFromShareLink } from '@/app/groups/request-actions';
-import { answerTeamAsk, chooseAskOption, closeTeamAsk, confirmAskConditions, extendTeamAsk, hostGroupAsk, nudgeGroupAsk, readAskConditions } from '../actions';
+import { answerTeamAsk, chooseAskOption, chaseTeamAsk, closeTeamAsk, confirmAskConditions, extendTeamAsk, hostGroupAsk, nudgeGroupAsk, readAskConditions } from '../actions';
 import { conditionTotalsFor, myHeadcount, myStanding, type MyHeadcount } from '@/lib/emba/team-conditions';
 import { AnswerSteps } from '@/components/asks/answer-steps';
 import { NudgeButton } from '@/components/asks/nudge-button';
@@ -112,6 +112,9 @@ export default async function SharedAskPage({ params }: { params: Promise<{ toke
       {ask.canExtend && <section className="lt-editor"><h2>{ask.open ? 'Move the date' : 'Open it again'}</h2><ActionForm action={extendTeamAsk} label={ask.open ? 'Move the date' : 'Open it again'}>{ids}
         <label>{todo ? 'New due time' : 'New closing time'} ({ask.timezone})<input name="closesAt" type="datetime-local" required /></label>
         <p>{ask.open ? 'Everything already recorded stays.' : `It takes ${todo ? 'being marked done' : 'answers'} again until the new time. Everything already recorded stays.`}</p></ActionForm></section>}
+      {ask.canClose && ask.chase !== undefined && <section className="lt-editor"><h2>{ask.chase ? 'Loopd is chasing this' : 'Chasing stopped'}</h2>
+        <ActionForm action={chaseTeamAsk} label={ask.chase ? 'Stop chasing' : 'Chase again'}>{ids}<input type="hidden" name="chase" value={ask.chase ? '' : '1'} />
+        <p>{ask.chase ? 'Whoever has not answered is reminded when it opens, halfway, and 24 hours before it closes; never twice in a day, and nobody is named.' : 'Nothing more goes out for it. You can still send the reminder yourself.'}</p></ActionForm></section>}
       {ask.canClose && <section className="lt-editor"><ActionForm action={closeTeamAsk} label="Close this ask now">{ids}<p>No more answers will be taken. It can be opened again with a new date.</p></ActionForm></section>}
       {portal ? <p><Link href={`${groupPath(namespace, groupSlug)}/team?tab=asks`}>Open the team page</Link></p> : <p><Link href="/">Back to Loopd</Link></p>}
     </div></main></div>;

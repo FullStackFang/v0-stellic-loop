@@ -5,7 +5,7 @@ import { ZodError } from 'zod';
 import { db } from '@/lib/db';
 import { getSignedInPrincipal } from '@/lib/emba/portal-session';
 import { ASK_DENIED, askWords, type AskDeclined } from '@/lib/emba/ask-words';
-import { answerAsk, closeAsk, createAsk, extendAsk } from '@/lib/emba/team-asks';
+import { answerAsk, closeAsk, createAsk, extendAsk, setAskChase } from '@/lib/emba/team-asks';
 import type { PortalResult } from '@/components/emba/portal-types';
 import { confirmConditions, nudgeAsk, offerToHost, readAskLine } from '@/lib/emba/team-conditions';
 import { gatewayReader } from '@/lib/campus/intent-reader-gateway';
@@ -52,6 +52,11 @@ export async function extendTeamAsk(_previous: PortalResult, data: FormData): Pr
 }
 export async function closeTeamAsk(_previous: PortalResult, data: FormData): Promise<PortalResult> {
   return mutateAsk(principal => closeAsk(db(), principal, { ...team(data), number: Number(value(data, 'number')) }));
+}
+
+/** Stops Loopd chasing a vote, or starts it again (openspec tool-gladys). */
+export async function chaseTeamAsk(_previous: PortalResult, data: FormData): Promise<PortalResult> {
+  return mutateAsk(principal => setAskChase(db(), principal, { ...team(data), number: Number(value(data, 'number')), chase: value(data, 'chase') === '1' }));
 }
 
 // ---- "I'm in if…" (openspec tool-members): the answer screens call these directly, not through a form. ----

@@ -460,6 +460,7 @@ export function formatAskWrite(result:AskWrite,team:TeamHead):string {
   case 'options':return `Not saved. ${optionWords[result.problem]}`;
   case 'closing_time':return `Not saved. ${closingWords[result.problem]}`;
   case 'unknown_event':return noEvent(result.value);
+  case 'voters':return 'Not saved. None of the chosen voters is a current member of this team.';
   default:return general(result);
  }
 }
@@ -478,6 +479,7 @@ export function formatAnswer(result:AnswerWrite,team:TeamHead):string {
   case 'answer_shape':return shown(`Not saved. ${shapeWords[result.problem]}`,result.ask);
   case 'add_days':return shown(`Not saved. ${dayWords[result.problem]}`,result.ask);
   case 'not_in':return shown('Not saved. This ask is for the members who are in on the idea, and the user is not. To join, call interested with the idea\'s tag.',result.ask);
+  case 'not_chosen':return shown('Not saved. This vote is for the members the organizer chose, and the user is not one of them.',result.ask);
   default:return general(result);
  }
 }
