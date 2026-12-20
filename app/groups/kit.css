@@ -1,10 +1,7 @@
 /* The Campaign kit (openspec tool-nat; approved look public/demo/mockups-tool-nat.html): the guided flow's card
    (app/groups/hub.css) made wide enough for a board. Soft lifted surfaces, solid hairlines, tinted labels, pills for
-   everything pressable. The cards inside are the group's own brand, drawn by components/kit/card.tsx. */
-@font-face { font-family: Roboto; src: url(/fonts/Roboto-400.ttf) format('truetype'); font-weight: 400; font-display: swap; }
-@font-face { font-family: Roboto; src: url(/fonts/Roboto-500.ttf) format('truetype'); font-weight: 500; font-display: swap; }
-@font-face { font-family: Roboto; src: url(/fonts/Roboto-700.ttf) format('truetype'); font-weight: 700; font-display: swap; }
-@font-face { font-family: Roboto; src: url(/fonts/Roboto-900.ttf) format('truetype'); font-weight: 900; font-display: swap; }
+   everything pressable. The cards inside are the group's own brand, drawn by components/kit/card.tsx. Their font,
+   Roboto, is loaded by the kit's page (app/groups/[namespace]/tools/kit/page.tsx). */
 
 .hub-flow.kit { width: min(1180px, 100%); --kit-hair: color-mix(in oklch, var(--ink) 12%, transparent); --kit-hair-2: color-mix(in oklch, var(--ink) 22%, transparent); --kit-tint: color-mix(in oklch, var(--ink) 6%, var(--paper)); }
 .kit .hub-fbody { min-height: 420px; }

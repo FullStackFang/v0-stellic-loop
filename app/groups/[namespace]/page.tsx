@@ -57,6 +57,8 @@ export default async function GroupPage({ params }: { params: Promise<GroupRoute
   const principal = await getPortalPrincipal();
   if (!principal) return <section className="lt-editor"><h1>Group unavailable</h1><Link href={`/groups/sign-in?redirect_url=${encodeURIComponent(`${groupPath((await params).namespace, (await params).slug)}`)}`}>Sign in</Link></section>;
   const route = await params, base = groupPath(route.namespace, route.slug);
+  // Whether dues are open waits on nothing, so it is read beside the group and collected where the head is drawn.
+  const money = duesReady(db()).catch(logged('groups/[namespace]: duesReady', false));
   const data = await loadGroup(principal, route).catch(logged('groups/[namespace]: loadGroup', null));
   if (!data) return await clubDoor(principal, route, 'members') ?? <section className="lt-editor"><h1>Group unavailable</h1><p role="alert">This private group is unavailable or your access changed.</p></section>;
   const { group, scope, roles, invitations, requests, owner, members, tagHandle, handles, emails, picks, made, pictured, tile, official } = data;
@@ -78,7 +80,7 @@ export default async function GroupPage({ params }: { params: Promise<GroupRoute
     .sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email));
   return <div className="gt gt-people">
       {group.trail.length > 1 && <Crumbs trail={group.trail} here="Members" />}
-      <SuiteHead official={official} group={group} base={base} here="members" manager={Boolean(roles)} money={await duesReady(db()).catch(logged('groups/[namespace]: duesReady', false))} tile={tile} note={roles ? `${roles.length} ${roles.length === 1 ? 'person' : 'people'}` : null} asking={requests?.length ?? 0} />
+      <SuiteHead official={official} group={group} base={base} here="members" manager={Boolean(roles)} money={await money} tile={tile} note={roles ? `${roles.length} ${roles.length === 1 ? 'person' : 'people'}` : null} asking={requests?.length ?? 0} />
       {roles && <nav className="gt-bar" aria-label="Members sections"><Link href={base} aria-current="page">Everyone<span>{roles.length}</span></Link>
         <Link href={`${base}/add`} aria-label={requests?.length ? `Add people, ${requests.length} asking to join` : 'Add people'}>Add people{requests && requests.length > 0 && <span>{requests.length}</span>}</Link></nav>}
       {/* The list is the page. Adding people, the join link and the people asking to join are on Add people. */}

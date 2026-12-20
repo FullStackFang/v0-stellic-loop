@@ -31,7 +31,8 @@ const sheet = (file: string) => `<link rel="stylesheet" href="${pathToFileURL(fi
 const preview = (name: string) => process.env.PREVIEW_DIR && writeFileSync(`${process.env.PREVIEW_DIR}/${name}.html`, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="http://localhost:3000/"><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">${['app/c/campus.css', 'app/chip/chip.css'].map(sheet).join('')}<style>body{margin:0}.cs{--font-archivo:Archivo}dialog[open]{position:static;margin:16px auto}</style></head><body><div class="cs">${document.body.firstElementChild!.innerHTML}</div></body></html>`);
 
 let t: TestDb;
-beforeAll(async () => { t = await openTestDb(); });
+// The pay step is fetched on demand (app/chip/window.tsx): it is read once here, so the first gift does not wait on it.
+beforeAll(async () => { t = await openTestDb(); await import('./pay-form'); });
 afterAll(async () => { await t?.close(); });
 beforeEach(async () => {
   await t.reset(); stripe.api = null; stripe.loaded = []; vi.stubEnv('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY', 'pk_test_x');

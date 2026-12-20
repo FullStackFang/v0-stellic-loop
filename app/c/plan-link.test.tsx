@@ -229,7 +229,7 @@ it('a plan whose link is a Loopd page is one link to that page, the whole card, 
   expect(screen.getByRole('link', { name: 'Innovation Wrap Up' })).toHaveAttribute('href', '/deal/granny-annies');
   expect(screen.queryByRole('link', { name: 'Special Special 10 Year Celebration' })).toBeNull();
   const card = screen.getByRole('link', { name: 'Innovation Wrap Up' }).closest('article')!, luma = screen.getByText('Special Special 10 Year Celebration').closest('article')!;
-  expect(card.querySelector('img.cs-cover')).toHaveAttribute('src', '/deal/granny-annies.webp');
+  expect(card.querySelector('img.cs-cover')).toHaveAttribute('src', '/deal/granny-annies-card.webp');
   expect(within(card).queryByRole('button', { name: 'Details' })).toBeNull();
   expect(within(luma).getByRole('button', { name: 'Details' })).toBeInTheDocument();
   expect(luma.querySelector('img.cs-cover')).toBeNull();
@@ -242,7 +242,7 @@ it('Invite opens a panel over the page, not beside the ticket, with the deal pic
   fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
   const panel = screen.getByRole('dialog', { name: 'Invite to Innovation Wrap Up' });
   expect(within(panel).getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
-  expect(panel.querySelector('img.cs-side-cover')).toHaveAttribute('src', '/deal/granny-annies.webp');
+  expect(panel.querySelector('img.cs-side-cover')).toHaveAttribute('src', '/deal/granny-annies-card.webp');
   // A deal is shared as the deal page itself: the link and its QR code, opening the live site.
   expect(within(panel).getByText(/\/deal\/granny-annies$/)).toBeInTheDocument();
   const code = within(panel).getByRole('img', { name: 'QR code for Innovation Wrap Up' });

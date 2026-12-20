@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import localFont from 'next/font/local';
 import { db } from '@/lib/db';
 import { groupPath, type GroupRoute } from '@/lib/emba/group-path';
 import { getPortalPrincipal, openGroup } from '@/lib/emba/portal-session';
@@ -14,6 +15,11 @@ import '@/app/groups/kit.css';
 
 export const dynamic = 'force-dynamic';
 const NAME = 'Campaign kit';
+// The cards' font (components/kit/card.tsx), fetched with the page. It keeps the name Roboto, which the cards ask for by
+// name and the card pictures (lib/kit/picture.tsx) read from the same files.
+// The font loader reads these at build time, so they are written out one by one.
+const roboto = localFont({ src: [{ path: '../../../../../public/fonts/Roboto-400.ttf', weight: '400', style: 'normal' }, { path: '../../../../../public/fonts/Roboto-500.ttf', weight: '500', style: 'normal' },
+  { path: '../../../../../public/fonts/Roboto-700.ttf', weight: '700', style: 'normal' }, { path: '../../../../../public/fonts/Roboto-900.ttf', weight: '900', style: 'normal' }], variable: '--font-roboto', display: 'swap', declarations: [{ prop: 'font-family', value: 'Roboto' }] });
 
 /**
  * The Campaign kit (openspec tool-nat; public/demo/mockups-tool-nat.html, approved): one event becomes a dated kit of
@@ -31,6 +37,6 @@ export default async function KitPage({ params, searchParams }: { params: Promis
     .catch(logged('groups/[namespace]/tools/kit: openGroup', null));
   if (!opened) return <section className="lt-editor"><h1>{NAME}</h1><p role="alert">This is for the group&apos;s owners and organizers.</p></section>;
   const { data, scope } = opened;
-  if ('kit' in data) { if (!data.kit) notFound(); return <div className="gt hub hub-page"><KitBoard scope={scope} base={base} kit={data.kit} /></div>; }
-  return <div className="gt hub hub-page"><KitStart scope={scope} base={base} {...data.start} /></div>;
+  if ('kit' in data) { if (!data.kit) notFound(); return <div className={`gt hub hub-page ${roboto.variable}`}><KitBoard scope={scope} base={base} kit={data.kit} /></div>; }
+  return <div className={`gt hub hub-page ${roboto.variable}`}><KitStart scope={scope} base={base} {...data.start} /></div>;
 }

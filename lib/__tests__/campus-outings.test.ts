@@ -6,7 +6,7 @@ import {knownTo,timesOut} from '@/lib/campus/knows';
 import {findCampus,weekListings} from '@/lib/campus/listings';
 import {addFeed,addHandListing} from '@/lib/campus/manage';
 import {savePlace} from '@/lib/campus/places';
-import {checkIn,imIn,invite,inviteChoices,joinByToken,leave,outingByToken,outingsOn,uninvite} from '@/lib/campus/outings';
+import {checkIn,imIn,invite,inviteChoices,joinByToken,leave,outingByToken,outingsOn,rankingOf,uninvite} from '@/lib/campus/outings';
 import {cancelPlan,changePlan,editablePlan,postPlan} from '@/lib/campus/plans';
 import {zoned} from '@/lib/campus/time';
 
@@ -89,6 +89,13 @@ describe("saying I'm in",()=>{
   const regular=await imIn(t.db,d,listing,NOW);
   expect(regular.token).not.toBe(mates.token);
   expect((await imIn(t.db,a,listing,NOW)).token).toBe(regular.token);
+ });
+ it('picks the same outing with who they know read before the transaction (the campus action)',async()=>{
+  const [a,b,k,l,d]=[await person('Ana'),await person('Bea'),await person('Kai'),await person('Lu'),await person('Dev')],listing=await event();
+  await group('Team 4',a,b,k,l);await timesWith(a,d,6);
+  await imIn(t.db,b,listing,NOW);await imIn(t.db,k,listing,NOW);await imIn(t.db,l,listing,NOW);
+  const regular=await imIn(t.db,d,listing,NOW);
+  expect((await imIn(t.db,a,listing,NOW,await rankingOf(t.db,a))).token).toBe(regular.token);
  });
  it('on an even score, joins the one holding more people they know',async()=>{
   // Dev scores 1 + 1; Bea and Kai score 1 each.

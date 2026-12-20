@@ -23,6 +23,8 @@ export type Deal = { slug: string; title: string; startsAt: string;
   passArt?: { fabric: string; bow: string };
   /** The venue's picture; without one the map takes its place. */
   photo?: string; area: string;
+  /** The same picture at the size of a ticket's cover (860 wide), for the campus card and its side panel; the page itself keeps `photo`. */
+  cover?: string;
   /** The picture a sent link shows in WhatsApp and Messages: a 1200x630 JPEG under 300 KB (WhatsApp shows no WebP and nothing bigger). */
   share?: string;
   /** The host's own logo, square, in place of their initial. */
@@ -43,7 +45,7 @@ export const DEALS: Record<string, Deal> = {
     at: [40.7586086, -73.9528404],
     area: 'Roosevelt Island',
     // The night's own artwork (chatgibbity-hero.png), widened to 5:2 with stretched fabric so a phone's crop keeps it all.
-    photo: '/deal/granny-annies.webp', share: '/deal/granny-annies-share.jpg',
+    photo: '/deal/granny-annies.webp', cover: '/deal/granny-annies-card.webp', share: '/deal/granny-annies-share.jpg',
     organizer: 'Stephen',
     host: 'Stephen Fang',
     about: "End the semester with Cornell Tech at Granny Annie's, any time from 12 to 4pm on Saturday. Anyone can come: say you're in, show your code at the bar, and Granny Annie's house drafts are $6 for you all afternoon.",

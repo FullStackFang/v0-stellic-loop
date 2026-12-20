@@ -2,7 +2,7 @@
 
 import '@/app/c/wants.css';
 import Link from 'next/link';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
 import type { Ask, IntentRow, PlanView } from '@/lib/campus/intents';
 import type { Fields } from '@/lib/campus/intent-reader';
 import { againAction, answerPlanAction, joinWantAction, postWantAction, readWantAction, stayAction, type WantRead, type WantResult } from '@/app/c/want-actions';
@@ -76,13 +76,14 @@ function AskCard({ ask, slug }: { ask: Ask; slug: string }) {
 
 /** One want on the list: how many are in, its title and tags, and "I'm in". The row opens its page. */
 export function WantRow({ row, slug, signIn }: { row: IntentRow; slug: string; signIn?: string }) {
-  const { busy, message, run } = usePress(signIn), [inNow, setIn] = useState(false), mine = row.mine || inNow;
+  // "I'm in" shows at once (`inNow`), while the press goes; if it does not go through, it falls back and says why.
+  const { busy, message, run } = usePress(signIn), [kept, setIn] = useState(false), [inNow, show] = useOptimistic(kept), mine = row.mine || inNow;
   return <div className="cs-w-want"><span className="cs-w-count"><b>{row.count + (inNow && !row.mine ? 1 : 0)}</b><small>in</small></span>
     <Link className="t" href={wantHref(slug, row.id)} style={{ color: 'inherit', textDecoration: 'none' }}><h3>{row.title}</h3>
       <span className="cs-w-meta">{row.tags.map(tag => <span key={tag} className="cs-w-tag">@{tag}</span>)}{row.plansAhead ? plural(row.plansAhead, 'plan ahead', 'plans ahead') : 'No plan yet'}</span></Link>
     {mine ? <Link className="cs-w-pill sm on" href={wantHref(slug, row.id)}>You’re in</Link>
       : signIn ? <Link className="cs-w-pill sm go" href={signIn}>I’m in</Link>
-      : <button className="cs-w-pill sm go" disabled={busy} onClick={() => run(() => joinWantAction(row.id), () => setIn(true))}>I’m in</button>}
+      : <button className="cs-w-pill sm go" disabled={busy} onClick={() => run(() => { show(true); return joinWantAction(row.id); }, () => setIn(true))}>I’m in</button>}
     {message && <span className="cs-w-sr" role="alert">{message}</span>}
   </div>;
 }

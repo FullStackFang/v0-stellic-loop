@@ -7,7 +7,7 @@ import { db } from '@/lib/db';
 import { CampusError } from '@/lib/campus/errors';
 import { readLine } from '@/lib/campus/line';
 import { findCampus, findListing } from '@/lib/campus/listings';
-import { checkIn, imIn, invite, joinByToken, leave, outingByToken, uninvite } from '@/lib/campus/outings';
+import { checkIn, imIn, invite, joinByToken, leave, outingByToken, rankingOf, uninvite } from '@/lib/campus/outings';
 import { cantGoWith, goWith } from '@/lib/campus/intents';
 import { customFace } from '@/lib/campus/animals';
 import { keepPicture, makeCustomFace, makeFromBase, retryCustomFace, useCustomFace } from '@/lib/campus/custom-face';
@@ -55,7 +55,8 @@ async function onMyCampus(viewer: CampusViewer, listingId: string) {
 
 /** "I'm in", and "Register me" on a feed event. */
 export async function imInAction(listingId: string): Promise<ActResult> {
-  return act(async viewer => { await onMyCampus(viewer, listingId); await imIn(db(), viewer.personId, listingId); });
+  // Who the person knows only ranks which group they are put in, so it is read beside the campus check, before the transaction.
+  return act(async viewer => { const [, ranking] = await Promise.all([onMyCampus(viewer, listingId), rankingOf(db(), viewer.personId)]); await imIn(db(), viewer.personId, listingId, undefined, ranking); });
 }
 /** Go with people on a feed event, at the person's own number (openspec events-across-cornell, design D5); its family is checked there. */
 export async function goWithAction(listingId: string, min: number): Promise<ActResult> {

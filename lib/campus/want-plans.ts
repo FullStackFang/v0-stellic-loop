@@ -33,3 +33,15 @@ export async function eventWantListings(q: Q, listingIds: readonly string[]): Pr
   const { rows } = await q.query<{ id: string }>('select from_listing as id from campus_intent where from_listing=any($1::uuid[])', [listingIds]);
   return new Set(rows.map(row => row.id));
 }
+
+/**
+ * For one listing, the two questions above at once: whether it is a plan on a want (`plan`) and whether it is an event
+ * someone pressed Go with on (`event`). One statement in place of two, for "I'm in", which asks both inside its transaction.
+ */
+export async function wantKinds(q: Q, listingId: string): Promise<{ plan: boolean; event: boolean }> {
+  const intents = await intentsReady(q), events = await there(q, 'events_across_cornell_from_listing', "select exists(select 1 from information_schema.columns where table_name='campus_intent' and column_name='from_listing') as ok");
+  if (!intents && !events) return { plan: false, event: false };
+  const { rows: [row] } = await q.query<{ plan: boolean; event: boolean }>(`select ${intents ? `exists(select 1 from campus_intent_plan ip${events ? ' join campus_intent i on i.id=ip.intent_id and i.from_listing is null' : ''} where ip.listing_id=any($1::uuid[]))` : 'false'} as plan,
+    ${events ? 'exists(select 1 from campus_intent where from_listing=any($1::uuid[]))' : 'false'} as event`, [[listingId]]);
+  return { plan: !!row?.plan, event: !!row?.event };
+}

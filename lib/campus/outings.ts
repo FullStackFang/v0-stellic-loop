@@ -7,7 +7,7 @@ import { knownTo, timesOut } from './knows';
 import { logStep } from './plan-steps';
 import { metres } from './sections';
 import { checkInOpen, endOf } from './time';
-import { eventWantListings, wantPlanListings } from './want-plans';
+import { wantKinds } from './want-plans';
 
 // An outing is one group's visit to one event (design D6). Saying "I'm in" or "Register me" puts a person in one.
 // The people in the same outing are the group a reward counts. A person is in at most one outing per event.
@@ -70,22 +70,36 @@ const sweep = (q: Q, outingId: string) =>
   q.query('delete from campus_outing o where o.id=$1 and not o.open_to_anyone and not exists(select 1 from campus_outing_member m where m.outing_id=o.id)', [outingId]);
 
 /**
+ * Who the person knows and how often they have been out with each: only which existing outing "I'm in" puts them in
+ * (pickOuting) is ranked by these, nothing it refuses or writes. So a caller may read them before the transaction, from
+ * the pool and beside its own reads, and pass them in; the transaction then has two statements fewer.
+ */
+export type Ranking = { known: { has(id: string): boolean }; times: ReadonlyMap<string, number> };
+export async function rankingOf(q: Q, personId: string): Promise<Ranking> {
+  const [known, times] = await Promise.all([knownTo(q, personId), timesOut(q, personId)]);
+  return { known, times };
+}
+
+/**
  * "I'm in", and "Register me" for a feed event (recorded in Loopd only, marked as registered).
  * Pressing it again changes nothing. Returns the share token of the outing the person is now in.
  */
-export async function imIn(db: Db, personId: string, listingId: string, now: Date = new Date()): Promise<{ token: string; joined: boolean }> {
-  return db.tx(q => imInWith(q, personId, listingId, now));
+export async function imIn(db: Db, personId: string, listingId: string, now: Date = new Date(), ranking?: Ranking): Promise<{ token: string; joined: boolean }> {
+  return db.tx(q => imInWith(q, personId, listingId, now, ranking));
 }
-/** "I'm in" inside a transaction the caller holds: the assistant's Join button marks its code used in the same one. */
-export async function imInWith(q: Q, personId: string, listingId: string, now: Date = new Date()): Promise<{ token: string; joined: boolean }> {
+/** "I'm in" inside a transaction the caller holds: the assistant's Join button marks its code used in the same one. Without `ranking` it is read here. */
+export async function imInWith(q: Q, personId: string, listingId: string, now: Date = new Date(), ranking?: Ranking): Promise<{ token: string; joined: boolean }> {
   const listing = await hold(q, listingId, now), outings = await outingsOn(q, [listingId]);
   const { rows: invites } = await q.query<{ id: string }>('select outing_id as id from campus_invite where invitee_id=$1 and outing_id=any($2::uuid[])', [personId, outings.map(outing => outing.id)]);
-  const picked = pickOuting(outings, personId, await knownTo(q, personId), new Set(invites.map(row => row.id)), await timesOut(q, personId));
+  const { known, times } = ranking ?? { known: await knownTo(q, personId), times: await timesOut(q, personId) };
+  const picked = pickOuting(outings, personId, known, new Set(invites.map(row => row.id)), times);
   if (picked.mine) return { token: picked.outing!.token, joined: false };
+  // Both asked in one statement (wantKinds), read after the hold like the rest.
+  const wants = await wantKinds(q, listingId);
   // A plan on a want is joined by answering on the want, where each person's conditions are kept (openspec conditional-intents).
-  if ((await wantPlanListings(q, [listingId])).size) throw new CampusError('Answer on the want: you go when enough people can at your terms.');
+  if (wants.plan) throw new CampusError('Answer on the want: you go when enough people can at your terms.');
   // An event people go with (openspec events-across-cornell, design D6) is joined by Go with, with the person's own number.
-  if ((await eventWantListings(q, [listingId])).size) throw new CampusError('Press Go with on this event: you go when enough people are in at your number.');
+  if (wants.event) throw new CampusError('Press Go with on this event: you go when enough people are in at your number.');
   const outing = picked.outing ?? (await q.query<{ id: string; listingId: string; token: string }>('insert into campus_outing(listing_id,token,started_by) values($1,$2,$3) returning id,listing_id as "listingId",token', [listingId, newToken(), personId])).rows[0];
   await add(q, outing, personId, listing.origin === 'feed');
   return { token: outing.token, joined: true };

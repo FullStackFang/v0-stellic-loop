@@ -45,14 +45,19 @@ export default async function GroupsPage() {
   } catch {
     return <section className="lt-editor"><h1>Groups unavailable</h1><p role="alert">Your access may have changed. Reload to try again.</p></section>;
   }
+  const ownerAllowed = mayStartTopLevel(principal), listed = groups;
   // What waits on the person in each group, from the bar's own read (shared within the page view): those groups come first.
-  const waits = new Map(((await onYouRead().catch(logged('groups: onYouRead', null)))?.mine ?? []).map(group => [group.id, group.on] as const));
+  // The pictures, the invitations' previews and the archived groups need only the groups and invitations, not what waits,
+  // so they are read beside it and not after it. Putting the waiting groups first changes only their order, never which they are.
+  const [onYou, pictures, previewed, archived] = await Promise.all([onYouRead().catch(logged('groups: onYouRead', null)),
+    groupPictureMap(db(), listed.map(group => group.loopId)),
+    Promise.all(invitations.map(async each => [each.id, await joinPreview(db(), principal, each).catch(logged('groups: joinPreview', null))] as const)),
+    // The archived groups this person may restore. Read only for someone who runs a group; a failure leaves the page without the list.
+    ownerAllowed || listed.some(group => group.canStart) ? listArchivedGroups(db(), principal).catch(logged('groups: listArchivedGroups', [] as ArchivedGroup[])) : [] as ArchivedGroup[]]);
+  const waits = new Map((onYou?.mine ?? []).map(group => [group.id, group.on] as const));
   groups = waitingFirst(groups, waits);
-  const ownerAllowed = mayStartTopLevel(principal), pictures = await groupPictureMap(db(), groups.map(group => group.loopId));
   const [invite, ...moreInvites] = invitations;
-  const previews = new Map(await Promise.all(invitations.map(async each => [each.id, await joinPreview(db(), principal, each).catch(logged('groups: joinPreview', null))] as const)));
-  // The archived groups this person may restore. Read only for someone who runs a group; a failure leaves the page without the list.
-  const archived: ArchivedGroup[] = ownerAllowed || groups.some(group => group.canStart) ? await listArchivedGroups(db(), principal).catch(logged('groups: listArchivedGroups', [])) : [];
+  const previews = new Map(previewed);
   // One way to start a group, for anyone with a verified email or an owner or organizer of any group: the start page.
   const create = (ownerAllowed || groups.some(group => group.canStart)) && <Link className="lp-btn lp-create" href="/groups/new">Start a group<Arrow /></Link>;
   // Someone who may start a group and has none yet: starting one is the page, not a link at the bottom of it.
