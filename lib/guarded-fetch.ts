@@ -8,7 +8,7 @@ export type Fetched =
   | {ok: false; reason: 'refused'}
   | {ok: false; reason: 'gone'}
   | {ok: false; reason: 'failed'};
-export type GuardDeps = {fetch?: typeof fetch; lookup?: (host: string) => Promise<string[]>; accept?: string};
+export type GuardDeps = {fetch?: typeof fetch; lookup?: (host: string) => Promise<string[]>; accept?: string; agent?: string};
 
 export const FETCH_LIMITS = {ms: 15_000, bytes: 5_000_000, redirects: 3} as const;
 
@@ -85,7 +85,7 @@ async function readText(res: Response, signal: AbortSignal): Promise<string | nu
 export async function guardedFetch(url: string, guard: Guard, deps: GuardDeps = {}): Promise<Fetched> {
   const doFetch = deps.fetch ?? fetch;
   const lookup = deps.lookup ?? lookupAll;
-  const headers = {'user-agent': 'Mozilla/5.0 (compatible; event-reader)', accept: deps.accept ?? 'text/html,application/xhtml+xml'};
+  const headers = {'user-agent': deps.agent ?? 'Mozilla/5.0 (compatible; event-reader)', accept: deps.accept ?? 'text/html,application/xhtml+xml'};
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), FETCH_LIMITS.ms);
   try {

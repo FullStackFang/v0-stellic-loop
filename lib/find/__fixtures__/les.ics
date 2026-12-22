@@ -1,0 +1,53 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//LES Ecology Center - ECPv6.18.7//NONSGML v1.0//EN
+X-WR-CALNAME:LES Ecology Center
+BEGIN:VTIMEZONE
+TZID:America/New_York
+BEGIN:STANDARD
+TZOFFSETFROM:-0400
+TZOFFSETTO:-0500
+TZNAME:EST
+DTSTART:20261101T060000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261226T100000
+DTEND;TZID=America/New_York:20261226T120000
+UID:1001-1@www.lesecologycenter.org
+SUMMARY:Street Tree Care
+DESCRIPTION:Help look after the trees on Avenue B. Tools and gloves provided.
+URL:https://www.lesecologycenter.org/calendar/street-tree-care/2026-12-26/
+LOCATION:East River Park\, Montgomery St\, New York\, NY\, 10002\, United States
+ATTACH;FMTTYPE=image/jpeg:https://www.lesecologycenter.org/wp-content/uploads/trees.jpg
+GEO:40.7112;-73.9775
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261227T080000
+DTEND;TZID=America/New_York:20261227T170000
+UID:1002-1@www.lesecologycenter.org
+SUMMARY:Union Square Compost Drop-Off
+URL:https://www.lesecologycenter.org/calendar/union-square/2026-12-27/
+LOCATION:Union Square Greenmarket\, New York\, NY
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20270102
+DTEND;VALUE=DATE:20270103
+UID:1003-1@www.lesecologycenter.org
+SUMMARY:Mulchfest
+STATUS:CANCELLED
+URL:https://www.lesecologycenter.org/calendar/mulchfest/2027-01-02/
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261201T100000
+DTEND;TZID=America/New_York:20261201T120000
+UID:1004-1@www.lesecologycenter.org
+SUMMARY:Already over
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20270601T100000
+DTEND;TZID=America/New_York:20270601T120000
+UID:1005-1@www.lesecologycenter.org
+SUMMARY:Too far ahead
+END:VEVENT
+END:VCALENDAR
