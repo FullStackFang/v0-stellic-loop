@@ -31,7 +31,7 @@ The look and words are fixed by `public/demo/mockups-pay-if-it-goes.html`. Its c
 
 **D4. Reaching the number charges every saved card.** The join that brings the count of tickets with a saved card to `need` marks the outing as going (`went_at`) inside its transaction, and the charges are made straight after it, one payment per ticket on the group's account, with no application fee. Each ticket's state is written from Stripe's own answer to that call: `paid` or `failed`. Nothing waits for a webhook, which the project has not registered yet.
 
-**D5. Once only.** `went_at` is set by one statement that only one transaction can win. Each charge carries an idempotency key made of the outing and the person, and a ticket already `paid` is never charged again. If the process stops between marking and charging, the scheduled sweep (D7) finishes the tickets still waiting. As built the key also carries the saved card's id, so a person who pays again with a new card after a refusal is not answered with the old refusal.
+**D5. Once only.** `went_at` is set by one statement that only one transaction can win. Each charge carries an idempotency key made of the outing and the person, and a ticket already `paid` is never charged again. If the process stops between marking and charging, the scheduled sweep (D7) finishes the tickets still waiting. As built the key also carries the saved card's id, so a person who pays again with a new card after a refusal is not answered with the old refusal. While a ticket holds a saved card, another card is turned away, so two open sheets are never two charges.
 
 **D6. Counting.** On an outing with cards on, a ticket counts toward the number only while its card is saved. The organizer's own ticket counts without a card: they are the one being paid.
 
@@ -39,7 +39,7 @@ The look and words are fixed by `public/demo/mockups-pay-if-it-goes.html`. Its c
 
 **D8. After it goes.** Someone who joins after `went_at` (up to `most`) pays as they join, in the same sheet, with an ordinary payment. Stepping out is closed, as it is today once an outing is booked: the organizer refunds from their page, whole, as Loopd Pay refunds dues. As built the later joiner gives the card in the same sheet and it is charged at once by the same path as everyone else's, so there is one way a card is charged.
 
-**D9. Stepping out, and changes.** Before it goes, stepping out forgets the card at Stripe and frees the ticket, and so does the organizer changing the price, number or time, or calling the outing off.
+**D9. Stepping out, and changes.** Before it goes, stepping out forgets the card at Stripe and frees the ticket, and so does the organizer changing the price, number or time, or calling the outing off. Cards given on old terms are handed back in the same transaction as the change. An outing is not called off while a card is paid or still to be charged: the organizer is told to wait, then refund. Checked by the skill `verify-card-charges`.
 
 **D10. A failed card.** The ticket is `failed`; the person still holds it. The organizer sees "Not paid" and "Ask again", which marks the ticket so the member's page opens on "Your card did not go through" with the sheet to pay now. Nothing is retried on its own.
 

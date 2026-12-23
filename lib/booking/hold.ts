@@ -8,7 +8,7 @@ import { report } from '../errors/logged';
 import { accountOf, payReady } from '../pay/pay';
 import type { HoldApi } from '../pay/hold-api';
 import { bookingReady, type Who } from './booking';
-import { cardColumns } from './card-on';
+import { cardColumns, release } from './card-on';
 import { bookTotal } from './fee';
 
 // Pay only if it goes (openspec pay-if-it-goes; public/demo/mockups-pay-if-it-goes.html). On an outing that asks for a
@@ -40,10 +40,6 @@ const time = (value: string | Date | null) => value ? new Date(value).getTime() 
 /** The time to decide by passed before the number was reached. */
 const lapsed = (f: Facts, now: Date) => f.card && !f.wentAt && (!!f.lapsedAt || (time(f.decideAt) ?? Infinity) <= now.getTime());
 const others = async (q: Q, bookingId: string, organizerId: string) => (await q.query<{ n: number }>('select count(*)::int as n from booking_ticket where booking_id=$1 and left_at is null and person_id<>$2', [bookingId, organizerId])).rows[0].n;
-
-/** A ticket whose card was given on other terms than the outing's now (design D3, D9) is handed back: its holder is asked again. */
-const release = (q: Q, bookingId: string) => q.query(`update booking_ticket t set left_at=now() from booking b where b.id=t.booking_id and t.booking_id=$1 and t.left_at is null and t.card_state='saved' and b.went_at is null
-  and (not b.card or t.held_cents is distinct from b.price_cents or t.held_need is distinct from b.need or t.held_by is distinct from b.decide_at)`, [bookingId]);
 
 export type PayGroup = { orgId: string; loopId: string; name: string };
 /** The groups this person owns or organizes whose Loopd Pay can take payments: where an outing's money may land (design D1). */
@@ -170,6 +166,8 @@ export async function saveCard(db: Db, who: Who, bookingId: string, sessionId: s
     if (!f.card || lapsed(f, now)) return `It did not reach ${f.need} in time, so it is not going ahead. Nothing was charged.`;
     if (got.metadata.cents !== String(f.priceCents) || got.metadata.need !== String(f.need) || got.metadata.by !== String(time(f.decideAt))) return 'The outing changed while you were giving your card. Press I\'m in again.';
     if (!holds && f.most !== null && await others(q, bookingId, '00000000-0000-0000-0000-000000000000') >= f.most) return `It's full: ${f.most} have tickets.`;
+    // Two sheets open at once: the first card may be on its way to being charged, so another never takes its place.
+    if (holds && mine.state === 'saved') return 'You are in already, with another card. This one was not kept.';
     const held = [got.customer, card, got.last4, f.priceCents, f.need, f.decideAt];
     if (mine) await q.query(`update booking_ticket set left_at=null,joined_at=case when left_at is null then joined_at else now() end,way=null,back=null,back_at=null,asked_at=null,stripe_pay=null,paid_cents=null,
       stripe_customer=$3,stripe_card=$4,card_last4=$5,card_state='saved',held_cents=$6,held_need=$7,held_by=$8 where booking_id=$1 and person_id=$2`, [bookingId, who.personId, ...held]);

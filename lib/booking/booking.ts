@@ -8,7 +8,7 @@ import { there } from '../campus/there';
 import { validTimezone, zoned } from '../campus/time';
 import { readAmount, venmoPayLink } from '../dues/dues';
 import { facesOf } from '../when/faces';
-import { cardOn } from './card-on';
+import { cardColumns, cardOn, chargesStand, release } from './card-on';
 
 // Group booking (openspec group-booking, public/demo/mockups-climb-booking.html). One outing at a venue with a group
 // price: I'm in gives a ticket, the organizer books and pays the venue for everyone, then each holder pays the organizer
@@ -133,17 +133,26 @@ export async function updateBooking(db: Db, who: Who, bookingId: string, input: 
     const row = await outing(q, bookingId, true);
     organizer(row, who);
     if (row.bookedAt && plan.priceCents !== row.priceCents) throw new CampusError('It is booked, so the price stays as it is.');
+    if (plan.priceCents !== row.priceCents && (await cardOn(q, bookingId)).went) throw new CampusError('Cards were charged, so the price stays as it is.');
     if ((plan.waiver ?? '') !== (row.waiver ?? '') && (await q.query('select 1 from booking_waiver where booking_id=$1 limit 1', [bookingId])).rows.length)
       throw new CampusError('Someone has signed the waiver, so its words stay as they are.');
     if (plan.most !== null && plan.most < await holding(q, bookingId)) throw new CampusError('More people than that already have tickets.');
     await q.query(`update booking set title=$2,venue=$3,place=$4,starts_at=$5,tz=$6,minutes=$7,price_cents=$8,usual_cents=$9,need=$10,most=$11,includes=$12,venmo=$13,zelle=$14,cash=$15,venue_email=$16,waiver=$17,perk=$18,punch_every=$19 where id=$1`,
       [bookingId, plan.title, plan.venue, plan.place, plan.startsAt.toISOString(), plan.tz, plan.minutes, plan.priceCents, plan.usualCents, plan.need, plan.most, plan.includes, plan.venmo, plan.zelle, plan.cash, plan.venueEmail, plan.waiver, plan.perk, plan.punchEvery]);
+    // In the same step as the change, so no join can count a card that was given on the old terms.
+    if (await cardColumns(q)) await release(q, bookingId);
   });
 }
 
-/** The organizer calls it off. Tickets, waivers and all go with it from every page. */
+/** The organizer calls it off. Tickets, waivers and all go with it from every page. Not while a card payment stands or is on its way: a gone outing cannot be refunded. */
 export async function cancelBooking(db: Db, who: Who, bookingId: string): Promise<void> {
-  await db.tx(async q => { organizer(await outing(q, bookingId, true), who); await q.query('update booking set cancelled_at=now() where id=$1', [bookingId]); });
+  await db.tx(async q => {
+    organizer(await outing(q, bookingId, true), who);
+    const stands = await chargesStand(q, bookingId);
+    if (stands === 'saved') throw new CampusError('Cards are being charged right now. Try again in 15 minutes, and refund everyone who paid first.');
+    if (stands) throw new CampusError('Refund everyone who paid by card first, then call it off.');
+    await q.query('update booking set cancelled_at=now() where id=$1', [bookingId]);
+  });
 }
 
 /** I'm in: a ticket with the next spot number (D2). Pressing it again changes nothing. */
