@@ -1,192 +1,122 @@
 ## Context
 
-The repo already reads calendar feeds, tags events with a small model, ranks events against a person's kept interests, records wants, and sends mail through an outbox. All of it is keyed to a school campus: a person with no school has no campus, and every feed, event, tag and want carries a `campus_id`.
+The first version of this change asked questions, kept lists and wants, and sent a weekly email. On 2026-12-22 and 23 the founder turned it into something smaller and faster. His words, which bind this work:
 
-The founder decided Find gets its own design, fitted to its use, and shares only code with the campus side. He also decided the school gate stays, that every search is a want, that interests are learned and never picked from a list, and that a curated short list matters more than an exhaustive one.
+- "share and show interest and then sort of go or not and that's it"; "a last minute thing, not a planned ahead of thing. Go now or tomorrow". Otherwise things stall.
+- Fill the night "with some proposals like study at so and so or boardgame night".
+- A photo is not for sharing; it is "a way to check in, like a selfie upload". The album stays in the back pocket.
+- Parks alone feel empty. "Luma, Partiful, Eventbrite, CampusGroups, all of it", and mailing lists. In his own city and when he travels.
 
-Feed research on 2026-12-22 fetched every source named here. Its findings that shape this design:
+What was found on 2026-12-23 by opening each source:
 
-- NYC Parks is the largest source (about 430 events per two weeks) and is a data file, not a calendar file. Coordinates are on every event.
-- Sites on the common events plugin cap their calendar file at 30 events, while their data address holds everything (Prospect Park: 30 against 491).
-- Place text is usually a venue name with no borough. Coordinates are better filled than addresses.
-- Cornell publishes almost nothing for New York. Cornell Tech's student calendar hides 34 of 43 locations behind sign-in.
-- The Parks site's robots file disallows the folder its events file sits in. The developer terms could not be opened.
-- All three public library systems refuse automated reading.
+| Source | Found | Terms |
+|---|---|---|
+| Luma | A calendar feed per city, documented at help.luma.com/p/ical-syncing. New York 31 upcoming, London 34, Austin 11, Lisbon 6, in Christmas week, nearly all with coordinates. A curated list, not all of Luma. Many work events | No republishing without written permission "except … bona fide uses of the Service through our publicly supported interfaces"; images may not be reused as stand-alone files |
+| Eventbrite | Official connection reads only accounts whose owner consents; past events may not be stored | "You agree not to scrape, crawl, or employ any automated means to extract data from the Sites" |
+| Partiful | Public city pages exist; no feed or connection found | Forbids "data mining, robots, scraping, or similar data gathering or extraction methods" |
+| CampusGroups | Schools and clubs publish feeds; many places are hidden behind sign-in | Content may not be reused "for commercial purposes" without written permission |
+| Cornell calendar, New York | The feed answers and holds no events (winter break) | Published feed |
+| The Skint | A public feed with dense, dated listings that suit this use | No terms page found |
+| Nonsense NYC | Email only | Not read |
+| NYC Parks | About 430 events per two weeks, with coordinates | Robots file disallows the folder; developer terms not yet read |
 
-Standing rules from the founder that bind this work: a clickable mockup before any screen is built; every clickable thing is a pill; no bare floating text; no scroll bars; no dashed lines; ranking stays silent; work lands on local `main` only; no Docker; affected tests only; no build to check data work.
+These are readings of public pages, not legal advice.
+
+Standing rules: a clickable mockup before any screen; every clickable thing is a pill; no bare floating text; no scroll bars; no dashed lines; ranking stays silent; no emoji; local `main` only; no Docker; affected tests only; no build to check data work.
 
 ## Goals / Non-Goals
 
-**Goals:**
+**Goals:** something worth sending every night; an answer in two taps with no account; a true count of links that became nights out; a second city without new code.
 
-- The founder can search real New York events on `/find` as soon as the first sources are read.
-- The short list is good enough to trust: few results, all real, upcoming and correctly dated.
-- Every search is kept as a structured record that later work can learn from.
-- Sources are always distinguishable, and a source can be added, paused or turned down without code.
-- The whole thing can be removed by dropping `find_*` tables and two folders.
-
-**Non-Goals:**
-
-- Replacing the campus screen, its search box, its feeds or its wants.
-- Searching the live web at the moment of asking.
-- Knowing whether a person actually went.
-- Sending any mail before the delivery milestone.
+**Non-Goals:** completeness; planning ahead; proving attendance beyond doubt; the live web at the moment of asking; everything under Later in the proposal.
 
 ## Decisions
 
-### D0. The chosen direction (2026-12-22)
+### D0. The look
+`public/demo/mockups-tonight.html` is the working reference for the three, the chat card, in or not, and "I'm here". `public/demo/mockups-find-3.html` (approved 2026-12-22) is the reference for the questions and the wall behind "None of these". The tonight mockup is not approved yet, and still shows the album; task 1.3 corrects it. From both, to keep: everything on one screen on phone and laptop, real photographs only, nothing overlaps a card's edge, a control never moves the page when it changes, a new answer never redraws the wall.
 
-The founder picked "The bear and the wall" in `public/demo/mockups-find-3.html` ("this looks fun and i like it lets do this"), after turning down a search box and combining two later directions. The mockup is the reference for layout, wording and movement; its nine views are the states to build. What he asked for along the way, and which the build must keep:
-
-- It must read as "help me find things", by asking, as ESAI does, in Loopd's own look.
-- One centred column. Nothing overlaps the edge of a card. No empty side areas.
-- A new answer never redraws the wall; only what no longer fits leaves.
-- Pictures first, few picks, and real photographs only.
-- All picks on one screen, laptop and phone.
-- Every event on the wall opens at any point.
-- Names on tiles always come with dates.
-- Saving, calendar, following and a list are part of it.
-- People you know show on events; names are off until the person says otherwise.
-
-Made up in the mockup and real only when built: the people, the reply to "Ask to go", sign-in, email and the live calendar.
-
-### D1. Own tables, shared code
-
-New tables, all prefixed `find_`. No `campus_id` on any of them.
+### D1. Tables
+All `find_*`, no `campus_id`.
 
 | Table | Holds |
 |---|---|
-| `find_source` | name, kind (`ics`, `parks`, `tribe`, `localist`, `luma`), url, audience (`public` or a school slug), home borough and coordinates, tier (`city`, `institution`, `organization`), weight, on/off, terms note, last read time, last result, event count |
-| `find_event` | title, start, end, all-day, place name, address, lat, lon, borough, neighbourhood, short description, link to the original, cancelled time, gone time, first seen, last seen, origin (`source` or `member`), added by, approved time, hidden time, starred time, picture address, whether the picture is a photograph, host name |
-| `find_event_source` | event, source, the source's own id, link. One event may have several rows |
-| `find_event_reading` | event, tags, judgement, model or rule, text hash, corrected-by-hand flag |
-| `find_want` | person, answers, first words, current reading (what, when, where, tags), condition ("someone to go with"), open or closed, created, last asked |
-| `find_want_turn` | want, words, reading after this turn, results shown |
-| `find_add` | person, event, saved time, hidden-here flag |
-| `find_person` | person, show my name (empty until asked, then yes or no), calendar address token |
-| `find_follow` | person, host name, source |
-| `find_ask` | event, asker, asked, sent time, answer, answered time |
-| `find_phrase` | normalised words, question, reading, model or rule, times seen. No person |
-| `find_learned_hidden` | person, item |
-| `find_shown_long` | person, event, week (D7) |
-| `find_click` | person, event, time |
+| `find_source` | name, kind, url, city, time zone, audience, tier, borough (New York only), weight, on/off, terms note, public-use permission date, last read and result |
+| `find_event`, `find_event_source`, `find_event_reading` | as built in 2.1, plus the reading: tags, work event, needs registration, judgement, by model or rule, by hand |
+| `find_plan` | token, event or idea, what, city, start, end, place, what someone brings, sender's name, sender's person if signed in, device key hash, created |
+| `find_answer` | plan, first name, person if signed in, device key hash, in or not, answered, here time, who marked them |
+| `find_selfie` | plan, picture bytes, taken by, taken time |
+| `find_shown` | idea or event, day, city, shown count, sent count. No person |
+| `find_phrase` | normalised words, question, reading, by model or rule. No person (6.3) |
 
-*Why not one more campus:* the campus tables assume a school owns everything, and `addCampus` requires an email domain. The founder asked for a design fitted to the use. *Alternative considered:* a "New York" campus row; rejected for that reason, and because wants on the campus side need a dated plan.
+The migration of 2.1 has not been run, so its file is changed in place rather than followed by a second one.
 
-### D2. One reader per format, one shape out
+*Not reused:* `campus_outing`. It belongs to a campus listing and needs an account; its rules differ (no "gone at the start"). Its preview and check-in code is read as a pattern.
 
-Each format has a small reader that returns the same event shape. `ics` reuses `parseFeed`. `tribe` reads the plugin's data address page by page. `localist` reads the calendar system's data address with a location filter. `parks` reads the Parks file. `luma` is `ics` with the link taken from the first description line.
+### D2. One reader per format
+Each reader returns the shape in `lib/find/read.ts`. `luma` is `ics` with the city's feed address, the link taken from the first description line, and pictures dropped. `campusgroups` is `ics` with a school as audience. `tribe`, `localist` and `parks` as first planned. All go through `lib/guarded-fetch.ts`, once a day, with Loopd's name and contact address.
 
-All fetching goes through `lib/guarded-fetch.ts` with a user agent naming Loopd and a contact address from `CONTACT_EMAIL`. Each source is read once a day; a source may declare a longer gap. A failed read records the error, keeps the old events and waits for the next day.
+An address on partiful.com or eventbrite.com is refused as a source, in one place (`addSource`), and never fetched by `find-publish`.
 
-*Alternative considered:* calendar files only. Rejected: it loses Parks and caps most museums at 30 events.
+*Existing behaviour elsewhere:* group event links and the extension already read a single Eventbrite page a member brings. This change does not touch them; the founder is told, because the terms above bear on them too.
 
-### D3. Repeats and the same event twice
+### D3. The same event twice, repeats
+As first planned: same source id; across sources, matching title, start within 15 minutes, place within 150 metres or the same name. The matcher is lifted from `eventFor` in `lib/campus/agent.ts` into a shared pure function.
 
-Every feed researched publishes repeats as separate instances, so `RRULE` expansion is written for `ics` only, bounded to 60 days ahead, and tested against a sample file in the repo.
+### D4. City and place
+A source has a city and a zone; its events take them. A city is a constant in `lib/find/cities.ts`: name, zone, centre. The city file for New York's neighbourhoods is dropped from this change: a borough comes from the source, and an event's address says the rest.
 
-Within a source, the source's own id identifies an event. Across sources, two events are the same when the normalised title matches, the starts are within 15 minutes, and the place matches (same coordinates within 150 metres, or the same normalised place name). The event keeps a `find_event_source` row for each. The matcher is the logic of `eventFor` in `lib/campus/agent.ts`, lifted into a shared pure function.
-
-### D4. Location from coordinates
-
-A boundaries file for the city's neighbourhood areas is checked into `lib/find/data/`. A pure function tests which area a point falls in and returns borough and neighbourhood. An event with no coordinates takes the source's home borough and has no neighbourhood. A hidden location shows "Location on the event page".
-
-*Why no geocoding service:* the large feeds already carry coordinates, and a service is a dependency and a cost. *Alternative considered:* asking each person for a borough at sign-up; dropped, because "near Midtown" in a search or a "Near me" pill does the job.
+*Why no device location:* the city is enough for tonight, and asking for location at the door loses people.
 
 ### D5. Reading an event
+As first planned (small model, word rules when it fails, a hand correction sticks), plus two facts the choice needs: is it work, and does it need registration. Switch `FIND_READER_MODEL=on`.
 
-On arrival, and again only when its text changes, an event is read by the small model through the AI Gateway wrapper the campus readers use. It returns up to three free tags and a judgement: `good`, `weak` or `not an event`, from four checks (a real thing to turn up to, open to the public, a clear time, a clear place). Tags are merged with the same-word table so "run club" and "running" count together.
+### D6. Ideas and checked places
+`lib/find/data/ideas.json`: about 30 ideas, each with what to do, what someone brings, the kind of place, earliest and latest start, indoors or out, season, and a photograph we may use with its credit. `lib/find/data/places.json`: about 20 places near Cornell Tech and the Upper East Side, each with hours per weekday, whether a group may sit, who checked and when, and dates checked for holidays.
 
-When the model is off or fails, word rules give the tags and the judgement is `weak` unless title, time and place are all present. A hand correction is never overwritten by a later reading.
+Pairing is a pure function: ideas × places open for two hours from the start, inside the window, checked within 90 days.
 
-Switch: `FIND_READER_MODEL=on`, as with the other readers. The model is a constant in code, as elsewhere in the repo.
+*Why files:* the founder reviews them as a list, and they need no admin screen. They move to a table when someone other than us edits them. *Alternative:* the 100-odd places already on the campus map; rejected for now, because they hold no checked hours.
 
-### D6. Reading a person's words
+### D7. Choosing the three
+Candidates start later than now plus 30 minutes and before the end of tomorrow, in the city's day. Good events first, then ideas, each scored by how often it is sent and gets a yes (`find_shown`, `find_plan`, `find_answer`), then by a daily seed so the page is not the same every night but is the same all evening. No two of one kind. Work events only when asked for.
 
-Ready answers are fixed rules and cost nothing. Typed words go through four steps and stop at the first that answers:
+### D8. The link
+`/find/t/[token]`, 128 random bits, `noindex`. Its preview image and text are made from the plan. A device key in a cookie, stored only as a hash, lets a person change their own answer; losing it means answering again. Counting is under a lock on the plan, so two answers at once cannot both be "the first yes". States are worked out from the time and the answers, never stored: needs one more, on, happening, over, gone.
 
-1. The kept phrase list (`find_phrase`), matched after lower-casing and same-word merging.
-2. A small model hosted by Ollama, on the founder's existing plan (`OLLAMA_API_KEY`).
-3. The small model behind the AI Gateway wrapper, when the first is slow, down or over its limit.
-4. Plain matching against title, place and tags.
+The sender learns of the first yes by opening the link again. With no account and no phone number Loopd cannot tell them, and in practice the chat does. A message is a later choice.
 
-The model may only answer with tags, days and places from a fixed set, checked with the schema library already in the repo; anything else counts as a failure. A model answer is added to the phrase list, so the same words are free next time and the founder can correct it once for everyone. The words are kept without the person. A daily ceiling on model calls is a constant in code; past it, step 4 answers. A pasted link is recognised first and goes to publishing (D10).
+### D9. "I'm here" and the selfie
+Uses the phone's own camera or picture picker. The picture is shrunk in the browser to 800 pixels, stripped of its location data, sent once, and stored in the database as the group and event pictures are. A daily job deletes it after seven days. Marking others is by name; a marked person can undo it.
 
-### D7. Choosing the wall and the picks
+### D10. The inbox
+One address on a mail service that posts each email to `/api/find/inbox`, with its signature checked. Senders are matched to a member's address or a listed newsletter; the rest is dropped. The model is given the text and may answer only with a list of events in a fixed shape, so an email cannot instruct it. The email is not kept.
 
-Candidates are upcoming, not cancelled, not gone, not hidden, visible to this person's audience, and judged `good`. They are scored by fit to the reading, then by the person's learned items and networks, then by the source's weight, then by date. Between events that fit equally, one with a photograph goes first. When the person said they have nobody to go with, events saved by people in their networks go ahead of equal ones. A starred event goes first. There are at most three picks, and only events above a fit floor, so a thin week shows fewer.
-
-The wall is the same candidates before scoring, those with photographs first, up to about 40, so the page stays quick on a phone. Everything else is still reached by the answers.
-
-Pictures are shown from the source's own address and are not copied. A picture that fails to load falls back to the name-and-date tile.
-
-"This week for you" is the same selection with no answers: the next seven days, scored by learned items and networks. The weekly email uses it.
-
-An event running longer than seven days is left out of "This week for you" unless someone in the person's networks added it in the last seven days or it matches a learned item closely, and then it is shown in one week's list only. A `find_shown_long` row (person, event, week) records that it was shown.
-
-Scoring reuses the shape of `scoreParts` in `lib/campus/picks.ts`. Nothing on the page says why a result ranked where it did.
-
-### D8. A want and its thread
-
-A signed-in person's answers create a `find_want`; changing the picks adds a `find_want_turn`; "Start over" begins a new one. Signed out, answers and saves live in the browser and are written on sign-in in the same visit. A want is "still looking" while its last turn returned nothing above the floor and the person has not closed it.
-
-Two wants are similar when their readings share the same "what" after same-word merging and overlap in where and when. Similar wants are counted for the founder, and later shown to people as a count.
-
-### D9. Networks, names and asking
-
-A person's networks are their confirmed school (and its family, so the three Cornell campuses count together) and the groups they are in. Both are read from existing tables. One function answers "who may this viewer see on this event": the people who saved it, share a network with the viewer, have show-my-name on and have not hidden themself there. Everyone else is a number. The same function serves the wall, the panel, wants, ranking and asking, so no screen can show a name another would hide. It runs on the server; the page is never sent a hidden name.
-
-Names are off by default and asked about once, at the first save while signed in. *Alternative considered:* names on from the start; it fills up faster, but saving would publish a person's plans without their knowing.
-
-Asking someone gives away the asker's name even when they are only counted, so the button takes two presses and says who will see it. A no is never reported. Until the delivery milestone an ask appears only in the asked person's list; the email comes with D14.
-
-### D10. Publishing by link
-
-A pasted link is fetched once through the guarded fetcher and read for the event details a page publishes about itself. The repo already does this for group event links; that reader is reused. The event is shown back to confirm, then stored with origin `member`. It is visible to the adder and their networks at once, and to everyone when the founder approves it.
+*Which service:* the sender already in use (Resend) offers inbound mail; whether the founder's plan covers it is checked in 6.1.
 
 ### D11. The gate
+Admins only until 5.1. The link page opens to anyone holding a link an admin sent, so the first test can run before the page is public. A school's events use the existing `campus_person` row.
 
-The public part of `/find` opens for anyone. A school's sources and people need a school on the existing `campus_person` table. An approved request writes that row, so the existing check answers the question.
-
-*Changed on 2026-12-22:* Find was to be closed to anyone without a confirmed school. The chosen mockup shows picks before sign-in, so the school now guards only what belongs to the school. A request reuses `campus_school_ask` with a LinkedIn address added.
-
-Until the gate milestone, `/find` answers only to admins, by `isAdmin`.
-
-### D12. Admin lives at `/find/admin`
-
-The campus admin's tabs are per campus, so Find gets its own page with the same gate: Sources, Events, Wants, Requests, Numbers. Wants show words and readings grouped by similarity; the person is hidden until one want is opened.
-
-### D13. The test questions
-
-`lib/find/data/questions.json` holds the 15 questions. `scripts/find-questions.ts` runs each against the search function and writes the picks with source and date to the scratchpad. The comparison with Google and an assistant is done once by hand and recorded in this file's open questions.
-
-### D14. Clicks, then mail
-
-The button to the original page goes through `/api/find/go/[id]`, which records a `find_click` and redirects. Mail comes last: a weekly selection stored as a draft, approved in admin, sent through the existing sender and frame, with a one-click stop for this kind of mail.
+### D12. Permissions before the public opening
+Luma, each CampusGroups school and each newsletter carry a permission date on their source. A source without one is shown to admins only once the page is public. The letters are drafted in 5.1; the founder sends them.
 
 ## Risks / Trade-offs
 
-- **Parks terms are unverified** → the source is added switched off; task 2.3 reads the terms and the founder reviews before it is turned on. Without it the first week holds about 60 events, not 250.
-- **Cornell content is thin** → accepted. Cornell's value at first is the people line, and the founder adds club calendars by their address.
-- **Nobody you know is on it yet** → start with one group that already knows each other, the founder's own class, before opening wider. Below two, no number is shown.
-- **Sources without pictures** → a source with none feeds only typed searches at first; "does it come with good photos" is part of choosing a source.
-- **An open page invites automated use** → the daily ceiling on model calls (D6) bounds the cost, and signed-out visitors get the phrase list and plain matching first.
-- **The model misjudges an event** → the judgement only moves an event on or off the wall; nothing is deleted, and a hand correction sticks.
-- **A day-one person has no history** → "This week for you" falls back to source weight and date.
-- **Searches are personal** → each person sees and can remove their own; admin hides the person by default; export and delete cover them.
-- **A second events store beside the campus one** → accepted on the founder's decision. The shared matcher and readers keep the logic in one place.
-- **One database** → every migration is additive and carries its rollback in a comment, as the repo's migrations do.
+- **The friend could just be asked in the chat** → the link must bring a better idea than the person had. That is what the first test measures.
+- **Luma says no** → New York falls back on newsletters, ideas and published feeds; travel loses most of its value. So permission is asked for early.
+- **A place turns out shut** → hours checked by hand, 90 days, holidays apart. A few places done well before many.
+- **Ideas read as fake events** → marked as ideas, no host, no count.
+- **Anyone can type any name** → the link lives in a chat of friends; no name is public.
+- **A selfie of someone who did not want one** → anyone present can delete it at once; it is never shown elsewhere and lasts seven days.
+- **Late December is the thinnest week** → source counts are taken again in the second week of January before judging any source.
+- **One database** → additive migrations, each with its undo.
 
 ## Migration Plan
 
-1. Additive migrations per milestone, applied to the one hosted database.
-2. `/find` is admin-only until the gate milestone, so nothing reaches members early.
-3. Undo: switch every source off, remove the `vercel.json` entry, drop the `find_*` tables. No existing table is altered except `campus_school_ask`, which gains one nullable column.
+Additive migrations per milestone. Undo: sources off, remove the `vercel.json` entry, drop `find_*`. No existing table changes.
 
 ## Open Questions
 
-- Does Find become the first page a confirmed person sees? This change only adds a way in from "Not in a group yet" and from the side panel.
-- Do the Parks developer terms allow a daily read? (Task 2.3.)
-- Result of the one-time comparison with Google and an assistant. (Task 3.5.)
-- Which area to fill first. Proposed: the Upper East Side and Roosevelt Island. (Task 2.6.)
-- What number a want must reach, and whether it differs by kind. (Delivery milestone.)
+- Will Luma allow public use of its city feed? (5.1)
+- Do the Parks terms allow a daily read? (2.4)
+- Which Cornell newsletters may be read into Loopd for Cornell people? The founder names them. (6.2)
+- What is the page called in the menu? "Find my groups" already exists at `/c/find`; proposed: "Tonight".

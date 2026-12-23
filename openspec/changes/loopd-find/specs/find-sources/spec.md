@@ -1,10 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: Sources are added by the founder
-Find SHALL read only the sources an admin has added. Each source SHALL have a name, a kind (calendar file, Parks file, events plugin, Cornell calendar system, Luma calendar), an address, who it is for (New York public, or one school), a tier (city, institution, organization), a home borough, and an on or off state. Find SHALL NOT read event pages in bulk, anything behind a sign-in, or a platform's whole catalogue.
+Find SHALL read only the sources an admin has added. Each source SHALL have a name, a kind (calendar file, Parks file, events plugin, Cornell calendar system, Luma city, CampusGroups feed), an address, a city with its time zone, who it is for (the public, or one school), a tier (city, institution, organization), and an on or off state. In New York it SHALL also have a home borough. Find SHALL NOT read event pages in bulk, anything behind a sign-in, or any site whose terms forbid automated collection.
 
 #### Scenario: Adding a source
-- **WHEN** an admin adds "LES Ecology Center" as an events-plugin source for New York public and presses "Read now"
+- **WHEN** an admin adds "LES Ecology Center" as an events-plugin source for New York and presses "Read now"
 - **THEN** its upcoming events are stored, and the source shows the time of the read, "ok" and the number of events
 
 #### Scenario: A source that is off
@@ -23,7 +23,7 @@ Each source that is on SHALL be read once a day by a scheduled job, with a user 
 - **THEN** Find does not read it more often than that, including by "Read now"
 
 ### Requirement: What is kept for each event
-For each event Find SHALL keep: title, start, end, whether it is all day, place name, address, coordinates when the source gives them, a description cut to a short length, a link to the original page, the address of its picture and the name of its host when the source gives them, the source and the source's own id, when it was first and last seen, and whether it is cancelled. Times SHALL be stored in UTC and shown in New York time.
+For each event Find SHALL keep: title, start, end, whether it is all day, place name, address, coordinates when the source gives them, a description cut to a short length, a link to the original page, the address of its picture and the name of its host when the source gives them, the source and the source's own id, when it was first and last seen, and whether it is cancelled. Times SHALL be stored in UTC and shown in the source's city's time. An event with no time zone SHALL be read in its source's city's time. A picture SHALL be shown only when the source's terms allow it, and SHALL NOT be copied.
 
 #### Scenario: An event with no time zone
 - **WHEN** the Parks file gives "7:30 am" with no zone
@@ -67,7 +67,7 @@ Within a source, the source's own id SHALL identify an event. Across sources, tw
 - **THEN** they are two events
 
 ### Requirement: Borough and neighbourhood
-An event with coordinates SHALL be given its borough and neighbourhood from the city's published neighbourhood map. An event without coordinates SHALL take its source's home borough and no neighbourhood. An event whose location is hidden by its source SHALL show "Location on the event page".
+In New York, an event with coordinates SHALL be given its borough and neighbourhood from the city's published neighbourhood map. An event without coordinates SHALL take its source's home borough and no neighbourhood. An event whose location is hidden by its source SHALL show "Location on the event page".
 
 #### Scenario: Coordinates only
 - **WHEN** an event's place text is "Margaret Corbin Circle" and its coordinates fall in Washington Heights
@@ -82,8 +82,37 @@ An event with coordinates SHALL be given its borough and neighbourhood from the 
 - **THEN** the result shows "Location on the event page"
 
 ### Requirement: A source's terms are recorded before it is read
-A source whose site restricts automated reading of its feed SHALL be added switched off, with a note of what was found, and SHALL be switched on only by an admin.
+Every source SHALL carry a note of what its site's terms allow. A source whose site restricts automated reading of its feed SHALL be added switched off, with a note of what was found, and SHALL be switched on only by an admin.
 
 #### Scenario: NYC Parks
 - **WHEN** NYC Parks is added
 - **THEN** it is off, its note says the robots file disallows the folder and the developer terms are to be read, and no read happens until an admin turns it on
+
+### Requirement: Luma by city
+Find SHALL read Luma only through the calendar feed Luma offers for a city. It SHALL keep the facts of each event and link to its Luma page, and SHALL NOT show Luma's pictures or description. Luma sources SHALL be shown to admins only until Luma has agreed in writing to public use.
+
+#### Scenario: Two cities
+- **WHEN** an admin adds Luma New York and Luma Lisbon
+- **THEN** each city's events are kept under that city, in its own time
+
+#### Scenario: Before permission
+- **WHEN** Find is open to the public and no permission is recorded on the Luma source
+- **THEN** Luma events are shown to admins only
+
+### Requirement: CampusGroups by school
+Find SHALL read a school's CampusGroups events only from a feed that school or club publishes without sign-in. Their audience SHALL be that school.
+
+#### Scenario: A Cornell club event
+- **WHEN** a person not confirmed for Cornell opens Find
+- **THEN** Cornell club events are not among their three
+
+### Requirement: Eventbrite and Partiful are never collected
+Find SHALL NOT fetch any Eventbrite or Partiful page or list by itself. An Eventbrite organizer SHALL be able to connect their own account, after which their own public upcoming events are read through Eventbrite's official connection and removed once past. Other events from these two arrive only as `find-publish` describes.
+
+#### Scenario: Adding one as a source
+- **WHEN** an admin enters a partiful.com or eventbrite.com address as a source
+- **THEN** it is refused with "This site does not allow it. Add single events instead."
+
+#### Scenario: An organizer disconnects
+- **WHEN** an organizer disconnects their Eventbrite account
+- **THEN** their events leave Find and are no longer read
