@@ -11,7 +11,6 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(os.homedir(), '.cache', 'verify-card-charges');
 const PROMISES = ['OncePerPerson', 'OnlyIfItGoes', 'NobodyPaysForCalledOff', 'OnAgreedTerms'];
-const FIXES = { SaveRefusesSecondCard: 'TRUE', CancelLooksInside: 'TRUE', EditReleasesInside: 'TRUE' };
 // The bounds: each scenario is every order of steps for these people, sheets, runs of settleUp and presses.
 const SCENARIOS = {
   sheets: { Persons: '{"alex"}', TwoSheets: '{"alex"}', Settlers: '{run1, run2}', Presses: '{"refund"}', Prices: '{25}', Needs: '{2}' },
@@ -19,9 +18,9 @@ const SCENARIOS = {
   calloff: { Persons: '{"alex"}', TwoSheets: '{}', Settlers: '{run1, run2}', Presses: '{"calloff", "refund"}', Prices: '{25}', Needs: '{2}' },
   edit: { Persons: '{"alex", "priya"}', TwoSheets: '{}', Settlers: '{run1}', Presses: '{"edit"}', Prices: '{25, 30}', Needs: '{3, 4}' },
 };
-// Findings in the code today: a promise that breaks, and the scenario that shows it. Remove a line once its finding is fixed.
-const KNOWN = [['sheets', 'OncePerPerson'], ['calloff', 'NobodyPaysForCalledOff'], ['edit', 'OnAgreedTerms']];
-// One guard taken out of otherwise sound code, and the promise that must then break.
+// Findings still in the code: [scenario, promise, the constants that would close it]. None today; remove a line once its finding is fixed.
+const KNOWN = [];
+// One guard taken out of the code as it is, and the promise that must then break.
 const BREAKS = [
   ['together', 'OncePerPerson', { KeyPerCard: 'FALSE' }], ['sheets', 'OncePerPerson', { SaveRefusesSecondCard: 'FALSE' }],
   ['together', 'OnlyIfItGoes', { DueChecksWent: 'FALSE' }], ['together', 'OnlyIfItGoes', { SaveChecksLapsed: 'FALSE' }],
@@ -103,11 +102,11 @@ function tlc(job) {
   });
 }
 
-const jobs = mode === '--breaks' ? BREAKS.map(([scenario, promise, guard]) => ({ scenario, promises: [promise], constants: { ...FIXES, ...guard }, want: promise, name: `${Object.keys(guard)[0]} removed` }))
+const jobs = mode === '--breaks' ? BREAKS.map(([scenario, promise, guard]) => ({ scenario, promises: [promise], constants: guard, want: promise, name: `${Object.keys(guard)[0]} removed` }))
   : [...Object.keys(SCENARIOS).map(scenario => ({ scenario, promises: PROMISES.filter(each => !KNOWN.some(([where, what]) => where === scenario && what === each)), constants: {}, want: null })),
     ...KNOWN.map(([scenario, promise]) => ({ scenario, promises: [promise], constants: {}, want: promise, name: 'known finding' })),
-    // A known finding hides any other way to break the same promise: so that promise is also checked with the findings closed.
-    ...KNOWN.map(([scenario, promise]) => ({ scenario, promises: [promise], constants: FIXES, want: null, name: 'known findings closed' }))];
+    // A known finding hides any other way to break the same promise: so that promise is also checked with the finding closed.
+    ...KNOWN.map(([scenario, promise, closed]) => ({ scenario, promises: [promise], constants: closed, want: null, name: 'known finding closed' }))];
 let bad = 0;
 try {
   const waiting = [...jobs];

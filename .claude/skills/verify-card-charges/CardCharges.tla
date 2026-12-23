@@ -16,10 +16,9 @@ CONSTANTS
   SaveChecksLapsed,   \* hold.saveCard: `if (!f.card || lapsed(f, now)) return ...`
   SaveChecksTerms,    \* hold.saveCard: `got.metadata.cents !== ... || got.metadata.need !== ...`
   DueChecksWent,      \* hold.settleUp: `b.went_at is not null` in the read of the cards due
-  \* Guards that are NOT in the code today: each closes one finding (SKILL.md, "Known findings").
-  SaveRefusesSecondCard, \* hold.saveCard refuses a new card while the ticket holds one that is saved
-  CancelLooksInside,     \* booking.cancelBooking refuses, inside its own transaction, while a charge is made or owed
-  EditReleasesInside     \* booking.updateBooking hands old cards back, and checks went_at, inside its own transaction
+  SaveRefusesSecondCard, \* hold.saveCard turns away a new card while the ticket holds one that is saved
+  CancelLooksInside,     \* booking.cancelBooking: `chargesStand`, inside its own transaction
+  EditReleasesInside     \* booking.updateBooking: `release`, and the check of went_at for a new price, inside its own transaction
 
 VARIABLES
   went, lapsed, cancelled, \* booking.went_at, lapsed_at, cancelled_at: set or not

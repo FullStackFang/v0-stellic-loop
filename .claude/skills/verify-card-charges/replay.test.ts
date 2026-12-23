@@ -8,8 +8,7 @@ import { afterChange, beforeCancel, beforeChange, refundTicket, saveCard, setCar
 import type { Charged, HoldApi } from '@/lib/pay/hold-api';
 
 // The orderings the model in CardCharges.tla finds, run one step per step against the real lib/booking code, with a
-// stand-in for Stripe. `it.fails` marks a finding that is still in the code: the test turns red once the code is fixed.
-// Then make it a plain `it` and update the model (SKILL.md, "When the code is fixed").
+// stand-in for Stripe. `it.fails` marks a finding that is still in the code; a plain `it` one that was fixed.
 vi.mock('server-only', () => ({}));
 let t: TestDb;
 beforeAll(async () => { t = await openTestDb(); });
@@ -68,44 +67,50 @@ async function world(s: ReturnType<typeof stripe>, need = '3') {
 }
 
 describe('OncePerPerson', () => {
-  it.fails('two sheets open: the second card replaces the first while the first is being charged', async () => {
+  it('two sheets open: the second card replaces the first while the first is being charged', async () => {
     const s = stripe(), w = await world(s);
     const one = await w.start(w.alex), two = await w.start(w.alex), priya = await w.start(w.priya);
     await w.save(w.alex, one);
-    s.hooks.during = async () => { await w.save(w.alex, two); };
+    s.hooks.during = async () => { await expect(w.save(w.alex, two)).rejects.toThrow('another card'); };
     await w.save(w.priya, priya);
     expect(s.kept(w.alex)).toBe(1);
   });
-  it.fails('two sheets open: the first charge went through but its answer was lost, then the second card is saved', async () => {
+  it('two sheets open: the first charge went through but its answer was lost, then the second card is saved', async () => {
     const s = stripe(), w = await world(s);
     const one = await w.start(w.alex), two = await w.start(w.alex), priya = await w.start(w.priya);
     await w.save(w.alex, one);
     s.hooks.lose = true; await w.save(w.priya, priya); s.hooks.lose = false;
-    await w.save(w.alex, two);
+    await expect(w.save(w.alex, two)).rejects.toThrow('another card');
+    await sweepCards(t.db, s.api, NOW);
     expect(s.kept(w.alex)).toBe(1);
   });
 });
 
 describe('NobodyPaysForCalledOff', () => {
-  it.fails('called off after a charge is made and before Loopd hears of it', async () => {
+  it('called off after a charge is made and before Loopd hears of it', async () => {
     const s = stripe(), w = await world(s, '2');
     const one = await w.start(w.alex);
-    s.hooks.during = w.callOff;
+    s.hooks.during = async () => { await expect(w.callOff()).rejects.toThrow('being charged'); };
     await w.save(w.alex, one);
+    await expect(w.callOff()).rejects.toThrow('Refund everyone');
+    await refundTicket(t.db, w.lead, w.id, { personId: w.alex.personId }, s.api);
+    await w.callOff();
     expect(s.kept()).toBe(0);
   });
-  it.fails('called off after a charge whose answer was lost: the sweep never finds it, and Loopd refuses the refund', async () => {
+  it('called off after a charge whose answer was lost: refused until the sweep has found it and it is refunded', async () => {
     const s = stripe(), w = await world(s, '2');
     const one = await w.start(w.alex);
     s.hooks.lose = true; await w.save(w.alex, one); s.hooks.lose = false;
-    await w.callOff(); await sweepCards(t.db, s.api, NOW);
-    await refundTicket(t.db, w.lead, w.id, { personId: w.alex.personId }, s.api).catch(() => {});
+    await expect(cancelBooking(t.db, w.lead, w.id)).rejects.toThrow('being charged');
+    await sweepCards(t.db, s.api, NOW);
+    await refundTicket(t.db, w.lead, w.id, { personId: w.alex.personId }, s.api);
+    await w.callOff();
     expect(s.kept()).toBe(0);
   });
 });
 
 describe('OnAgreedTerms', () => {
-  it.fails('the number is lowered, and a join lands before the old cards are handed back', async () => {
+  it('the number is lowered, and a join lands before the old cards are handed back', async () => {
     const s = stripe(), w = await world(s, '4');
     await w.save(w.alex, await w.start(w.alex)); // Alex agreed to: only if 4 are in.
     // updateBookingAction, in its order, with Priya's join between two of its steps.

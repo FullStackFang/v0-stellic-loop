@@ -1,6 +1,6 @@
 ---
 name: verify-card-charges
-description: Model-check when a saved card is charged on a /book outing (pay only if it goes) - never twice, never unless it goes, never for an outing called off, only on the terms agreed. Use before finishing any change to lib/booking/hold.ts, lib/booking/booking.ts, lib/pay/hold-api.ts, app/book/actions.ts, the /api/cron/book sweep, the Stripe refund webhook, or the booking and booking_ticket card columns, and when someone reports a double or wrong charge on an outing.
+description: Model-check when a saved card is charged on a /book outing (pay only if it goes) - never twice, never unless it goes, never for an outing called off, only on the terms agreed. Use before finishing any change to lib/booking/hold.ts, lib/booking/booking.ts, lib/booking/card-on.ts, lib/pay/hold-api.ts, app/book/actions.ts, the /api/cron/book sweep, the Stripe refund webhook, or the booking and booking_ticket card columns, and when someone reports a double or wrong charge on an outing.
 ---
 
 # Verify the card charges
@@ -24,13 +24,14 @@ Yes, if it changes a covered function, or adds code that writes `went_at`, `laps
 <!-- covered -->
 | File | Functions, and their actions in the model |
 |---|---|
-| `lib/booking/hold.ts` | `startSave` (StartSave), `saveCard` (SaveCard, ForgetUnkept), `settleUp` (MarkLapsed, ReadDue, Charge, WriteAnswer, ReadSpare, Forget, ClearCard), `release` through `afterChange` (ReleaseOld), `beforeChange` (CheckEdit), `beforeCancel` (CheckCancel), `refundTicket` and `bookRefunded` (Refund, WriteRefund) |
+| `lib/booking/hold.ts` | `startSave` (StartSave), `saveCard` (SaveCard, ForgetUnkept), `settleUp` (MarkLapsed, ReadDue, Charge, WriteAnswer, ReadSpare, Forget, ClearCard), `afterChange` (ReleaseOld), `beforeChange` (CheckEdit), `beforeCancel` (CheckCancel), `refundTicket` and `bookRefunded` (Refund, WriteRefund) |
 | `lib/booking/booking.ts` | `leave` (Leave), `updateBooking` (WriteEdit), `cancelBooking` (WriteCancel) |
+| `lib/booking/card-on.ts` | `release` (Release, in WriteEdit and ReleaseOld), `chargesStand` (the check in WriteCancel) |
 | `lib/pay/hold-api.ts` | `charge`, `forget`, `refund`: what Stripe does in Charge, Forget, Refund |
 | `app/book/actions.ts` | the order of steps in `updateBookingAction`, `cancelBookingAction` |
 <!-- /covered -->
 
-Sync commit: `0e43b9708727f479870f82130d4410e2d32c30f2` (the model was last confirmed to describe the code here)
+Sync commit: `8bd513d0b8d9071794ceccd4ffcec3813fb0b233` (the model was last confirmed to describe the code here)
 
 ## 2. Make the model say what your code now does
 
@@ -79,27 +80,16 @@ npx vitest run .claude/skills/verify-card-charges/replay.test.ts --maxWorkers=3
 
 ## Known findings
 
-All three are in the code at the sync commit. The model finds each; `replay.test.ts` shows each on the real code with a
-stand-in for Stripe, as `it.fails`.
+None are open. If you find one and leave it in the code, list it here and in `KNOWN` in `check.mjs`, with its replay as `it.fails`.
 
-1. **Charged twice** (`OncePerPerson`). Alex opens the card sheet in two tabs and finishes both. The first card is saved
-   and its charge begins. Before the answer is written, `saveCard` lets the second card replace the first, because it
-   only stops when the ticket is paid or the card is the same. The second card has its own idempotency key, so Stripe
-   charges it too. The ticket shows one payment. A lost answer from Stripe leads to the same place.
-   Closed by: `saveCard` turning away a new card while the ticket holds a saved one (`SaveRefusesSecondCard`).
-2. **Paid for an outing called off** (`NobodyPaysForCalledOff`). A charge is made, and before `card_state` says `paid`
-   the organizer calls it off: `beforeCancel` looks only for `paid`. The outing is then "gone", so `refundTicket`
-   refuses, and the sweep does not look at it. If Stripe's answer was lost, the ticket never says there was a payment.
-   Closed by: `cancelBooking` refusing, in its own transaction, while the outing has gone and any ticket is `saved` or `paid` (`CancelLooksInside`).
-3. **Charged on other terms** (`OnAgreedTerms`). Alex gives a card for "only if 4 are in". The organizer lowers the
-   number to 3. `updateBooking` commits, and Priya's join lands before `afterChange` hands Alex's card back. Three are in,
-   it goes, and Alex is charged.
-   Closed by: handing old cards back, and checking `went_at`, in `updateBooking`'s own transaction (`EditReleasesInside`).
+Three were found when this skill was made, and fixed. Their replays are in `replay.test.ts`, and `--breaks` takes each fix out:
 
-### When the code is fixed
-
-Set that constant to `TRUE` in `current.cfg`, remove its line from `KNOWN` in `check.mjs`, turn its `it.fails` into `it`,
-and delete it from this list. If you fixed it another way, change the action to match your fix instead.
+1. **Charged twice.** Two card sheets finished by one person: the second card replaced the first while it was being charged.
+   Now `saveCard` turns away a new card while the ticket holds a saved one (`SaveRefusesSecondCard`).
+2. **Paid for an outing called off.** It was called off between Stripe's charge and `card_state` saying `paid`, and could then not be refunded.
+   Now `cancelBooking` refuses, in its own transaction, while a card is paid or still to be charged (`CancelLooksInside`).
+3. **Charged on other terms.** The number was lowered, and a join landed before the old cards were handed back.
+   Now `updateBooking` hands them back in its own transaction (`EditReleasesInside`).
 
 ## 5. Finish
 
@@ -114,8 +104,8 @@ changes that skipped this skill, use pstack's `/maintain-formal-verification-ski
   call-off with refunds; an edit with one run of `settleUp`. An edit and a call-off are never in the same run.
 - Taken as given: Postgres row locks; Stripe answers a repeated key with the first answer (it keeps keys for at least 24
   hours, so a charge retried later than that is not covered); a removed card cannot be charged.
-- `b.cancelled_at is null` in `settleUp`'s read of the cards due is in the model, but taking it out is not caught: finding 2
-  hides it today, and closing finding 2 makes it unnecessary. Keep it.
+- `b.cancelled_at is null` in `settleUp`'s read of the cards due is in the model, but taking it out is not caught:
+  `cancelBooking` now refuses while any card is still to be charged, so the two overlap. Keep it.
 - Safety only: it does not show that every card is charged or removed in the end.
 - Left out: `setCard` (its new time and its release share one transaction), the time in the agreed terms, a full or
   booked outing, an organizer who is not going, someone put back in by an old sheet after they stepped out, refunds made
