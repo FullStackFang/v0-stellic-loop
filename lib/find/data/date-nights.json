@@ -1189,20 +1189,6 @@
    "when": [
     {
      "slot": "main",
-     "date": "2026-12-24",
-     "time": "6:00 pm",
-     "what": "Christmas Eve Julbord 2026 At Björk",
-     "url": "https://www.scandinaviahouse.org/event/christmas-eve-julbord-2026-at-bjork/2026-12-24/2/"
-    },
-    {
-     "slot": "main",
-     "date": "2026-12-31",
-     "time": "5:00 pm",
-     "what": "New Year’s Eve Prix-fixe",
-     "url": "https://www.scandinaviahouse.org/event/nordic-new-years-eve-2026/"
-    },
-    {
-     "slot": "main",
      "date": "2027-01-04",
      "time": "7:00 pm",
      "what": "American Doctor",
