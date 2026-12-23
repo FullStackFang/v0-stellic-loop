@@ -22,7 +22,7 @@ async function admin(run: () => Promise<string>): Promise<never> {
 
 export async function addSourceAction(data: FormData): Promise<void> {
   // The form's words are checked by addSource.
-  const given = Object.fromEntries(['name', 'kind', 'url', 'audience', 'tier', 'borough'].map(key => [key, text(data, key)])) as SourceInput;
+  const given = Object.fromEntries(['name', 'kind', 'city', 'url', 'terms', 'audience', 'tier', 'borough'].map(key => [key, text(data, key)])) as SourceInput;
   await admin(async () => { await addSource(db(), given); return `${given.name} added. Press "Read now" to bring its events in.`; });
 }
 export async function setSourceOnAction(data: FormData): Promise<void> {

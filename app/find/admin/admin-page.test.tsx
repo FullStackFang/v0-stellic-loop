@@ -28,7 +28,7 @@ beforeEach(async () => {
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 const form = (fields: Record<string, string>) => { const data = new FormData(); for (const [key, value] of Object.entries(fields)) data.set(key, value); return data; };
-const source = { name: 'LES Ecology Center', kind: 'ics', url: 'https://www.lesecologycenter.org/feed.ics', audience: 'public', tier: 'organization', borough: 'Manhattan' };
+const source = { name: 'LES Ecology Center', kind: 'ics', url: 'https://www.lesecologycenter.org/feed.ics', city: 'new-york', audience: 'public', tier: 'organization', borough: 'Manhattan', terms: 'Its own calendar file' };
 /** Every action ends by going somewhere: where, or 'not found'. */
 const ends = async (run: Promise<void>) => { try { await run; } catch (error) { const digest = String((error as { digest?: string }).digest); return digest.includes('404') ? 'not found' : decodeURIComponent(digest); } return 'nowhere'; };
 
@@ -43,6 +43,14 @@ it('the admin adds a source, sees it, and turns it off', async () => {
     await ends(setSourceOnAction(form({ source: id, on: 'false' })));
     expect((await findSources(t.db))[0].on).toBe(false);
     expect(await ends(addSourceAction(form(source)))).toContain('already a source');
+  });
+});
+it('the admin adds Luma for a city by naming only the city', async () => {
+  await withPortalTestSession(admin, async () => {
+    expect(await ends(addSourceAction(form({ ...source, name: 'Luma Lisbon', kind: 'luma', city: 'lisbon', url: '', terms: '', tier: 'city' })))).toContain('Luma Lisbon added');
+    render(await FindAdminPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText(/^Lisbon · Everyone · City$/)).toBeInTheDocument();
+    expect(screen.getByText(/written permission/)).toBeInTheDocument();
   });
 });
 it('anyone else is told the page does not exist, and can add nothing', async () => {

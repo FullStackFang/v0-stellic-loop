@@ -9,7 +9,7 @@ Common to every task unless it says otherwise:
 
 - [x] 1.1 Clickable mockup `public/demo/mockups-find.html` with three directions
 - [x] 1.2 Founder picks a direction: the interview and falling wall, `public/demo/mockups-find-3.html`
-- [ ] 1.3 The tonight mockup, corrected to four steps with real events
+- [x] 1.3 The tonight mockup, corrected to four steps with real events
   - **Goal:** he sees the product he described, not the album.
   - **Inputs:** `public/demo/mockups-tonight.html`; `design.md` D0; specs `find-tonight`, `find-going`; real Luma events for New York and Lisbon.
   - **Constraints:** real events shown without Luma's pictures; no real person posed as a friend; phone and laptop.
@@ -30,6 +30,7 @@ Common to every task unless it says otherwise:
   - **Constraints:** `20261229100000_find_sources.sql` is edited in place, since it has not been run; check that first.
   - **Acceptance criteria:** a source has a city and zone; Luma's start time is right in both cities; the link opens the event; no Luma picture or description is stored; a partiful.com or eventbrite.com address is refused with the stated message.
   - **Verify:** `lib/__tests__/find-sources.test.ts`, `app/find/admin/admin-page.test.tsx`; press "Read now" for New York, London and Lisbon and compare three events with their Luma pages.
+  - **State:** built, tests pass; the four live city feeds read into a test database on 2026-12-23 (82 events, every one with a link and a map point), and one start time per city matched its Luma page. Left: "Read now" on localhost, which needs the tables.
   - **Depends on:** 2.1.
 - [ ] 2.3 CampusGroups and the Cornell calendar
   - **Goal:** Cornell events for Cornell people (`find-sources`: CampusGroups by school; `find-gate`: who sees a school's events).

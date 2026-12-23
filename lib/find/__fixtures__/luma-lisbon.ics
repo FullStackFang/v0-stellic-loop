@@ -1,0 +1,36 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Luma//What’s Happening in Lisbon//EN
+X-WR-CALNAME:What’s Happening in Lisbon
+X-WR-CALDESC:Luma Calendar
+REFRESH-INTERVAL;VALUE=DURATION:PT12H
+X-PUBLISHED-TTL:PT12H
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+DTSTART:20261224T170000Z
+DTEND:20261224T220000Z
+DTSTAMP:20261223T174937Z
+ORGANIZER;CN="A host":MAILTO:calendar-invite@lu.ma
+UID:evt-NrouPRND2MR9QSy@events.lu.ma
+SUMMARY:Xmas Eve at Absent
+DESCRIPTION:Get up-to-date information at: https://luma.com/absent-o3uk\n\nAbout the event.
+LOCATION:Absent Lisbon - Offline Café & Third Space, Rua da Glória 78, 1250-217 Lisboa, Portugal
+GEO:38.7173066;-9.1448244
+SEQUENCE:220211377
+STATUS:TENTATIVE
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20270107T140000Z
+DTEND:20270107T153000Z
+DTSTAMP:20261223T174937Z
+ORGANIZER;CN="A host":MAILTO:calendar-invite@lu.ma
+UID:evt-XT82iOECcMpFTqT@events.lu.ma
+SUMMARY:Japanese Calligraphy Shodo Workshop with Matcha
+DESCRIPTION:Get up-to-date information at: https://luma.com/90f379kf\n\nAbout the event.
+LOCATION:Breakfast Lovers Graça, Largo das Olarias 23, 1100-376 Lisboa, Portugal
+GEO:38.7170519;-9.1335116
+SEQUENCE:220211377
+STATUS:TENTATIVE
+END:VEVENT
+END:VCALENDAR

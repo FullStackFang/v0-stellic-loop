@@ -33,7 +33,7 @@ Standing rules: a clickable mockup before any screen; every clickable thing is a
 ## Decisions
 
 ### D0. The look
-`public/demo/mockups-tonight.html` is the working reference for the three, the chat card, in or not, and "I'm here". `public/demo/mockups-find-3.html` (approved 2026-12-22) is the reference for the questions and the wall behind "None of these". The tonight mockup is not approved yet, and still shows the album; task 1.3 corrects it. From both, to keep: everything on one screen on phone and laptop, real photographs only, nothing overlaps a card's edge, a control never moves the page when it changes, a new answer never redraws the wall.
+`public/demo/mockups-tonight-2.html` (approved 2026-12-23: "ok this is good") is the reference for the three, the chat card, in or not, and "I'm here". `public/demo/mockups-find-3.html` (approved 2026-12-22) is the reference for the questions and the wall behind "None of these". It shows Luma's pictures on the founder's "lets assume they let us for now"; the code keeps none until Luma agrees. From both, to keep: everything on one screen on phone and laptop, real photographs only, nothing overlaps a card's edge, a control never moves the page when it changes, a new answer never redraws the wall.
 
 ### D1. Tables
 All `find_*`, no `campus_id`.
@@ -113,6 +113,10 @@ Luma, each CampusGroups school and each newsletter carry a permission date on th
 ## Migration Plan
 
 Additive migrations per milestone. Undo: sources off, remove the `vercel.json` entry, drop `find_*`. No existing table changes.
+
+## Next, after this change
+
+Date night (founder, 2026-12-23): he and his partner have a weekly date night on no fixed day and want ideas, quick sourcing and convenience. Events first; dinner and booking later, handing over to OpenTable rather than replacing it.
 
 ## Open Questions
 
