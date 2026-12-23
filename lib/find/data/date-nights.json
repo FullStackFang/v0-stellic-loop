@@ -1,0 +1,1277 @@
+{
+ "city": "new-york",
+ "checked": "2026-12-23",
+ "until": "2027-01-31",
+ "holidays": [
+  "2026-12-24",
+  "2026-12-25",
+  "2026-12-31",
+  "2027-01-01"
+ ],
+ "places": [
+  {
+   "name": "Village Vanguard",
+   "kind": "Jazz",
+   "area": "Village and Chelsea",
+   "address": "178 Seventh Ave S",
+   "url": "https://villagevanguard.com/",
+   "note": "One drink minimum. No food.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "8:00 pm",
+     "sure": false
+    },
+    {
+     "slot": "after",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "10:00 pm",
+     "sure": false
+    }
+   ],
+   "closed": [
+    [
+     "2027-01-04",
+     "2027-01-10"
+    ]
+   ]
+  },
+  {
+   "name": "Blue Note",
+   "kind": "Jazz",
+   "area": "Village and Chelsea",
+   "address": "131 W 3rd St",
+   "url": "https://www.bluenotejazz.com/nyc/shows/",
+   "note": "$20 minimum on top of the ticket.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "8:00 pm",
+     "sure": false
+    },
+    {
+     "slot": "after",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "10:30 pm",
+     "sure": false
+    }
+   ]
+  },
+  {
+   "name": "Zinc Bar",
+   "kind": "Jazz",
+   "area": "Village and Chelsea",
+   "address": "82 W 3rd St",
+   "url": "https://www.zincbar.com/calendar/",
+   "note": "Usually $35 at the door. No booking needed.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "7:00 pm",
+     "sure": false
+    }
+   ]
+  },
+  {
+   "name": "Arthur’s Tavern",
+   "kind": "Jazz",
+   "area": "Village and Chelsea",
+   "address": "57 Grove St",
+   "url": "https://www.arthurstavern.nyc/",
+   "note": "No cover. $15 minimum each.",
+   "when": [
+    {
+     "slot": "before",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "from 5:00 pm"
+    },
+    {
+     "slot": "after",
+     "days": [
+      1,
+      2
+     ],
+     "time": "until midnight"
+    },
+    {
+     "slot": "after",
+     "days": [
+      0,
+      3,
+      4
+     ],
+     "time": "until 2 am"
+    },
+    {
+     "slot": "after",
+     "days": [
+      5,
+      6
+     ],
+     "time": "until 4 am"
+    }
+   ]
+  },
+  {
+   "name": "The Django",
+   "kind": "Jazz",
+   "area": "Downtown",
+   "address": "2 Avenue of the Americas",
+   "url": "https://www.thedjangonyc.com/",
+   "note": "$35 each, $40 Friday and Saturday. Two drinks minimum.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "time": "7:00 or 8:45 pm"
+    },
+    {
+     "slot": "main",
+     "days": [
+      5,
+      6
+     ],
+     "time": "7:30 or 9:15 pm"
+    },
+    {
+     "slot": "main",
+     "days": [
+      0
+     ],
+     "time": "6:30 or 8:00 pm"
+    }
+   ]
+  },
+  {
+   "name": "Birdland",
+   "kind": "Jazz",
+   "area": "Midtown",
+   "address": "315 W 44th St",
+   "url": "https://www.birdlandjazz.com/calendar/",
+   "note": "$20 minimum on top of the ticket.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "times vary",
+     "sure": false
+    }
+   ]
+  },
+  {
+   "name": "Dizzy’s Club",
+   "kind": "Jazz",
+   "area": "Lincoln Center and up",
+   "address": "Broadway at 60th St, 5th floor",
+   "url": "https://jazz.org/dizzys/",
+   "note": "$25 food and drink minimum each.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "7:00 or 9:00 pm"
+    },
+    {
+     "slot": "main",
+     "days": [
+      0
+     ],
+     "time": "5:00 or 7:30 pm"
+    },
+    {
+     "slot": "after",
+     "days": [
+      4,
+      5,
+      6
+     ],
+     "time": "10:45 pm, $15"
+    }
+   ]
+  },
+  {
+   "name": "Smoke",
+   "kind": "Jazz",
+   "area": "Lincoln Center and up",
+   "address": "2751 Broadway",
+   "url": "https://tickets.smokejazz.com/",
+   "note": "Early sets come with dinner. Late sets have a $20 minimum.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "about 6:00 or 8:00 pm"
+    },
+    {
+     "slot": "after",
+     "days": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "10:00 pm"
+    }
+   ]
+  },
+  {
+   "name": "Bemelmans Bar",
+   "kind": "Piano bar",
+   "area": "Upper East Side",
+   "address": "35 E 76th St",
+   "url": "https://www.rosewoodhotels.com/en/the-carlyle-new-york/dining/bemelmans-bar",
+   "note": "Walk in only. Cover charge, about $10 to $35.",
+   "when": [
+    {
+     "slot": "before",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "piano, 5:30 pm"
+    },
+    {
+     "slot": "after",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "jazz trio, about 9:30 pm"
+    }
+   ]
+  },
+  {
+   "name": "Ornithology",
+   "kind": "Jazz",
+   "area": "Brooklyn and Queens",
+   "address": "6 Suydam St, Brooklyn",
+   "url": "https://www.ornithologyjazzclub.com/",
+   "note": "Price not listed.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "6:30 pm"
+    },
+    {
+     "slot": "after",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "9:00 pm"
+    }
+   ]
+  },
+  {
+   "name": "Hadestown",
+   "kind": "Musical",
+   "area": "Midtown",
+   "address": "219 W 48th St",
+   "url": "https://us.atgtickets.com/events/hadestown/walter-kerr-theatre/calendar/",
+   "note": "Orpheus and Eurydice. 2 hr 25.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ]
+  },
+  {
+   "name": "Hamilton",
+   "kind": "Musical",
+   "area": "Midtown",
+   "address": "226 W 46th St",
+   "url": "https://playbill.com/production/hamilton-broadway-richard-rodgers-theatre-2015",
+   "note": "2 hr 45.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ]
+  },
+  {
+   "name": "Wicked",
+   "kind": "Musical",
+   "area": "Midtown",
+   "address": "222 W 51st St",
+   "url": "https://playbill.com/production/wicked-broadway-gershwin-theatre-2003",
+   "note": "2 hr 45.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ]
+  },
+  {
+   "name": "Operation Mincemeat",
+   "kind": "Musical",
+   "area": "Midtown",
+   "address": "252 W 45th St",
+   "url": "https://www.telecharge.com/Operation-Mincemeat-tickets",
+   "note": "A true wartime trick, played for laughs. 2 hr 30.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ]
+  },
+  {
+   "name": "Maybe Happy Ending",
+   "kind": "Musical",
+   "area": "Midtown",
+   "address": "111 W 44th St",
+   "url": "https://www.telecharge.com/Maybe-Happy-Ending-tickets",
+   "note": "Two old robots fall in love. 1 hr 40.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ]
+  },
+  {
+   "name": "Schmigadoon!",
+   "kind": "Musical",
+   "area": "Midtown",
+   "address": "208 W 41st St",
+   "url": "https://playbill.com/production/schmigadoon-broadway-nederlander-theatre-2026",
+   "note": "A couple stuck in a singing town. 2 hr 30.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ],
+   "to": "2027-06-13"
+  },
+  {
+   "name": "Oh, Mary!",
+   "kind": "Play",
+   "area": "Midtown",
+   "address": "149 W 45th St",
+   "url": "https://www.telecharge.com/Oh-Mary-tickets",
+   "note": "Dark comedy about Mary Todd Lincoln. 80 min.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ],
+   "to": "2027-07-10"
+  },
+  {
+   "name": "Chicago",
+   "kind": "Musical",
+   "area": "Midtown",
+   "address": "219 W 49th St",
+   "url": "https://www.telecharge.com/Chicago-tickets",
+   "note": "2 hr 30.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ]
+  },
+  {
+   "name": "The Fantasticks",
+   "kind": "Musical",
+   "area": "Midtown",
+   "address": "240 W 44th St",
+   "url": "https://2st.com/shows/the-fantasticks",
+   "note": "A new take, with two boys. 2 hr 15.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ],
+   "to": "2027-02-07"
+  },
+  {
+   "name": "860, Billy Crystal",
+   "kind": "Solo show",
+   "area": "Midtown",
+   "address": "249 W 45th St",
+   "url": "https://www.telecharge.com/Billy-Crystal-860-tickets",
+   "note": "On losing his home in the fires. 100 min.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ],
+   "to": "2027-02-28"
+  },
+  {
+   "name": "Spring Awakening",
+   "kind": "Musical",
+   "area": "Midtown",
+   "address": "305 W 43rd St",
+   "url": "https://tickets.studioseaview.com/event/88581",
+   "note": "Small theatre. 1 hr 55.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ],
+   "to": "2027-04-04"
+  },
+  {
+   "name": "Jamie Allan’s Amaze",
+   "kind": "Magic",
+   "area": "Midtown",
+   "address": "340 W 50th St",
+   "url": "https://www.telecharge.com/Jamie-Allans-Amaze-tickets",
+   "note": "A magic show that pulls you in. 2 hr 15.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ],
+   "to": "2027-05-31"
+  },
+  {
+   "name": "Little Shop of Horrors",
+   "kind": "Musical",
+   "area": "Midtown",
+   "address": "407 W 43rd St",
+   "url": "https://www.telecharge.com/Little-Shop-Of-Horrors-tickets",
+   "note": "The man-eating plant. 2 hr.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ]
+  },
+  {
+   "name": "A View from the Bridge",
+   "kind": "Play",
+   "area": "Downtown",
+   "address": "66 E 4th St",
+   "url": "https://viewfromthebridgeplay.com/",
+   "note": "Sam Rockwell and Alfred Molina, small theatre.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ],
+   "to": "2027-02-27"
+  },
+  {
+   "name": "2:22, A Ghost Story",
+   "kind": "Play",
+   "area": "Village and Chelsea",
+   "address": "121 Christopher St",
+   "url": "https://tickets.222aghoststory.com/booking/calendar/47218/2026-10?qt=2",
+   "note": "Is the house haunted?",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its days",
+     "sure": false
+    }
+   ],
+   "to": "2027-01-17"
+  },
+  {
+   "name": "Whitney Museum",
+   "kind": "Museum",
+   "area": "Village and Chelsea",
+   "address": "99 Gansevoort St",
+   "url": "https://whitney.org/admission",
+   "note": "Free Friday nights. Lichtenstein is on until 10 May.",
+   "when": [
+    {
+     "slot": "before",
+     "days": [
+      5
+     ],
+     "time": "5:00 to 10:00 pm, free"
+    },
+    {
+     "slot": "before",
+     "days": [
+      0,
+      1,
+      3,
+      4,
+      6
+     ],
+     "time": "until 6:00 pm, $30"
+    }
+   ]
+  },
+  {
+   "name": "Poster House",
+   "kind": "Museum",
+   "area": "Village and Chelsea",
+   "address": "119 W 23rd St",
+   "url": "https://posterhouse.org/visit/",
+   "note": "Free all Friday.",
+   "when": [
+    {
+     "slot": "before",
+     "days": [
+      5
+     ],
+     "time": "until 9:00 pm, free"
+    },
+    {
+     "slot": "before",
+     "days": [
+      0,
+      4,
+      6
+     ],
+     "time": "until 6:00 pm, $15"
+    }
+   ]
+  },
+  {
+   "name": "The Frick",
+   "kind": "Museum",
+   "area": "Upper East Side",
+   "address": "1 E 70th St",
+   "url": "https://www.frick.org/tickets",
+   "note": "Go in the afternoon. $30.",
+   "when": [
+    {
+     "slot": "before",
+     "days": [
+      0,
+      1,
+      4,
+      5,
+      6
+     ],
+     "time": "until 5:30 pm"
+    },
+    {
+     "slot": "before",
+     "days": [
+      3
+     ],
+     "time": "pay what you wish, 1:30 to 5:30 pm"
+    }
+   ]
+  },
+  {
+   "name": "Neue Galerie",
+   "kind": "Museum",
+   "area": "Upper East Side",
+   "address": "1048 Fifth Ave",
+   "url": "https://www.neuegalerie.org/tickets",
+   "note": "$28. Last entry 5:30.",
+   "when": [
+    {
+     "slot": "before",
+     "days": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "until 6:00 pm"
+    }
+   ]
+  },
+  {
+   "name": "Pace",
+   "kind": "Gallery",
+   "area": "Village and Chelsea",
+   "address": "540 W 25th St",
+   "url": "https://www.pacegallery.com/exhibitions/",
+   "note": "Free. Good before a show.",
+   "when": [
+    {
+     "slot": "before",
+     "days": [
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "until 6:00 pm"
+    }
+   ],
+   "from": "2027-01-05"
+  },
+  {
+   "name": "Greenwich House Pottery",
+   "kind": "Gallery opening",
+   "area": "Village and Chelsea",
+   "address": "16 Jones St",
+   "url": "https://www.greenwichhouse.org/pottery/",
+   "note": "A new show opens.",
+   "when": [
+    {
+     "slot": "before",
+     "date": "2027-01-07",
+     "time": "5:00 to 7:00 pm"
+    }
+   ]
+  },
+  {
+   "name": "Lightscape",
+   "kind": "Garden",
+   "area": "Brooklyn and Queens",
+   "address": "150 Eastern Pkwy, Brooklyn",
+   "url": "https://www.bbg.org/visit",
+   "note": "Light trail at Brooklyn Botanic Garden. Select evenings.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "see its evenings",
+     "sure": false
+    }
+   ],
+   "to": "2027-01-03"
+  },
+  {
+   "name": "Comedy Cellar",
+   "kind": "Comedy",
+   "area": "Village and Chelsea",
+   "address": "MacDougal St",
+   "url": "https://www.comedycellar.com/reservations-newyork/",
+   "note": "Two item minimum each.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      1,
+      2,
+      3
+     ],
+     "time": "7:30 pm, from $10"
+    },
+    {
+     "slot": "main",
+     "days": [
+      4
+     ],
+     "time": "6:45 or 8:45 pm, $18"
+    },
+    {
+     "slot": "main",
+     "days": [
+      5,
+      6
+     ],
+     "time": "6:45 or 8:45 pm, $25"
+    },
+    {
+     "slot": "main",
+     "days": [
+      0
+     ],
+     "time": "7:00 pm, $18"
+    },
+    {
+     "slot": "after",
+     "days": [
+      1,
+      2,
+      3
+     ],
+     "time": "9:30 or 11:30 pm"
+    },
+    {
+     "slot": "after",
+     "days": [
+      4,
+      5,
+      6
+     ],
+     "time": "10:45 pm"
+    },
+    {
+     "slot": "after",
+     "days": [
+      0
+     ],
+     "time": "9:00 or 11:00 pm"
+    }
+   ]
+  },
+  {
+   "name": "Metrograph",
+   "kind": "Cinema",
+   "area": "Downtown",
+   "address": "7 Ludlow St",
+   "url": "https://metrograph.com/nyc/",
+   "note": "Old and rare films.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "films every evening"
+    }
+   ]
+  },
+  {
+   "name": "IFC Center",
+   "kind": "Cinema",
+   "area": "Village and Chelsea",
+   "address": "323 Sixth Ave",
+   "url": "https://www.ifccenter.com/",
+   "note": "Independent films.",
+   "when": [
+    {
+     "slot": "main",
+     "days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "time": "films in the evening",
+     "sure": false
+    }
+   ]
+  },
+  {
+   "name": "National Sawdust",
+   "kind": "Concert",
+   "area": "Brooklyn and Queens",
+   "address": "80 N 6th St, Brooklyn",
+   "url": "https://www.nationalsawdust.org/performances",
+   "note": "New music in a small hall.",
+   "when": [
+    {
+     "slot": "main",
+     "date": "2027-01-11",
+     "time": "7:30 pm",
+     "what": "Jobim tribute"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-12",
+     "time": "7:30 pm",
+     "what": "Prototype preview"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-13",
+     "time": "7:30 pm",
+     "what": "Silkroad up close"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-14",
+     "time": "7:30 pm",
+     "what": "Composers Now"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-21",
+     "time": "7:30 pm",
+     "what": "The Seen and the Unseen"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-22",
+     "time": "7:30 pm",
+     "what": "The Seen and the Unseen"
+    }
+   ]
+  },
+  {
+   "name": "Museum of the Moving Image",
+   "kind": "Film",
+   "area": "Brooklyn and Queens",
+   "address": "36-01 35th Ave, Queens",
+   "url": "https://movingimage.org/events/",
+   "note": "Films on a big museum screen.",
+   "when": [
+    {
+     "slot": "main",
+     "date": "2026-12-26",
+     "time": "6:00 pm",
+     "what": "Eyes Wide Shut",
+     "url": "https://movingimage.org/event/eyes-wide-shut-2026/2026-12-26/"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-29",
+     "time": "6:30 pm",
+     "what": "Stand by Me",
+     "url": "https://movingimage.org/event/stand-by-me/"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-29",
+     "time": "8:15 pm",
+     "what": "Risky Business",
+     "url": "https://movingimage.org/event/risky-business-2026/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-02",
+     "time": "6:00 pm",
+     "what": "The Apartment",
+     "url": "https://movingimage.org/event/the-apartment/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-06",
+     "time": "6:30 pm",
+     "what": "Coyote vs. Acme with Dave Green in person",
+     "url": "https://movingimage.org/event/coyote-vs-acme-2026/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-08",
+     "time": "6:30 pm",
+     "what": "Behemoth!",
+     "url": "https://movingimage.org/event/behemoth-2026/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-08",
+     "time": "7:00 pm",
+     "what": "Blue Heron",
+     "url": "https://movingimage.org/event/blue-heron/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-09",
+     "time": "6:00 pm",
+     "what": "Tender Loving Care",
+     "url": "https://movingimage.org/event/tender-loving-care-2026/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-15",
+     "time": "7:00 pm",
+     "what": "The Devils",
+     "url": "https://movingimage.org/event/the-devils/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-15",
+     "time": "7:30 pm",
+     "what": "Jason X",
+     "url": "https://movingimage.org/event/jason-x/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-16",
+     "time": "6:00 pm",
+     "what": "Possible Love",
+     "url": "https://movingimage.org/event/possible-love/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-22",
+     "time": "6:00 pm",
+     "what": "Dune",
+     "url": "https://movingimage.org/event/dune-2026/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-22",
+     "time": "7:00 pm",
+     "what": "Naza",
+     "url": "https://movingimage.org/event/naza/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-23",
+     "time": "6:00 pm",
+     "what": "The Odyssey in 70mm",
+     "url": "https://movingimage.org/event/the-odyssey-in-70mm/2027-01-23/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-29",
+     "time": "6:30 pm",
+     "what": "You Can See Everything",
+     "url": "https://movingimage.org/event/you-can-see-everything/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-30",
+     "time": "6:00 pm",
+     "what": "Brazil",
+     "url": "https://movingimage.org/event/brazil/"
+    }
+   ]
+  },
+  {
+   "name": "Scandinavia House",
+   "kind": "Film and music",
+   "area": "Midtown",
+   "address": "58 Park Ave",
+   "url": "https://www.scandinaviahouse.org/events/",
+   "note": "Nordic films, talks and concerts.",
+   "when": [
+    {
+     "slot": "main",
+     "date": "2026-12-24",
+     "time": "6:00 pm",
+     "what": "Christmas Eve Julbord 2026 At Björk",
+     "url": "https://www.scandinaviahouse.org/event/christmas-eve-julbord-2026-at-bjork/2026-12-24/2/"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-31",
+     "time": "5:00 pm",
+     "what": "New Year’s Eve Prix-fixe",
+     "url": "https://www.scandinaviahouse.org/event/nordic-new-years-eve-2026/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-04",
+     "time": "7:00 pm",
+     "what": "American Doctor",
+     "url": "https://www.scandinaviahouse.org/event/american-doctor-nordic-baltic-oscar-contenders-2/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-06",
+     "time": "6:00 pm",
+     "what": "Oscar Shortlisted Nordic Shorts",
+     "url": "https://www.scandinaviahouse.org/event/oscar-eligible-nordic-shorts/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-06",
+     "time": "7:00 pm",
+     "what": "Adult Supervision",
+     "url": "https://www.scandinaviahouse.org/event/adult-supervision-screening-director-talk/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-07",
+     "time": "6:00 pm",
+     "what": "Oscar Shortlisted Nordic Shorts: A Family Woman",
+     "url": "https://www.scandinaviahouse.org/event/oscar-shortlisted-swedish-shorts/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-14",
+     "time": "5:00 pm",
+     "what": "Artist Talk: Hikari Nishida And The Temporary Bookshelf",
+     "url": "https://www.scandinaviahouse.org/event/artist-talk-hikari-nishida-and-the-temporary-bookshelf/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-14",
+     "time": "5:45 pm",
+     "what": "In Conversation With Jaakko Pietiläinen, Nayab Noor Ikram, Aino Lintunen And Sakari Tervo",
+     "url": "https://www.scandinaviahouse.org/event/in-conversation-with-jaakko-pietilainen-nayab-noor-ikram-aino-lintunen-and-sakari-tervo/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-14",
+     "time": "7:00 pm",
+     "what": "Eeppi Ursin",
+     "url": "https://www.scandinaviahouse.org/event/eeppi-ursin-my-finnish-soul-vol-2/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-19",
+     "time": "7:00 pm",
+     "what": "Laine Brunch Club",
+     "url": "https://www.scandinaviahouse.org/event/laine-brunch-club/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-21",
+     "time": "7:30 pm",
+     "what": "The Amiable Beethoven With Per Tengstrand",
+     "url": "https://www.scandinaviahouse.org/event/the-amiable-beethoven-with-per-tengstrand/"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-28",
+     "time": "7:30 pm",
+     "what": "Keyboard Conversations®",
+     "url": "https://www.scandinaviahouse.org/event/keyboard-conversations-immortal-nordic-masters-grieg-and-brahms/"
+    }
+   ]
+  }
+ ]
+}

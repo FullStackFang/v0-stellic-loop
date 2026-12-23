@@ -118,6 +118,10 @@ Additive migrations per milestone. Undo: sources off, remove the `vercel.json` e
 
 Date night (founder, 2026-12-23): he and his partner have a weekly date night on no fixed day and want ideas, quick sourcing and convenience. Events first; dinner and booking later, handing over to OpenTable rather than replacing it.
 
+He uses it alone first, weekly, and it opens to others slowly. The flow is approved (`public/demo/mockups-date-night.html`): the person books on the venue's own page; Loopd's assistant only records the confirmation, follows up, and links what comes before and after. Venues are shown totals only.
+
+`lib/find/data/date-nights.json` is the first list: 38 New York places read on 2026-12-23, almost all from their own site or Playbill, good until 31 January. `sure: false` marks a day the site did not state. On a holiday only events dated for that day are offered. Left out because their site could not be read or gave no January facts: the Met, MoMA, Morgan, Guggenheim, New-York Historical, NYBG, Gagosian, Hauser & Wirth, the Drawing Center, Film at Lincoln Center, Joe's Pub, 92NY, Caveat, Smalls and Mezzrow, Cafe Carlyle, David Zwirner.
+
 ## Open Questions
 
 - Will Luma allow public use of its city feed? (5.1)
