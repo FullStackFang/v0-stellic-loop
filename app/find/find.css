@@ -1,0 +1,16 @@
+/* Loopd Find, tonight: three cards that share one screen. Colours and type come from campus.css. */
+.fd { flex: 1; display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 1180px; margin: 0 auto; padding: 22px 24px; }
+.fd-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .fd-top h1 { margin: 0; font-size: 30px; font-weight: 770; line-height: 1.08; letter-spacing: -.035em; } .fd-top nav { display: flex; gap: 6px; }
+.cs .fd-top .cs-btn[aria-current] { background: var(--cs-ink); color: var(--cs-on-ink); box-shadow: none; }
+.fd-three { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; max-height: 560px; margin: 0; padding: 0; list-style: none; }
+.fd-three li { display: grid; grid-template-rows: minmax(150px, 1fr) auto; overflow: hidden; border-radius: 22px; background: var(--cs-paper); box-shadow: var(--cs-soft); }
+.fd-three img { width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: 50% 30%; } .fd-three li > :first-child { grid-row: 1; contain: size; }
+.fd-none { display: grid; place-items: center; width: 100%; height: 100%; font-size: 30px; font-weight: 770; letter-spacing: -.035em; background: var(--cs-stub); }
+.fd-three li > div { display: grid; grid-template-rows: auto auto auto auto 1fr; gap: 3px; min-height: 204px; padding: 14px 18px 18px; } .fd-three h2 { margin: 0; font-size: 21px; font-weight: 750; line-height: 1.15; letter-spacing: -.03em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.fd-three p { margin: 0; font-size: 14.5px; color: var(--cs-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fd-when { font-size: 15px; font-weight: 700; color: var(--cs-action); } .fd-three .cs-btn { align-self: end; margin-top: 9px; }
+.fd-more { align-self: center; } .fd-empty { align-self: center; margin: auto; padding: 12px 20px; border-radius: 99px; background: var(--cs-paper); }
+@media (max-width: 700px) {
+  .fd { gap: 12px; padding: 14px; } .fd-top h1 { font-size: 20px; } .fd-top .cs-btn { height: 36px; padding: 0 12px; }
+  .fd-three { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 10px; max-height: none; } .fd-three li { grid-template: minmax(150px, 1fr) / 112px minmax(0, 1fr); }
+  .fd-none { font-size: 18px; } .fd-three li > div { grid-template-rows: auto auto auto auto auto; align-content: center; gap: 1px; min-height: 0; padding: 9px 12px; } .fd-three h2 { font-size: 17px; } .fd-three p { font-size: 13.5px; } .fd-three .cs-btn { justify-self: start; height: 34px; margin-top: 6px; }
+}

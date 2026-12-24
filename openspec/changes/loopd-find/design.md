@@ -124,6 +124,12 @@ Kept simple for now (founder, 2026-12-23: "do just the event for now"): single e
 
 `lib/find/data/date-nights.json` is the first list: 38 New York places read on 2026-12-23, almost all from their own site or Playbill, good until 31 January. `sure: false` marks a day the site did not state. On a holiday only events dated for that day are offered. Left out because their site could not be read or gave no January facts: the Met, MoMA, Morgan, Guggenheim, New-York Historical, NYBG, Gagosian, Hauser & Wirth, the Drawing Center, Film at Lincoln Center, Joe's Pub, 92NY, Caveat, Smalls and Mezzrow, Cafe Carlyle, David Zwirner.
 
+## The pilot page (founder, 2026-12-24: "i want these things to turn up in the app")
+
+`/find` is live on localhost for the admin, ahead of 2.6, 3.1 and 3.2, and stores nothing, so it needs no migration. `lib/find/tonight.ts` reads two pages when it opens, kept for 30 minutes: Luma's New York feed, and the front page of smallslive.com (Smalls, Mezzrow, Jazzcultural). To those it adds `dated.json`, single events checked by hand, and `date-nights.json`. Three at a time, different kinds first, pictures first. Still to come from the spec: the city, ideas, sending, and changing an idea.
+
+SmallsLIVE's terms give its site for "personal non-commercial purposes only", and the pictures are the venues' own, shown from their sites. Both need permission before anyone but the founder is let in (D12). On Christmas Eve Luma had nothing in New York until 27 December.
+
 ## Open Questions
 
 - Will Luma allow public use of its city feed? (5.1)
