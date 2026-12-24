@@ -5,7 +5,7 @@ import { dateOf, pick, readLive, readSmalls, regulars, type Tonight } from '../f
 const card = (title: string, room: string, day: string, times: string, img = 'https://pics.test/a.jpg') => `<article class="event-display-today-and-tomorrow item "><a href="/events/1-a/"><img src="${img}"/></a><div class="title5 venue">Live at ${room}</div>
   <p class="event-info-title">${title}</p><div class="title5 sets">${day}</div><div class="title5 sets">${times}</div></article>`;
 const noon = new Date('2026-12-24T17:00:00Z');
-const thing = (title: string, kind: string, at: string, picture: string | null = 'https://pics.test/a.jpg'): Tonight => ({ title, kind, place: 'Here', at: [at], price: null, url: `https://x.test/${title}`, picture });
+const thing = (title: string, kind: string, at: string, picture: string | null = 'https://pics.test/a.jpg'): Tonight => ({ title, kind, place: 'Here', at: [at], price: null, url: `https://x.test/${title}`, picture, spot: null });
 
 it('reads the sets of each Smalls room, and only the start of a jam', () => {
   const [trio, jam] = readSmalls(card('Tom &amp; Friends', 'Mezzrow', 'Thu Dec 24', 'Sets at 6:00 PM &amp; 7:30 PM') + card('Jam', 'Smalls', 'Thu Dec 24', 'From 11:55 PM - 4:00 AM', 'https://pics.test/JC_Default_Pic.jpeg'), noon);
