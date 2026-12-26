@@ -36,6 +36,13 @@ it('offers regular places on an ordinary day but not on a holiday', () => {
   expect(regulars('2026-12-25').every(item => item.title !== 'Village Vanguard')).toBe(true);
   expect(regulars('2027-02-01')).toEqual([]);
 });
+it('shows each show’s own times for a date, a museum until two hours before it shuts, and two sets as one night out', () => {
+  const saturday = regulars('2026-12-26'), named = (title: string) => saturday.filter(item => item.title === title);
+  expect(named('Hamilton')).toMatchObject([{ at: ['2026-12-26T18:00:00.000Z', '2026-12-27T00:00:00.000Z'] }]);
+  expect(named('Whitney Museum')).toMatchObject([{ at: ['2026-12-26T21:00:00.000Z'], label: 'until 6pm' }]);
+  expect(named('Village Vanguard')).toMatchObject([{ at: ['2026-12-27T01:00:00.000Z', '2026-12-27T03:00:00.000Z'] }]);
+  expect(regulars('2027-01-05').map(item => item.title)).not.toContain('Hamilton');
+});
 it('shows what it can when a site fails', async () => {
   const fetch = (async (url: string) => url.includes('smallslive') ? new Response(card('Trio', 'Smalls', 'Thu Dec 24', 'Sets at 6:00 PM')) : new Response('', { status: 500 })) as typeof globalThis.fetch;
   expect((await readLive(noon, { fetch, lookup: async () => ['93.184.216.34'] })).map(item => item.title)).toEqual(['Trio']);

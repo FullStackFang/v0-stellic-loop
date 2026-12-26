@@ -11,7 +11,7 @@ vi.mock('@/app/c/on-you', () => ({ OnYou: () => null, startOnYou: () => {} }));
 vi.mock('@/lib/campus/linkedin-account', () => ({ linkedinAccount: async () => null }));
 vi.mock('next/navigation', async original => ({ ...(await original<typeof import('next/navigation')>()), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), useParams: () => ({}), usePathname: () => '/find' }));
 vi.mock('@/lib/find/tonight', async original => ({ ...(await original<typeof import('@/lib/find/tonight')>()), readLive: async () => [],
-  pick: (day: string) => (day === 'tomorrow' ? [['Trio', 'Jazz', 40.7344]] : [['Quartet', 'Jazz', 40.7344], ['Stand-up', 'Comedy', 40.7266], ['Rockettes', 'Show', 40.7598], ['Uptown Jazz', 'Jazz', 40.8011], ['Matinee', 'Show', 40.7598]] as const).map(([title, kind, lat]) => ({ title, kind, place: `${title} Hall`, at: [title === 'Matinee' ? '2026-12-24T19:00:00Z' : '2026-12-25T00:00:00Z'], price: null, url: `https://x.test/${title}`, picture: null, spot: [lat, -73.99] })) }));
+  pick: (day: string) => (day === 'tomorrow' ? [['Trio', 'Jazz', 40.7344]] : [['Quartet', 'Jazz', 40.7344], ['Stand-up', 'Comedy', 40.7266], ['Rockettes', 'Show', 40.7598], ['Uptown Jazz', 'Jazz', 40.8011], ['Matinee', 'Show', 40.7598], ['Social', 'Event', 40.7344]] as const).map(([title, kind, lat]) => ({ title, kind, place: `${title} Hall`, at: [title === 'Matinee' ? '2026-12-24T19:00:00Z' : '2026-12-25T00:00:00Z'], price: null, url: `https://x.test/${title}`, picture: null, spot: [lat, -73.99] })) }));
 
 let t: TestDb, admin: Principal, other: Principal;
 beforeAll(async () => { t = await openTestDb(); }); afterAll(async () => { await t?.close(); });
@@ -33,7 +33,7 @@ const wall = () => [...document.querySelectorAll('.fd-tile:not([data-out]) h2')]
 it('asks four things, drops what does not fit, and ends on places to go and a night in', async () => {
   await opened();
   expect(screen.getByRole('heading', { name: 'What are we planning for?' })).toBeInTheDocument();
-  expect(wall()).toHaveLength(6);
+  expect(wall()).toHaveLength(7);
   press('Date night');
   expect(wall()).not.toContain('Matinee');
   press('Near home'); expect(screen.getByRole('heading', { name: 'Where’s home?' })).toBeInTheDocument();
@@ -49,9 +49,9 @@ it('asks four things, drops what does not fit, and ends on places to go and a ni
 });
 it('remembers home, and an answer can be changed', async () => {
   localStorage.setItem('loopd-find-home', '[40.7347,-74.0048]');
-  await opened(); press('Friends'); press('Near home');
+  await opened(); press('Just me'); press('Near home');
   expect(screen.getByRole('heading', { name: 'What sounds good?' })).toBeInTheDocument();
-  press('Change your answer: Friends');
+  press('Change your answer: Just me');
   expect(screen.getByRole('heading', { name: 'What are we planning for?' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Change your answer: Near home' })).toBeInTheDocument();
 });
@@ -68,6 +68,16 @@ it('opens any event from the wall and comes back to the same question', async ()
   expect(screen.getByRole('dialog')).toHaveTextContent('Quartet Hall');
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
   expect(screen.getByRole('heading', { name: 'Where will you be?' })).toBeInTheDocument();
+});
+it('on your own, starts from where you are and offers the day and people to meet', async () => {
+  await opened(); press('Just me');
+  expect(wall()).toContain('Matinee');
+  expect(screen.getAllByRole('button', { name: /^Where I am now|^Near home/ }).map(each => each.textContent)).toEqual(['Where I am now', 'Near home']);
+  press('Anywhere');
+  expect(screen.getByRole('button', { name: 'Meet people' })).toBeInTheDocument();
+  press('A show'); press('Today');
+  expect(wall()).toEqual(['Rockettes', 'Matinee']);
+  expect(screen.getByText('Today, 2pm')).toBeInTheDocument();
 });
 it('skips to three picks, and shows three more', async () => {
   await opened(); press('Skip to my picks');

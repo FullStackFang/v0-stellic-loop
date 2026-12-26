@@ -23,8 +23,9 @@ export default async function FindPage() {
   const campus = viewer.campus ?? campuses[0];
   if (!campus) notFound();
   const now = new Date(), tz = CITIES['new-york'].tz;
-  const items = (['tonight', 'tomorrow'] as Day[]).flatMap(day => pick(day, live, now).map(({ at, ...item }, n) => ({ ...item, id: `${day}${n}`, day, hour: localParts(tz, new Date(at[at.length - 1])).hour,
-    when: at.length > 3 ? `${timeLabel(tz, at[0])} to ${timeLabel(tz, at[at.length - 1])}` : at.map(start => timeLabel(tz, start)).join(' or ') })));
+  const hourOf = (start: string) => localParts(tz, new Date(start)).hour, evening = (start: string) => hourOf(start) >= 17 || hourOf(start) < 4;
+  const said = (at: string[]) => at.length > 3 ? `${timeLabel(tz, at[0])} to ${timeLabel(tz, at[at.length - 1])}` : at.map(start => timeLabel(tz, start)).join(' or ');
+  const items = (['tonight', 'tomorrow'] as Day[]).flatMap(day => pick(day, live, now).map(({ at, label, ...item }, n) => ({ ...item, id: `${day}${n}`, day, when: label ?? said(at), early: !evening(at[0]), evening: at.some(evening) ? label ?? said(at.filter(evening)) : null })));
   const { bar, foot } = await siteBar({ campus, viewer, back: '/find' });
   return <div className="cs">{bar}<main className="fd"><Interview items={items} nights={nights} /></main>{foot}</div>;
 }

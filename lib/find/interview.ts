@@ -4,29 +4,26 @@ import type { Day, Tonight } from './tonight';
 // browser: what each answer leaves, and which three come out. Words are matched by rule, with no model.
 
 export type Spot = [lat: number, lon: number];
-/** An event as the wall holds it. `hour` is its last start, in New York: a show at 2 and at 8 is an evening out. */
-export type Item = Omit<Tonight, 'at'> & { id: string; day: Day; when: string; hour: number };
+/** An event as the wall holds it. `when`: all its times. `early`: the first is before five. `evening`: only its evening times, null when it has none. */
+export type Item = Omit<Tonight, 'at' | 'label'> & { id: string; day: Day; when: string; early: boolean; evening: string | null };
 export type NightIn = { title: string; mood: string; steps: string[]; back: string; art: string };
-export type Plan = 'date' | 'friends' | 'me' | 'new' | 'visit';
-export type Mood = 'music' | 'stage' | 'laugh' | 'look' | 'film';
+export type Plan = 'date' | 'me';
+export type Mood = 'music' | 'stage' | 'laugh' | 'look' | 'film' | 'people';
 /** `label`: what the answer's pill says. */
 export type Answers = { plan?: { v: Plan | null; label: string }; where?: { at: Spot | null; label: string }; mood?: { v: Mood | null; words: string; label: string }; day?: { v: Day; label: string } };
 
 const MOODS: [Mood, RegExp, RegExp][] = [
   ['music', /jazz|gospel|carol|concert|piano|music/i, /music|jazz|concert|band|gig|sing|carol|gospel|piano/i], ['stage', /musical|play|show|magic/i, /show|theat|broadway|musical|play|magic|danc/i],
   ['laugh', /comedy/i, /comed|laugh|funny|stand.?up|improv/i], ['film', /cinema|film/i, /film|movie|cinema/i], ['look', /museum|gallery|garden/i, /museum|galler|\barts?\b|garden|light/i]];
-const moodsOf = (item: Item) => MOODS.filter(([, kind]) => kind.test(item.kind)).map(([mood]) => mood);
+/** Where someone on their own can talk to the others there. */
+const MEET = /\bmeet|people|friends|social/i, WORK = /network|founder|fintech|startup|hiring|career|investor/i;
+const moodsOf = (item: Item): Mood[] => [...MOODS.filter(([, kind]) => kind.test(item.kind)).map(([mood]) => mood), ...(lively(item) ? ['people' as const] : [])];
 const lively = (item: Item) => item.kind === 'Event' || /\bjam\b|party|social|class|meetup/i.test(item.title);
-const SUITS: Record<Plan, (item: Item) => boolean> = {
-  date: item => item.hour >= 17 || item.hour < 4,
-  friends: item => lively(item) || /comedy|show|carols|gospel|magic|musical/i.test(item.kind),
-  me: item => /jazz|museum|gallery|garden|cinema|film|carols|concert/i.test(item.kind),
-  new: lively,
-  visit: item => /show|musical|play|carols|gospel|museum|garden|magic/i.test(item.kind),
-};
-const PLANS: [Plan, RegExp][] = [['date', /\bdate|wife|husband|partner|anniversar|girlfriend|boyfriend|romantic/i], ['visit', /parent|\bmom|\bdad|famil|visit|in town/i], ['new', /new people|meet|new here/i], ['friends', /friend|birthday|group|crew/i], ['me', /alone|myself|solo|just me|on my own/i]];
+/** A date is an evening out and not a work event. On your own, everything is open to you. */
+const SUITS: Record<Plan, (item: Item) => boolean> = { date: item => item.evening !== null && !(item.kind === 'Event' && WORK.test(item.title)), me: () => true };
+const PLANS: [Plan, RegExp][] = [['date', /\bdate|wife|husband|partner|anniversar|girlfriend|boyfriend|romantic/i], ['me', /alone|myself|solo|just me|on my own|travel|trip|visiting|in town/i]];
 export const planOf = (words: string): Plan | null => PLANS.find(([, said]) => said.test(words))?.[0] ?? null;
-export const moodOf = (words: string): Mood | null => MOODS.find(([, , said]) => said.test(words))?.[0] ?? null;
+export const moodOf = (words: string): Mood | null => MOODS.find(([, , said]) => said.test(words))?.[0] ?? (MEET.test(words) ? 'people' : null);
 
 const SMALL = new Set(['the', 'and', 'for', 'with', 'that', 'some', 'something', 'want', 'like', 'free', 'tonight', 'tomorrow', 'new', 'york', 'out', 'see', 'not', 'too']);
 const named = (words: string, item: Item) => (words.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter(word => !SMALL.has(word)).some(word => `${item.title} ${item.place} ${item.kind}`.toLowerCase().includes(word));
@@ -64,10 +61,11 @@ export function picks(items: Item[], nights: NightIn[], a: Answers, round: numbe
   const suited = [...nights].sort((x, y) => Number(y.mood === a.mood?.v) - Number(x.mood === a.mood?.v));
   return { out: all.slice(from, from + size), night: size === 2 ? suited[round % suited.length] ?? null : null, more: rounds > 1 };
 }
-/** An order for showing three at a time: those with a picture first, and within each three no kind or place twice while there is a choice. */
+/** An order for showing three at a time: every one with a picture before any without, and within each three no kind or place twice while there is a choice. */
 export function spread<T extends { kind: string; place: string; picture: string | null }>(items: T[], size = 3): T[] {
-  const rest = [...items].sort((x, y) => Number(!x.picture) - Number(!y.picture)), out: T[] = [];
-  while (rest.length) {
+  const pictured = items.filter(item => item.picture), plain = items.filter(item => !item.picture), out: T[] = [];
+  while (pictured.length || plain.length) {
+    const rest = pictured.length ? pictured : plain;
     const shown = out.slice(out.length - out.length % size), kinds = shown.map(item => item.kind), places = shown.map(item => item.place);
     const kind = rest.findIndex(item => !kinds.includes(item.kind)), place = rest.findIndex(item => !places.includes(item.place));
     out.push(...rest.splice(Math.max(0, kind >= 0 ? kind : place), 1));

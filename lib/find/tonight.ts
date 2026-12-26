@@ -13,7 +13,7 @@ import { readLuma } from './read';
 
 const TZ = CITIES['new-york'].tz, DAY = 86400000;
 /** `at`: every start, as instants, soonest first. */
-export type Tonight = { title: string; kind: string; place: string; at: string[]; price: string | null; url: string; picture: string | null; /** Where it is, when known. */ spot: Spot | null };
+export type Tonight = { title: string; kind: string; place: string; at: string[]; price: string | null; url: string; picture: string | null; /** Where it is, when known. */ spot: Spot | null; /** Said in place of the times, for somewhere open rather than starting. */ label?: string };
 export type Day = 'tonight' | 'tomorrow';
 
 /** The local date of a tab. A night runs until 4 am, so at 1 am it is still tonight. */
@@ -47,16 +47,25 @@ export function regulars(date: string): Tonight[] {
   const weekday = new Date(date).getUTCDay();
   if (date > regular.until) return [];
   type When = { days?: number[]; date?: string; time: string; what?: string; url?: string; sure?: boolean };
-  type Place = { name: string; kind: string; address: string; url: string; from?: string; to?: string; closed?: string[][]; when: When[] };
+  type Place = { name: string; kind: string; address: string; url: string; picture?: string; from?: string; to?: string; closed?: string[][]; when: When[] };
   return (regular.places as Place[]).flatMap(place => {
     if ((place.from && date < place.from) || (place.to && date > place.to) || place.closed?.some(([from, to]) => date >= from && date <= to)) return [];
     const on = place.when.filter(when => when.date ? when.date === date : !regular.holidays.includes(date) && when.days?.includes(weekday));
-    return on.flatMap(when => {
-      const said = /^(?:about |from )?(\d{1,2}):(\d\d)(?: or (\d{1,2}):(\d\d))? pm/.exec(when.time);
-      if (!said) return [];
-      const starts = [[said[1], said[2]], [said[3], said[4]]].filter(each => each[0]).map(([hour, minute]) => at(date, Number(hour) % 12 + 12, Number(minute)));
-      return [{ title: when.what ?? place.name, kind: place.kind, place: when.what ? `${place.name}, ${place.address}` : place.address, spot: spotOf(place.name), at: starts, price: when.sure === false ? 'Check the day first' : /\$\d+/.exec(when.time)?.[0] ?? null, url: when.url ?? place.url, picture: null }];
+    const items = on.flatMap((when): Tonight[] => {
+      const clock = (hour: string, minute: string) => at(date, Number(hour) % 12 + 12, Number(minute));
+      const said = /^(?:about |from )?(\d{1,2}):(\d\d)(?: or (\d{1,2}):(\d\d))? pm/.exec(when.time), until = /(?:until|to) (\d{1,2}):(\d\d) pm/.exec(when.time), films = /^films/.test(when.time);
+      // Somewhere open is worth setting out for until two hours before it shuts; a cinema, until nine.
+      const starts = said ? [clock(said[1], said[2]), ...(said[3] ? [clock(said[3], said[4])] : [])] : until ? [new Date(Date.parse(clock(until[1], until[2])) - 2 * 3600000).toISOString()] : films ? [clock('9', '00')] : [];
+      if (!starts.length) return [];
+      return [{ title: when.what ?? place.name, kind: place.kind, place: when.what ? `${place.name}, ${place.address}` : place.address, spot: spotOf(place.name), at: starts, price: when.sure === false ? 'Check the day first' : /\$\d+/.exec(when.time)?.[0] ?? (/free/.test(when.time) ? 'Free' : null), url: when.url ?? place.url, picture: place.picture ?? null,
+        ...(said ? {} : until ? { label: `until ${Number(until[1])}${until[2] === '00' ? '' : `:${until[2]}`}pm` } : { label: 'films all evening' }) }];
     });
+    // Two sets a night at one place are one thing to go to.
+    return items.reduce<Tonight[]>((kept, item) => {
+      const same = kept.find(each => each.title === item.title && !each.label && !item.label);
+      if (same) { same.at = [...new Set([...same.at, ...item.at])].sort(); same.price ??= item.price; } else kept.push(item);
+      return kept;
+    }, []);
   });
 }
 

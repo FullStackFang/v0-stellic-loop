@@ -5,9 +5,12 @@ import type { Day } from '@/lib/find/tonight';
 
 const STEPS = ['plan', 'where', 'mood', 'day'] as const;
 type Step = typeof STEPS[number];
-const PLANS: [Plan, string][] = [['date', 'Date night'], ['friends', 'Friends'], ['me', 'Just me'], ['new', 'Meeting new people'], ['visit', 'Someone visiting']];
-const MOODS: [Mood, string][] = [['music', 'Live music'], ['stage', 'A show'], ['laugh', 'A good laugh'], ['look', 'Something to look at'], ['film', 'A film']];
-const DAYS: [Day, string][] = [['tonight', 'Tonight'], ['tomorrow', 'Tomorrow']];
+const PLANS: [Plan, string][] = [['date', 'Date night'], ['me', 'Just me']];
+const MOODS: [Mood, string][] = [['music', 'Live music'], ['stage', 'A show'], ['laugh', 'A good laugh'], ['look', 'Something to look at'], ['film', 'A film'], ['people', 'Meet people']];
+/** On your own the day counts too, not only the evening. */
+const DAYS = (plan?: Plan | null): [Day, string][] => [['tonight', plan === 'date' ? 'Tonight' : 'Today'], ['tomorrow', 'Tomorrow']];
+/** When it is on, as said to this person: on a date only the evening's times. */
+const whenOf = (item: Item, plan?: Plan | null): [string, string] => [item.day === 'tomorrow' ? 'Tomorrow' : item.early && plan !== 'date' ? 'Today' : 'Tonight', plan === 'date' && item.evening || item.when];
 const AREAS: [string, Spot][] = [['West Village', [40.7347, -74.0048]], ['Lower East Side', [40.717, -73.987]], ['Midtown', [40.7549, -73.984]], ['Upper West Side', [40.787, -73.9754]], ['Upper East Side', [40.7736, -73.9566]], ['Roosevelt Island', [40.7619, -73.95]], ['Williamsburg', [40.7147, -73.9566]], ['Astoria', [40.7644, -73.9235]]];
 /** Home is kept in this browser only. */
 const HOME = 'loopd-find-home';
@@ -16,8 +19,8 @@ const art = (night: NightIn) => `data:image/svg+xml,${encodeURIComponent(`<svg x
 
 type Size = { w: number; h: number };
 type Box = { x: number; y: number; w: number; h: number };
-/** A phone's wall holds this many at once; the rest come up as others fall. */
-const PHONE_WALL = 16;
+/** The wall holds this many at once; the rest come up as others fall. */
+const WALL = { phone: 16, wide: 28 };
 /** Where the n-th of `count` tiles goes. The question card is the same height at every question, so the wall never moves until the picks. */
 export function place({ w, h }: Size, count: number, end: boolean): { card: number; at: (n: number) => Box } {
   const phone = w < 700, card = end ? phone ? 128 : 108 : phone ? 338 : w < 900 ? 300 : 256, gap = end ? phone ? 10 : 16 : phone ? 4 : 6, top = card + (phone ? 10 : 16), H = Math.max(120, h - top), all = Math.max(1, count);
@@ -41,7 +44,7 @@ export function Interview({ items, nights }: { items: Item[]; nights: NightIn[] 
   useEffect(() => { if (asked.current) title.current?.focus({ preventScroll: true }); asked.current = true; }, [step, homing]);
 
   const end = step === 'end', chosen = picks(items, nights, a, round), on = end ? chosen.out : left(items, a), night = end ? chosen.night : null;
-  const wall = !end && size.w < 700 ? on.slice(0, PHONE_WALL) : on, spots = place(size, wall.length + (night ? 1 : 0), end), dimmed = hint && new Set(left(items, hint).map(item => item.id));
+  const wall = end ? on : on.slice(0, size.w < 700 ? WALL.phone : WALL.wide), spots = place(size, wall.length + (night ? 1 : 0), end), dimmed = hint && new Set(left(items, hint).map(item => item.id));
   // Tiles that fall this turn go first; the rest wait for them, then glide.
   const falls = items.some(item => !on.includes(item));
 
@@ -68,23 +71,24 @@ export function Interview({ items, nights }: { items: Item[]; nights: NightIn[] 
   };
 
   const ASK: Record<Step, { h: string; p: string; eg?: string; body: ReactNode }> = {
-    plan: { h: 'What are we planning for?', p: 'Pick one, or say it your way.', eg: 'Example: my parents are in town', body: choices(PLANS, (v, label) => ({ plan: { v, label } })) },
+    plan: { h: 'What are we planning for?', p: 'Pick one, or say it your way.', eg: 'Example: in town on my own', body: choices(PLANS, (v, label) => ({ plan: { v, label } })) },
     where: { h: homing ? 'Where’s home?' : 'Where will you be?', p: homing ? 'I’ll only ask once.' : 'I’ll keep it close.', body: <>
-      {!homing && <button className="cs-btn go" onClick={() => { const kept = home ?? homeKept(); if (kept) answer({ where: { at: kept, label: 'Near home' } }); else { setNote(''); setHoming(true); } }}>Near home</button>}
-      <button className={`cs-btn${homing ? ' go' : ''}`} onClick={here}>{homing ? 'I’m home now' : 'Where I am now'}</button>
+      {!homing && a.plan?.v !== 'date' && <button className="cs-btn go" onClick={here}>Where I am now</button>}
+      {!homing && <button className={`cs-btn${a.plan?.v === 'date' ? ' go' : ''}`} onClick={() => { const kept = home ?? homeKept(); if (kept) answer({ where: { at: kept, label: 'Near home' } }); else { setNote(''); setHoming(true); } }}>Near home</button>}
+      {(homing || a.plan?.v === 'date') && <button className={`cs-btn${homing ? ' go' : ''}`} onClick={here}>{homing ? 'I’m home now' : 'Where I am now'}</button>}
       {AREAS.map(([name, at]) => <button key={name} className="cs-btn" onClick={() => from(at, name)}>{name}</button>)}
       {!homing && <button className="cs-btn" onClick={() => from(null, 'Anywhere')}>Anywhere</button>}
       {!homing && home && <button className="cs-btn" onClick={() => setHoming(true)}>Change home</button>}</> },
-    mood: { h: a.plan?.v === 'date' ? 'What sounds good, you two?' : a.plan?.v === 'visit' ? 'What do they love?' : 'What sounds good?', p: 'Pick one, or say it your way.', eg: 'Example: a jazz bar in the Village', body: choices(MOODS, (v, label) => ({ mood: { v, words: '', label } })) },
-    day: { h: a.plan?.v === 'date' ? 'When’s date night?' : 'When are you free?', p: 'Soon is easier to say yes to.', body: choices(DAYS, (v, label) => ({ day: { v, label } })) },
+    mood: { h: a.plan?.v === 'date' ? 'What sounds good, you two?' : 'What sounds good?', p: 'Pick one, or say it your way.', eg: 'Example: a jazz bar in the Village', body: choices(MOODS.filter(([v]) => v !== 'people' || a.plan?.v !== 'date'), (v, label) => ({ mood: { v, words: '', label } })) },
+    day: { h: a.plan?.v === 'date' ? 'When’s date night?' : 'When are you free?', p: 'Soon is easier to say yes to.', body: choices(DAYS(a.plan?.v), (v, label) => ({ day: { v, label } })) },
   };
   const q = step === 'end' ? null : ASK[step], n = STEPS.filter(each => a[each]).length;
   const chips = STEPS.filter(each => a[each]).map(each => <button key={each} className="cs-btn fd-chip" onClick={() => back(each)} aria-label={`Change your answer: ${a[each]!.label}`}>{a[each]!.label}<svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg></button>);
 
   const tile = (item: Item) => {
-    const at = wall.indexOf(item), box = spots.at(Math.max(0, at)), far = farLabel(milesTo(a.where?.at, item));
+    const at = wall.indexOf(item), box = spots.at(Math.max(0, at)), far = farLabel(milesTo(a.where?.at, item)), [day, when] = whenOf(item, a.plan?.v);
     const style: CSSProperties & Record<`--${string}`, string> = at < 0 ? { '--x': `${size.w / 2}px`, '--y': `${size.h + 60}px` } : { '--x': `${box.x}px`, '--y': `${box.y}px`, width: box.w, height: box.h };
-    return <Tile key={item.id} style={style} out={at < 0} end={end} dim={!!dimmed && at >= 0 && !dimmed.has(item.id)} when={`${item.day === 'tonight' ? 'Tonight' : 'Tomorrow'}${end ? ',' : ''} ${end ? item.when : item.when.split(/ or | to /)[0]}`} title={item.title} picture={item.picture}
+    return <Tile key={item.id} style={style} out={at < 0} end={end} dim={!!dimmed && at >= 0 && !dimmed.has(item.id)} when={end ? `${day}, ${when}` : `${day} ${when.split(/ or | to /)[0]}`} title={item.title} picture={item.picture}
       line={far ? `${item.place.split(',')[0]}, ${far}` : item.place} price={item.price ?? 'Price on its page'} onOpen={() => setOpen(item)}>
       <a className="cs-btn go" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`See details: ${item.title}`}>See details</a></Tile>;
   };
@@ -98,14 +102,14 @@ export function Interview({ items, nights }: { items: Item[]; nights: NightIn[] 
           <h1 ref={title} tabIndex={-1}>{q.h}</h1><p>{note || q.p}</p>
           {q.eg && <form key={step} className="fd-say" onSubmit={said}><input name="words" aria-label={q.h} placeholder={q.eg} autoComplete="off" maxLength={60} /><button className="cs-btn go">Next</button></form>}
           <div className="fd-opts">{q.body}</div></>
-          : <><h1 ref={title} tabIndex={-1}>{!on.length && !night ? 'Nothing fits that' : a.plan?.v === 'date' ? 'For date night' : a.plan?.v === 'visit' ? 'For your visitors' : 'These feel like you'}</h1>
+          : <><h1 ref={title} tabIndex={-1}>{!on.length && !night ? 'Nothing fits that' : a.plan?.v === 'date' ? 'For date night' : 'These feel like you'}</h1>
             <div className="fd-chips">{chips}</div><div className="fd-after">{chosen.more && <button className="cs-btn go" onClick={() => setRound(round + 1)}>{a.plan?.v === 'date' ? 'Show others' : 'Three more'}</button>}<button className="cs-btn" onClick={() => go({}, 'plan')}>Start over</button></div></>}
       </div>
     </section>
     {items.map(tile)}
     {night && <Tile key={night.title} style={{ '--x': `${nightBox.x}px`, '--y': `${nightBox.y}px`, width: nightBox.w, height: nightBox.h } as CSSProperties} end isNew when="Night in" title={night.title} picture={art(night)} line="At home" price="Free" onOpen={() => setOpen(night)}>
       <button className="cs-btn go" onClick={() => setOpen(night)}>How it goes</button></Tile>}
-    {open && <Panel of={open} far={'steps' in open ? null : farLabel(milesTo(a.where?.at, open))} onClose={() => setOpen(null)} />}
+    {open && <Panel of={open} plan={a.plan?.v} far={'steps' in open ? null : farLabel(milesTo(a.where?.at, open))} onClose={() => setOpen(null)} />}
   </div>;
 }
 
@@ -116,20 +120,20 @@ function Tile({ style, out, end, dim, isNew, when, title, picture, line, price, 
   return <article className="fd-tile" style={out ? last : style} data-out={out || undefined} data-dim={dim || undefined} data-new={isNew || undefined} inert={out}>
     {/* The venue's own picture, from its own site. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <div className="fd-pic">{picture ? <img src={picture} alt="" referrerPolicy="no-referrer" draggable={false} /> : null}</div>
+    <div className="fd-pic">{picture ? <img src={picture} alt="" referrerPolicy="no-referrer" draggable={false} /> : end && <span aria-hidden="true">{title}</span>}</div>
     <div className="fd-tx"><b>{when}</b><h2>{title}</h2>{end && !out && <><p>{line}</p><p>{price}</p>{children}</>}</div>
     {!end && <button className="fd-open" onClick={onOpen} aria-label={`Open ${title}, ${when}`} />}
   </article>;
 }
 
 /** One event, or how a night in goes: opened from the wall at any question, and closed back to it. */
-function Panel({ of, far, onClose }: { of: Item | NightIn; far: string | null; onClose: () => void }) {
+function Panel({ of, plan, far, onClose }: { of: Item | NightIn; plan?: Plan | null; far: string | null; onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null), night = 'steps' in of ? of : null, item = 'steps' in of ? null : of, picture = night ? art(night) : item!.picture;
   useEffect(() => { box.current?.showModal(); }, []);
   return <dialog ref={box} className="fd-pop" aria-label={of.title} onClose={onClose} onClick={event => { if (event.target === box.current) box.current.close(); }}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <div>{picture && <img src={picture} alt="" referrerPolicy="no-referrer" />}
-      <b>{item ? `${item.day === 'tonight' ? 'Tonight' : 'Tomorrow'}, ${item.when}` : 'Night in'}</b><h2>{of.title}</h2>
+      <b>{item ? whenOf(item, plan).join(', ') : 'Night in'}</b><h2>{of.title}</h2>
       {night ? <ol>{night.steps.map(each => <li key={each}>{each}</li>)}</ol> : <><p>{item!.place}{far && `, ${far}`}</p><p>{item!.price ?? 'Price on its page'}</p></>}
       <div className="fd-after">{item && <a className="cs-btn go" href={item.url} target="_blank" rel="noopener noreferrer">See details</a>}<button className="cs-btn" onClick={() => box.current?.close()}>Close</button></div></div>
   </dialog>;

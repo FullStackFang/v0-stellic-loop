@@ -326,7 +326,8 @@
      ],
      "time": "jazz trio, about 9:30 pm"
     }
-   ]
+   ],
+   "picture": "https://images.rosewoodhotels.com/is/image/rwhg/Carlyle_Bemelmans_Durston_Saylor"
   },
   {
    "name": "Ornithology",
@@ -362,7 +363,8 @@
      ],
      "time": "9:00 pm"
     }
-   ]
+   ],
+   "picture": "https://static.spotapps.co/website_images/ab_websites/491073_website_v1/shared_image.jpg"
   },
   {
    "name": "Hadestown",
@@ -385,6 +387,16 @@
      ],
      "time": "see its days",
      "sure": false
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-26",
+     "time": "2:00 or 7:30 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-27",
+     "time": "2:00 or 7:30 pm"
     }
    ]
   },
@@ -409,8 +421,49 @@
      ],
      "time": "see its days",
      "sure": false
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-26",
+     "time": "1:00 or 7:00 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-27",
+     "time": "1:00 or 7:00 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-28",
+     "time": "7:00 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-29",
+     "time": "7:00 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-30",
+     "time": "1:00 or 7:00 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-01",
+     "time": "7:00 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-02",
+     "time": "1:00 or 7:00 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-03",
+     "time": "1:00 pm"
     }
-   ]
+   ],
+   "picture": "https://assets.playbill.com/playbill-covers/_800x418_crop_center-center_82_none/Hamilton-Playbill-2023-7-1_Web.jpg?mtime=1747854167"
   },
   {
    "name": "Wicked",
@@ -433,8 +486,19 @@
      ],
      "time": "see its days",
      "sure": false
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-26",
+     "time": "2:00 or 8:00 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-27",
+     "time": "2:00 or 7:00 pm"
     }
-   ]
+   ],
+   "picture": "https://assets.playbill.com/playbill-covers/_800x418_crop_center-center_82_none/738df1a5d8aff1d4e7b11c96859d1153-wicked-playbill-2017-05-web.jpg?mtime=1759847198"
   },
   {
    "name": "Operation Mincemeat",
@@ -457,6 +521,16 @@
      ],
      "time": "see its days",
      "sure": false
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-26",
+     "time": "2:00 or 7:30 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-27",
+     "time": "2:00 or 7:30 pm"
     }
    ]
   },
@@ -481,6 +555,16 @@
      ],
      "time": "see its days",
      "sure": false
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-26",
+     "time": "2:00 or 7:00 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-27",
+     "time": "2:00 or 7:00 pm"
     }
    ]
   },
@@ -505,9 +589,20 @@
      ],
      "time": "see its days",
      "sure": false
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-26",
+     "time": "2:00 or 7:30 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-27",
+     "time": "2:00 or 7:30 pm"
     }
    ],
-   "to": "2027-06-13"
+   "to": "2027-06-13",
+   "picture": "https://assets.playbill.com/playbill-covers/_800x418_crop_center-center_82_none/Schmigadoon-Playbill-2026-12-01_Web.jpg?mtime=1796016216"
   },
   {
    "name": "Oh, Mary!",
@@ -530,6 +625,41 @@
      ],
      "time": "see its days",
      "sure": false
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-26",
+     "time": "5:00 or 8:30 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-27",
+     "time": "3:00 or 6:30 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-28",
+     "time": "7:30 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-29",
+     "time": "7:30 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-30",
+     "time": "3:00 or 7:30 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-02",
+     "time": "5:00 or 8:30 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2027-01-03",
+     "time": "3:00 or 6:30 pm"
     }
    ],
    "to": "2027-07-10"
@@ -555,6 +685,16 @@
      ],
      "time": "see its days",
      "sure": false
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-26",
+     "time": "8:00 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-27",
+     "time": "2:00 or 7:00 pm"
     }
    ]
   },
@@ -579,6 +719,16 @@
      ],
      "time": "see its days",
      "sure": false
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-26",
+     "time": "2:00 or 7:00 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-27",
+     "time": "2:00 pm"
     }
    ],
    "to": "2027-02-07"
@@ -604,6 +754,16 @@
      ],
      "time": "see its days",
      "sure": false
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-26",
+     "time": "2:00 or 8:00 pm"
+    },
+    {
+     "slot": "main",
+     "date": "2026-12-27",
+     "time": "3:00 pm"
     }
    ],
    "to": "2027-02-28"
@@ -705,7 +865,8 @@
      "sure": false
     }
    ],
-   "to": "2027-02-27"
+   "to": "2027-02-27",
+   "picture": "https://viewfromthebridgeplay.com/wp-content/uploads/2026/07/BRIDGE_FacebookShareImage_r01.jpg"
   },
   {
    "name": "2:22, A Ghost Story",
@@ -784,7 +945,8 @@
      ],
      "time": "until 6:00 pm, $15"
     }
-   ]
+   ],
+   "picture": "https://posterhouse.org/wp-content/uploads/2022/02/190917_PosterHouse_3093_R.jpg"
   },
   {
    "name": "The Frick",
@@ -834,7 +996,8 @@
      ],
      "time": "until 6:00 pm"
     }
-   ]
+   ],
+   "picture": "https://neue-gallery-images.b-cdn.net/f8c437124d3906af0f4ea01f3377e5e3dc7656dc-3600x2550.jpg?rect=0,330,3600,1890&w=1200&h=630&auto=format"
   },
   {
    "name": "Pace",
