@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'Conga · Loopd', description: 'Walk 
 
 /**
  * Conga in the app (/demo/mockups-conga-board.html): the game fills the screen (app/conga/play), and the app's bar and foot
- * lie over it whenever a card is up (start, paused, over) and slide away while it is played. The bar is drawn from the
+ * lie over it with the first card and the last, and slide away for the round between, pauses included. The bar is drawn from the
  * campus the person was last looking at, as on Doodles. What the address asks of the game (?map=, ?ink) is passed on to it.
  */
 export default async function CongaPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

@@ -17,7 +17,7 @@ var congaSheet = Object.assign(new Image(), { fetchPriority: 'high', src: './con
 :root { --field: oklch(82% 0.12 38); --dot: oklch(77% 0.13 37); --ink: oklch(24% 0.035 30); --action: oklch(48.5% 0.185 27); --action-hover: oklch(54% 0.19 27);
   --paper: oklch(99.2% 0.004 60); --mute: oklch(45% 0.016 40); --line: oklch(88% 0.012 50); --expo: cubic-bezier(.16, 1, .3, 1); }
 * { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; overflow: hidden; background: #f0e8d4; color: var(--ink); font-family: Archivo, system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none; }
+html, body { height: 100%; overflow: hidden; background: var(--field); color: var(--ink); font-family: Archivo, system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none; }
 /* One animal's face, cut from the sheet all of them are on: seven across, seven down. The sheet is named (--sheet) only once
    it is whole, so no face is ever shown half come; until then each one is a faint ink blot. */
 .face { display: block; aspect-ratio: 1; background: var(--sheet) 0 0 / 700% 700% no-repeat; }
@@ -483,10 +483,14 @@ Promise.resolve(window.congaPlayer ?? null).then(player => {
   you = player; chosen = Math.min(Number(keep.get('conga-own')) || 0, you.animals.length - 1); if (own().picture) wear(own().picture);
   mine = you.ink && (mine || keep.get('conga-face') == null);
   offer();
-  // A round ended before signing in ("Sign in to go on the board") goes on the board now, as the animal they wear.
+  // A round ended before signing in ("Sign in to go on the board") goes on the board now, as the animal they wear, and
+  // they are back on the card they signed in from, their row now on the board. On another ground it is only said.
   let waiting = null;
   try { waiting = JSON.parse(sessionStorage.getItem('conga-round') ?? 'null'); sessionStorage.removeItem('conga-round'); } catch {}
-  if (waiting) save({ ...waiting, face: own().face, picture: own().picture, again: true }).then(kept => { if (kept) say(`Your ${waiting.best} is on this week's board`); });
+  if (!waiting) return;
+  const { head, ...played } = waiting, round = { ...played, face: own().face, picture: own().picture };
+  if (round.map === where) ended(head ?? 'Scattered', round, { ...round, again: true }, 0);
+  else save({ ...round, again: true }).then(kept => { if (kept) say(`Your ${round.best} is on this week's board`); });
 }).catch(() => {});
 // ---------- where you play (/demo/mockups-conga-where.html, A) ----------
 // One ticket after Start names the ground, and opens a sheet over the card: schools, then that school's grounds. Who may
@@ -599,7 +603,7 @@ function pause(on) {
   if (!me || me.dead || on === paused) return;
   paused = on; stale = true;
   if (on) week($('paused'), null);
-  $('paused').hidden = !on; $('pause').hidden = on; tell(on ? 'stopped' : 'playing');
+  $('paused').hidden = !on; $('pause').hidden = on; // the app's bar stays away: a pause is part of the round, and its card needs the room
   keys.clear(); dash = false; stick = null;
 }
 $('pause').onclick = () => pause(true);
@@ -690,19 +694,23 @@ function finish(event) {
   best = Math.max(best, event.size);
   keep.set('conga-best', best);
   const by = world.lines.find(line => line.id === event.by);
-  $('overHead').textContent = by ? `You walked into ${by.name}` : 'Scattered';
-  $('overCount').textContent = event.size;
+  const round = { map: where, best: event.size, seconds: world.t - began, face: me?.face ?? picked, picture: me && !me.face && you ? own().picture : null };
+  ended(by ? `You walked into ${by.name}` : 'Scattered', round, round, 900);
+}
+/** The card after a round, `after` a moment: what happened, the count, this week's board with the round on it, and another go. `sent` is what the board is told. */
+function ended(head, round, sent, after) {
+  $('overHead').textContent = head;
+  $('overCount').textContent = round.best;
   $('overBest').textContent = best;
   $('mine').hidden = $('place').hidden = $('pause').hidden = true;
   // The same animals and grounds as the first card, moved here: another go can be as someone else, or somewhere else.
   offer(); $('over').querySelector('.score').after($('faces')); $('again').after($('where'));
   // The round goes on this week's board: kept for someone signed in, shown where it would be for anyone else.
-  const round = { map: where, best: event.size, seconds: world.t - began, face: me?.face ?? picked, picture: me && !me.face && you ? own().picture : null };
   week($('over'), round);
   early();
   // Sent signed out too, where it is only counted (app/conga/score), and the board stays as it was.
-  save(round).then(kept => { if (kept && !$('over').hidden) week($('over'), null); });
-  setTimeout(() => { $('over').hidden = false; tell('stopped'); }, 900);
+  save(sent).then(kept => { if (kept && !$('over').hidden) week($('over'), null); });
+  setTimeout(() => { $('start').hidden = true; $('over').hidden = false; tell('stopped'); }, after);
 }
 
 // ---------- this week's board ----------
@@ -736,7 +744,7 @@ function week(card, round) {
     + (round && !you ? '<button class="join">Sign in to go on the board</button>' : '');
   box.querySelector('.join')?.addEventListener('click', () => {
     // Kept for after signing in, which comes back to a fresh page: it is put on the board then.
-    try { sessionStorage.setItem('conga-round', JSON.stringify(round)); } catch {}
+    try { sessionStorage.setItem('conga-round', JSON.stringify({ ...round, head: $('overHead').textContent })); } catch {}
     if (parent !== window) tell('signin'); else top.location.assign('/conga');
   });
   const score = card.querySelector('.score');
@@ -1912,7 +1920,9 @@ open(where);
 // A paused game is drawn once and then left alone, until a picture or the font it draws with comes in.
 for (const art of [sheet, pet, toys, ...Object.values(ART)]) art.addEventListener('load', () => stale = true);
 document.fonts?.addEventListener('loadingdone', () => stale = true);
-let last = performance.now(), ticks = 0, pace = 16, settled = 0, clock = 0;
+let last = performance.now(), ticks = 0, pace = 16, settled = 0, clock = 0, first = null, shown = false;
+// The app page may start listening after the ground is drawn: it asks, and is told again.
+addEventListener('message', event => { if (event.source === parent && event.origin === location.origin && event.data?.conga === 'ready?' && shown) tell('ready'); });
 function frame(now) {
   const took = now - last, dt = paused ? 0 : Math.max(0, Math.min(0.05, took / 1000)), t = clock += dt; last = now; // the game's own clock, which stops with it
   // Paused with nothing new to show: no drawing, and no frame counted toward the sharpness either.
@@ -1992,6 +2002,9 @@ function frame(now) {
     }
   }
   draw(t, dt);
+  // The app page round the game keeps its loader up until the ground is drawn with its animals and toys on it, so it is
+  // seen once and whole. Pictures that are slow to come are not waited on past a second and a half.
+  if (!shown && ((first ??= now) && document.documentElement.classList.contains('in') && toysIn() || now - first > 1500)) { shown = true; tell('ready'); }
   // Learning to gather: a ring pulses round the stray nearest your head. Learning the pickups: round the nearest pickup,
   // held at the edge of the screen while it is off it, so it points the way.
   if ((lesson === 'gather' || lesson === 'pickup') && me && !me.dead && !paused) {
