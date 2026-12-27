@@ -9,4 +9,9 @@ html:has(.cg-page), html:has(.cg-page) body { height: 100%; overflow: hidden; ov
 .cg-page > .cs-ft { position: fixed; z-index: 10; bottom: 0; left: 0; right: 0; margin: 0; padding-top: 0; background: none; transition: translate .4s cubic-bezier(.16, 1, .3, 1); }
 html.cg-playing .cg-page > .cs-nav { translate: 0 -110%; }
 html.cg-playing .cg-page > .cs-ft { translate: 0 110%; }
-@media (prefers-reduced-motion: reduce) { .cg-page > .cs-nav, .cg-page > .cs-ft { transition: none; } }
+/* Signed in, the bar is the side panel (components/campus/side.css): down the left on a laptop, a strip along the top on a
+   phone. It leaves the way it lies. */
+.cg-page > .cs-dock { transition: translate .4s cubic-bezier(.16, 1, .3, 1); }
+html.cg-playing .cg-page > .cs-dock { translate: -110% 0; }
+@media (max-width: 900px) { html.cg-playing .cg-page > .cs-dock { translate: 0 -110%; } }
+@media (prefers-reduced-motion: reduce) { .cg-page > .cs-nav, .cg-page > .cs-ft, .cg-page > .cs-dock { transition: none; } }
