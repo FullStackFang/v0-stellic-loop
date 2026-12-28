@@ -74,7 +74,11 @@ body.bare .hud, body.bare .card, body.bare .say { display: none; } /* a still vi
 .card { position: fixed; z-index: 4; left: 50%; top: 50%; width: min(520px, calc(100vw - 32px)); padding: 26px 26px 24px; background: var(--paper); border-radius: 26px 26px 26px 6px; box-shadow: 7px 7px 0 var(--ink), inset 0 0 0 2px var(--ink);
   transform: translate(-50%, -50%); transition: transform .5s var(--expo), opacity .25s; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .card[hidden] { display: grid; opacity: 0; transform: translate(-50%, -42%) scale(.96); pointer-events: none; }
-.card h1 { font-weight: 900; font-stretch: 112%; font-size: clamp(30px, 8vw, 44px); line-height: .98; letter-spacing: -.02em; }
+.card h1 { font-weight: 760; font-stretch: 112%; font-size: clamp(30px, 8vw, 44px); line-height: .98; letter-spacing: -.045em; text-wrap: balance; }
+/* After a round (/demo/mockups-conga-over-head.html, B): a quiet line, then who scattered you, large. */
+#overHead { display: grid; gap: 3px; }
+#overHead small { font-size: 16px; font-weight: 620; font-stretch: 100%; letter-spacing: -.02em; line-height: 1.1; color: var(--mute); }
+#overHead span { font-size: clamp(38px, 10.6vw, 56px); line-height: .92; letter-spacing: -.055em; }
 .card p { font-size: 16px; line-height: 1.4; font-weight: 500; }
 .faces { display: flex; flex-wrap: wrap; row-gap: 12px; gap: 8px; align-items: center; position: relative; }
 /* Your animals, opened from your seat: a tray on its own line under the row, inside the card. */
@@ -171,7 +175,7 @@ body.bare .hud, body.bare .card, body.bare .say { display: none; } /* a still vi
 .score { display: flex; gap: 10px; align-items: stretch; }
 .score div { flex: 1; padding: 12px 16px; border-radius: 16px 16px 16px 4px; background: var(--field); display: grid; gap: 2px; }
 .score div + div { background: var(--ink); color: var(--paper); }
-.score b { font-weight: 900; font-stretch: 112%; font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums; }
+.score b { font-weight: 780; font-stretch: 112%; font-size: 44px; line-height: 1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
 .score span { font-size: 13px; font-weight: 700; }
 /* This week's board on this map (/demo/mockups-conga-board.html, A): the top five, you in ink; you further down after a gap.
    Someone signed out sees where they would be, outlined, and a pill to sign in. */
@@ -502,8 +506,8 @@ Promise.resolve(window.congaPlayer ?? null).then(player => {
   let waiting = null;
   try { waiting = JSON.parse(sessionStorage.getItem('conga-round') ?? 'null'); sessionStorage.removeItem('conga-round'); } catch {}
   if (!waiting) return;
-  const { head, ...played } = waiting, round = { ...played, face: own().face, picture: own().picture };
-  if (round.map === where) ended(head ?? 'Scattered', round, { ...round, again: true }, 0, 'week');
+  const { by, ...played } = waiting, round = { ...played, face: own().face, picture: own().picture };
+  if (round.map === where) ended(by || null, round, { ...round, again: true }, 0, 'week');
   else save({ ...round, again: true }).then(kept => { if (kept) say(`Your ${round.best} is on this week's board`); });
 }).catch(() => {});
 // ---------- where you play (/demo/mockups-conga-where.html, A) ----------
@@ -709,7 +713,7 @@ function finish(event) {
   keep.set('conga-best', best);
   const by = world.lines.find(line => line.id === event.by);
   const round = { map: where, best: event.size, seconds: world.t - began, face: me?.face ?? picked, picture: me && !me.face && you ? own().picture : null };
-  ended(by ? `You walked into ${by.name}` : 'Scattered', round, round, 900);
+  ended(by?.name ?? null, round, round, 900);
 }
 /** Opens one of the three tabs of the card after a round. */
 function turn(to) {
@@ -717,9 +721,10 @@ function turn(to) {
   for (const tab of $('overTabs').children) tab.setAttribute('aria-selected', tab.dataset.to === to);
 }
 for (const tab of $('overTabs').children) tab.onclick = () => turn(tab.dataset.to);
-/** The card after a round, `after` a moment: what happened, the count, this week's board with the round on it, and another go. `sent` is what the board is told. `open`: the tab it opens on. */
-function ended(head, round, sent, after, open = 'result') {
-  $('overHead').textContent = head;
+/** The card after a round, `after` a moment: what happened, the count, this week's board with the round on it, and another go. `sent` is what the board is told. `open`: the tab it opens on. `by`: the line you walked into, if you did. */
+function ended(by, round, sent, after, open = 'result') {
+  $('over').dataset.by = by ?? '';
+  $('overHead').innerHTML = by ? `<small>You walked into</small><span>${plain(by)}</span>` : '<span>Scattered</span>';
   $('overCount').textContent = round.best;
   $('overBest').textContent = best;
   $('mine').hidden = $('place').hidden = $('pause').hidden = true;
@@ -767,7 +772,7 @@ function week(card, round) {
     + (round && !you ? '<button class="join">Sign in to go on the board</button>' : '');
   box.querySelector('.join')?.addEventListener('click', () => {
     // Kept for after signing in, which comes back to a fresh page: it is put on the board then.
-    try { sessionStorage.setItem('conga-round', JSON.stringify({ ...round, head: $('overHead').textContent })); } catch {}
+    try { sessionStorage.setItem('conga-round', JSON.stringify({ ...round, by: $('over').dataset.by })); } catch {}
     if (parent !== window) tell('signin'); else top.location.assign('/conga');
   });
   const view = card.querySelector('[data-view="week"]');
