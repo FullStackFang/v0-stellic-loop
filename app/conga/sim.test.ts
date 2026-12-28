@@ -84,7 +84,7 @@ it('lets a line of any length go on growing', () => {
 });
 
 // The three pickups: walked over, each does its one thing for a while, then wears off.
-type Line = { x: number; y: number; a: number; tail: unknown[]; powers: Record<string, number> };
+type Line = { id: string; x: number; y: number; a: number; tail: unknown[]; powers: Record<string, number> };
 const alone = () => {
   const world = createWorld(seeded(5), round(), []) as never as { strays: { x: number; y: number; face: number; a: number; vx: number; vy: number }[]; items: { x: number; y: number; kind: string }[]; feed: number; lay: number };
   world.strays.length = 0; world.feed = 0; world.items.length = 0; world.lay = 0;

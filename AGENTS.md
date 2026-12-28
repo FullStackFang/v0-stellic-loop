@@ -26,7 +26,7 @@ Written by the flow-setup skill; rerun it to refresh. **Size the work first.** I
 **Validation**
 - `npx vitest run <test file> --maxWorkers=3`: one test file, about 12 seconds. Run only the files that cover what you changed. A "failed to start forks worker" timeout means the machine was busy: run it again.
 - `npx eslint <paths you changed>`
-- `npx tsc --noEmit`: about 30 seconds. One error in `app/conga/sim.test.ts` was already there on 2026-12-20.
+- `npx tsc --noEmit`: about 30 seconds.
 - Not to be run as a check: `npm test` (307 test files, many boot a database), `npm run test:db` (drops and recreates the schema of the database it is pointed at), `npm run build`.
 
 **Trying a change by hand:** `npm run dev`, then http://localhost:3000.
