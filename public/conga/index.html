@@ -185,12 +185,22 @@ body.bare .hud, body.bare .card, body.bare .say { display: none; } /* a still vi
 .week .sc { flex: none; font-size: 10.5px; font-weight: 800; padding: 1px 6px 2px; border-radius: 99px; color: var(--ink); }
 .week li b { font-weight: 900; font-size: 16px; font-variant-numeric: tabular-nums; }
 .week li.me { background: var(--ink); color: var(--paper); } .week li.me .n { color: var(--field); }
-.week li.unsaved { background: oklch(93% 0.03 45); color: var(--ink); outline: 2px dashed var(--ink); outline-offset: -2px; } .week li.unsaved .n { color: var(--mute); }
+.week li.unsaved { background: oklch(93% 0.03 45); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); } .week li.unsaved .n { color: var(--mute); }
 .week li.none { justify-content: center; color: var(--mute); font-weight: 700; font-size: 14px; }
 .week li.gap { height: 14px; justify-content: center; color: var(--mute); font-weight: 900; letter-spacing: .2em; }
 .week .join { justify-self: start; height: 44px; padding: 0 18px; border-radius: 99px; background: var(--ink); color: var(--paper); font-weight: 800; font-size: 15px; white-space: nowrap; box-shadow: 3px 3px 0 var(--action); }
 .week { display: grid; gap: 10px; }
 #over .faces { display: none; } /* the animals to pick stay on the first card, so the board has the room */
+/* The card after a round (/demo/mockups-conga-over.html, B): three tabs, the result open, Again always under them. The
+   three lie on one another and the card is as tall as the tallest, so changing tab moves nothing. */
+.tabs { display: flex; gap: 6px; }
+.tabs button { flex: 1; min-width: 0; height: 44px; border-radius: 99px; font-weight: 800; font-size: 14.5px; white-space: nowrap; box-shadow: inset 0 0 0 2px var(--ink); }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.views { display: grid; grid-template-columns: minmax(0, 1fr); }
+.views > div { grid-area: 1 / 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.views > div[hidden] { visibility: hidden; }
+.views > [data-view="result"] { grid-template-rows: auto 1fr; align-content: stretch; } .views .score div { align-content: end; }
+.views > [data-view="app"] { padding-top: 8px; align-content: stretch; } .views .early { margin-top: 0; align-content: center; }
 /* The Conga app is coming (/demo/mockups-conga-early.html, C): an ink band on the card after a round. Ink and Ink+ play the app
    first, so it offers both; someone who has Ink is told they are in, with no button. */
 .early { position: relative; margin-top: 6px; padding: 22px 16px 14px; border-radius: 18px 18px 18px 6px; background: var(--ink); color: var(--paper); display: grid; gap: 12px; box-shadow: 4px 4px 0 var(--action); }
@@ -284,10 +294,14 @@ body:has(.card:not([hidden])) .coach, body:has(.card:not([hidden])) .ghost { vis
 </section>
 
 <section class="card" id="over" hidden>
-  <h1 id="overHead">Scattered</h1>
-  <div class="score"><div><b id="overCount">1</b><span>in your line</span></div><div><b id="overBest">1</b><span>your best</span></div></div>
+  <div class="tabs" id="overTabs" role="tablist"><button role="tab" data-to="result" aria-selected="true">Result</button><button role="tab" data-to="week" aria-selected="false">This week</button><button role="tab" data-to="app" aria-selected="false">App</button></div>
+  <div class="views">
+    <div data-view="result"><h1 id="overHead">Scattered</h1>
+      <div class="score"><div><b id="overCount">1</b><span>in your line</span></div><div><b id="overBest">1</b><span>your best</span></div></div></div>
+    <div data-view="week" hidden></div>
+    <div data-view="app" hidden><div class="early" id="early" hidden></div></div>
+  </div>
   <div class="row"><button class="go" id="again">Again</button></div>
-  <div class="early" id="early" hidden></div>
 </section>
 
 <section class="card" id="paused" hidden>
@@ -489,7 +503,7 @@ Promise.resolve(window.congaPlayer ?? null).then(player => {
   try { waiting = JSON.parse(sessionStorage.getItem('conga-round') ?? 'null'); sessionStorage.removeItem('conga-round'); } catch {}
   if (!waiting) return;
   const { head, ...played } = waiting, round = { ...played, face: own().face, picture: own().picture };
-  if (round.map === where) ended(head ?? 'Scattered', round, { ...round, again: true }, 0);
+  if (round.map === where) ended(head ?? 'Scattered', round, { ...round, again: true }, 0, 'week');
   else save({ ...round, again: true }).then(kept => { if (kept) say(`Your ${round.best} is on this week's board`); });
 }).catch(() => {});
 // ---------- where you play (/demo/mockups-conga-where.html, A) ----------
@@ -697,8 +711,14 @@ function finish(event) {
   const round = { map: where, best: event.size, seconds: world.t - began, face: me?.face ?? picked, picture: me && !me.face && you ? own().picture : null };
   ended(by ? `You walked into ${by.name}` : 'Scattered', round, round, 900);
 }
-/** The card after a round, `after` a moment: what happened, the count, this week's board with the round on it, and another go. `sent` is what the board is told. */
-function ended(head, round, sent, after) {
+/** Opens one of the three tabs of the card after a round. */
+function turn(to) {
+  for (const view of $('over').querySelectorAll('[data-view]')) view.hidden = view.dataset.view !== to;
+  for (const tab of $('overTabs').children) tab.setAttribute('aria-selected', tab.dataset.to === to);
+}
+for (const tab of $('overTabs').children) tab.onclick = () => turn(tab.dataset.to);
+/** The card after a round, `after` a moment: what happened, the count, this week's board with the round on it, and another go. `sent` is what the board is told. `open`: the tab it opens on. */
+function ended(head, round, sent, after, open = 'result') {
   $('overHead').textContent = head;
   $('overCount').textContent = round.best;
   $('overBest').textContent = best;
@@ -707,6 +727,9 @@ function ended(head, round, sent, after) {
   offer(); $('over').querySelector('.score').after($('faces')); $('again').after($('where'));
   // The round goes on this week's board: kept for someone signed in, shown where it would be for anyone else.
   week($('over'), round);
+  const board = !!$('over').querySelector('.week');
+  $('overTabs').children[1].hidden = !board;
+  turn(open === 'week' && !board ? 'result' : open);
   early();
   // Sent signed out too, where it is only counted (app/conga/score), and the board stays as it was.
   save(sent).then(kept => { if (kept && !$('over').hidden) week($('over'), null); });
@@ -740,15 +763,15 @@ function week(card, round) {
   if (mine && at < TOP) list = [...others.slice(0, at), mine, ...others.slice(at)].slice(0, TOP).map((row, n) => li(row, n + 1, row === mine)).join('');
   else list = others.slice(0, TOP).map((row, n) => li(row, n + 1)).join('') + (mine ? `<li class="gap">···</li>${li(mine, mine.place, true)}` : '');
   const box = Object.assign(document.createElement('div'), { className: 'week' });
-  box.innerHTML = `<span class="tab">This week · ${plain(MAPS[where].name)}</span><ol>${list || '<li class="none">Nobody yet this week. Be the first</li>'}</ol>`
+  box.innerHTML = `<span class="tab">${card.id === 'over' ? '' : 'This week · '}${plain(MAPS[where].name)}</span><ol>${list || '<li class="none">Nobody yet this week. Be the first</li>'}</ol>`
     + (round && !you ? '<button class="join">Sign in to go on the board</button>' : '');
   box.querySelector('.join')?.addEventListener('click', () => {
     // Kept for after signing in, which comes back to a fresh page: it is put on the board then.
     try { sessionStorage.setItem('conga-round', JSON.stringify({ ...round, head: $('overHead').textContent })); } catch {}
     if (parent !== window) tell('signin'); else top.location.assign('/conga');
   });
-  const score = card.querySelector('.score');
-  if (score) score.after(box); else card.querySelector('.row').before(box);
+  const view = card.querySelector('[data-view="week"]');
+  if (view) view.append(box); else card.querySelector('.row').before(box);
   settle(box);
 }
 const TOP = 5;
